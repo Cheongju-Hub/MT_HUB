@@ -1,0 +1,54 @@
+package com.example.mthub.common.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+@Getter
+public enum ErrorCode {
+
+    // 공통
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "잘못된 입력입니다."),
+    UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "리소스를 찾을 수 없습니다."),
+    DUPLICATE(HttpStatus.CONFLICT, "이미 존재하는 데이터입니다."),
+
+    // User
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다."),
+    INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "비밀번호가 올바르지 않습니다."),
+
+    // Post
+    POST_NOT_FOUND(HttpStatus.NOT_FOUND, "포스트를 찾을 수 없습니다."),
+    POST_ALREADY_CLOSED(HttpStatus.BAD_REQUEST, "이미 마감된 포스트입니다."),
+    POST_NOT_OWNER(HttpStatus.FORBIDDEN, "포스트 작성자만 수행할 수 있습니다."),
+
+    // Quote
+    QUOTE_NOT_FOUND(HttpStatus.NOT_FOUND, "견적을 찾을 수 없습니다."),
+    QUOTE_NOT_PENDING(HttpStatus.BAD_REQUEST, "대기 중인 견적만 처리할 수 있습니다."),
+    QUOTE_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 견적을 제출했습니다."),
+
+    // Chatroom
+    CHATROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "채팅방을 찾을 수 없습니다."),
+    CHATROOM_NOT_PARTICIPANT(HttpStatus.FORBIDDEN, "채팅방 참여자만 접근할 수 있습니다."),
+
+    // Service
+    SERVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "서비스를 찾을 수 없습니다."),
+    SERVICE_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "서비스 옵션을 찾을 수 없습니다."),
+
+    // Reservation
+    RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
+    RESERVATION_NOT_PENDING(HttpStatus.BAD_REQUEST, "대기 중인 예약만 처리할 수 있습니다."),
+
+    // Review
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 리뷰를 작성했습니다.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+}
