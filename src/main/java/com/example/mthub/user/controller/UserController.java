@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,20 +25,20 @@ public class UserController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<UserResponse>> login(
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
             @Valid @RequestBody UserLoginRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(userService.login(request)));
     }
 
-    @GetMapping("/{userId}")
-    public ResponseEntity<ApiResponse<UserResponse>> getUser(
-            @PathVariable Long userId) {
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> getMe(
+            @AuthenticationPrincipal Long userId) {
         return ResponseEntity.ok(ApiResponse.ok(userService.getUser(userId)));
     }
 
-    @PatchMapping("/{userId}")
-    public ResponseEntity<ApiResponse<UserResponse>> updateUser(
-            @PathVariable Long userId,
+    @PatchMapping("/me")
+    public ResponseEntity<ApiResponse<UserResponse>> updateMe(
+            @AuthenticationPrincipal Long userId,
             @Valid @RequestBody UserUpdateRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(userService.updateUser(userId, request)));
     }

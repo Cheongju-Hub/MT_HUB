@@ -1,11 +1,13 @@
 package com.example.mthub.user.service;
 
+import com.example.mthub.auth.JwtProvider;
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
 import com.example.mthub.user.dto.*;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtProvider jwtProvider;
 
     @Transactional
     public UserResponse signup(UserSignupRequest request) {
@@ -24,7 +28,7 @@ public class UserService {
 
         User user = User.builder()
                 .email(request.getEmail())
-                .password(request.getPassword())
+                .password(passwordEncoder.encode(request.getPassword()))
                 .name(request.getName())
                 .phone(request.getPhone())
                 .build();
@@ -32,15 +36,16 @@ public class UserService {
         return new UserResponse(userRepository.save(user));
     }
 
-    public UserResponse login(UserLoginRequest request) {
+    public LoginResponse login(UserLoginRequest request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        if (!user.getPassword().equals(request.getPassword())) {
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new CustomException(ErrorCode.INVALID_PASSWORD);
         }
 
-        return new UserResponse(user);
+        String token = jwtProvider.generate(user.getUserId());
+        return new LoginResponse(user, token);
     }
 
     public UserResponse getUser(Long userId) {

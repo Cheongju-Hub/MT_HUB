@@ -35,6 +35,7 @@ public enum ErrorCode {
     // Service
     SERVICE_NOT_FOUND(HttpStatus.NOT_FOUND, "서비스를 찾을 수 없습니다."),
     SERVICE_OPTION_NOT_FOUND(HttpStatus.NOT_FOUND, "서비스 옵션을 찾을 수 없습니다."),
+    SERVICE_HAS_RESERVATION(HttpStatus.CONFLICT, "예약이 존재하는 서비스는 삭제할 수 없습니다."),
 
     // Reservation
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
