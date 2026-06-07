@@ -1,0 +1,763 @@
+import 'package:flutter/material.dart';
+import '../core/theme.dart';
+import '../models/models.dart';
+import '../models/user_session.dart';
+import '../services/api_service.dart';
+import '../widgets/common.dart';
+
+class ServiceDetailPage extends StatefulWidget {
+  final ServiceItem item;
+  final VoidCallback onBack;
+  final VoidCallback onRequestQuote;
+  final void Function(String hostName)? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
+
+  const ServiceDetailPage({
+    super.key,
+    required this.item,
+    required this.onBack,
+    required this.onRequestQuote,
+    this.onNavigateToChat,
+  });
+
+  @override
+  State<ServiceDetailPage> createState() => _ServiceDetailPageState();
+}
+
+class _ServiceDetailPageState extends State<ServiceDetailPage> {
+  bool _isBooked = false; // ✅ 예약 완료 상태
+  late VoidCallback _wishListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _wishListener = () { if (mounted) setState(() {}); };
+    wishedServiceIds.addListener(_wishListener);
+  }
+
+  @override
+  void dispose() {
+    wishedServiceIds.removeListener(_wishListener);
+    super.dispose();
+  }
+
+  bool get _isWished => wishedServiceIds.value.contains(widget.item.id);
+
+  void _showBookingSheet() {
+    final item = widget.item;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 28),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Container(width: 44, height: 44, decoration: BoxDecoration(color: item.tagColor.withAlpha(31), borderRadius: BorderRadius.circular(12)), child: Icon(item.icon, color: item.tagColor, size: 20)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(item.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text('${item.hostName} · ${item.hostBadge}', style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                ])),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+              child: Column(children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  const Text('기본 요금', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                  Text(item.price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                ]),
+                const Divider(height: 16, color: AppColors.border),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  const Text('서비스 수수료 (5%)', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
+                  const Text('별도', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
+                ]),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.green.withAlpha(76))),
+              child: const Row(children: [
+                Icon(Icons.info_outline_rounded, size: 14, color: AppColors.successGreen),
+                SizedBox(width: 8),
+                Expanded(child: Text('예약 확정 후 호스트와 채팅으로 일정을 조율해요', style: TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+            const SizedBox(height: 20),
+            Row(children: [
+              Expanded(child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), side: const BorderSide(color: AppColors.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  // ✅ 예약 확정 — MyPage 예약 내역에 추가
+                  kNotifs.insert(0, NotifItem(
+                    id: 'notif_book_${DateTime.now().millisecondsSinceEpoch}',
+                    type: 'quote', title: '예약이 완료됐어요! 🎉',
+                    body: '${item.hostName}와의 예약이 완료됐어요. 예약 상세에서 확인해보세요!',
+                    time: '방금', isRead: false,
+                  ));
+                  // ✅ 예약 완료 상태로 전환 (버튼 텍스트 변경)
+                  setState(() => _isBooked = true);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Row(children: [
+                      const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('${item.hostName} 예약이 완료됐어요! 🎉', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                    ]),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: AppColors.successGreen,
+                    duration: const Duration(seconds: 3),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ));
+                },
+                style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
+                child: const Text('예약하기 →', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+              )),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _toggleWish() {
+    final next = Set<String>.from(wishedServiceIds.value);
+    if (_isWished) {
+      next.remove(widget.item.id);
+      ApiService.removeWish(widget.item.id); // 🔄 DELETE /wishes/:id
+    } else {
+      next.add(widget.item.id);
+      ApiService.addWish(widget.item.id); // 🔄 POST /wishes
+    }
+    wishedServiceIds.value = next;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) widget.onBack(); },
+      child: Scaffold(
+      backgroundColor: AppColors.bg,
+      body: Stack(
+        children: [
+          // ── 스크롤 본문 ──────────────────────────
+          CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // 히어로 헤더
+              SliverToBoxAdapter(
+                child: Hero(
+                  tag: 'service_thumb_${item.id}',
+                  child: Container(
+                  height: 240,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [item.tagColor.withAlpha(217), item.tagColor],
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      // 배경 물방울
+                      Positioned(top: -40, right: -40, child: Container(width: 180, height: 180, decoration: BoxDecoration(color: Colors.white.withAlpha(20), shape: BoxShape.circle))),
+                      Positioned(bottom: -20, left: -20, child: Container(width: 120, height: 120, decoration: BoxDecoration(color: Colors.white.withAlpha(15), shape: BoxShape.circle))),
+                      // 상단 앱바
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              IconButton(
+                                icon: Container(
+                                  width: 36, height: 36,
+                                  decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
+                                  child: const Icon(Icons.chevron_left, color: Colors.white, size: 22),
+                                ),
+                                onPressed: widget.onBack,
+                              ),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: Container(
+                                      width: 36, height: 36,
+                                      decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
+                                      child: Icon(_isWished ? Icons.favorite : Icons.favorite_border, color: Colors.white, size: 18),
+                                    ),
+                                    onPressed: () => _toggleWish(),
+                                  ),
+                                  IconButton(
+                                    icon: Container(
+                                      width: 36, height: 36,
+                                      decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
+                                      child: const Icon(Icons.share_outlined, color: Colors.white, size: 18),
+                                    ),
+                                    onPressed: () { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('공유 링크가 복사됐어요 🔗'), behavior: SnackBarBehavior.floating, backgroundColor: AppColors.primary, duration: Duration(seconds: 2))); },
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // 중앙 아이콘
+                      Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox(height: 36),
+                            Icon(item.icon, size: 64, color: Colors.white.withAlpha(230)),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(20)),
+                              child: Text(item.category, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  ), // Container
+                ), // Hero
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ── 타이틀 + 태그 ──────────────
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: item.tagColor, borderRadius: BorderRadius.circular(8)),
+                            child: Text(item.tag, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
+                            child: Text(item.category, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(item.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_rounded, size: 14, color: AppColors.light),
+                          const SizedBox(width: 3),
+                          Text(item.location, style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 12),
+                          const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
+                          const SizedBox(width: 3),
+                          Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                          Text(' (${item.reviewCount}개 리뷰)', style: const TextStyle(fontSize: 12, color: AppColors.light)),
+                        ],
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ── 호스트 정보 ────────────────
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border, width: 1.5),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(colors: [item.tagColor, item.tagColor.withAlpha(153)]),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Center(child: Text(item.hostName[0], style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900))),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(item.hostName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(6)),
+                                        child: Text(item.hostBadge, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text('응답률 98% · 평균 응답시간 1시간', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                widget.onBack();
+                                widget.onNavigateToChat?.call(widget.item.hostName); // ✅ 호스트명 전달
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
+                                child: const Text('채팅', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ── 서비스 설명 ────────────────
+                      const Text('서비스 소개', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                      const SizedBox(height: 10),
+                      Text(item.description, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.7, fontWeight: FontWeight.w500)),
+
+                      const SizedBox(height: 18),
+
+                      // ── 주요 시설/특징 ──────────────
+                      const Text('주요 시설 및 특징', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                      const SizedBox(height: 12),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 3.8,
+                        children: item.highlights.map((h) {
+                          IconData ico;
+if (h.contains('주차')) { // 👈 중괄호 추가
+    ico = Icons.local_parking_rounded;
+  } else if (h.contains('바베큐') || h.contains('취사')) { // 👈 중괄호 추가
+    ico = Icons.outdoor_grill_rounded;
+  } else if (h.contains('수영') || h.contains('풀')) { // 👈 중괄호 추가
+    ico = Icons.pool_rounded;
+  } else if (h.contains('와이파이') || h.contains('WiFi')) { // 👈 중괄호 추가
+    ico = Icons.wifi_rounded;
+  } else if (h.contains('버스') || h.contains('픽업')) { // 👈 중괄호 추가
+    ico = Icons.directions_bus_rounded;
+  } else if (h.contains('명') || h.contains('인원')) { // 👈 중괄호 추가
+    ico = Icons.group_rounded;
+  } else if (h.contains('단독') || h.contains('전용')) { // 👈 중괄호 추가
+    ico = Icons.lock_rounded;
+  } else { // 👈 중괄호 추가
+    ico = Icons.check_circle_rounded;
+  }
+                          return Container(
+                            margin: const EdgeInsets.only(right: 8, bottom: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(color: item.tagColor.withAlpha(26), borderRadius: BorderRadius.circular(20)),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(ico, size: 12, color: item.tagColor),
+                                const SizedBox(width: 5),
+                                Text(h, style: TextStyle(fontSize: 11, color: item.tagColor, fontWeight: FontWeight.w700)),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ── 가격 안내 ──────────────────
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppColors.border, width: 1.5),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('가격 안내', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                const Text('기본 요금', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(item.price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                                    Text(
+                                      item.category == '숙소' ? '1박 기준' :
+                                      item.category == '버스' ? '왕복 기준' :
+                                      item.category == '케이터링' ? '1인 기준' :
+                                      item.category == '액티비티' ? '1인 기준' : '기본 패키지',
+                                      style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Container(height: 1, color: AppColors.border),
+                            const SizedBox(height: 6),
+                            const Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('서비스 수수료 (5%)', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                Text('별도', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: AppColors.blue3, borderRadius: BorderRadius.circular(10)),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.info_outline_rounded, size: 13, color: AppColors.blue),
+                                  SizedBox(width: 6),
+                                  Expanded(child: Text('실제 최종 금액은 견적 요청 후 호스트와 조율할 수 있어요', style: TextStyle(fontSize: 11, color: AppColors.blue, fontWeight: FontWeight.w600))),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // ── 리뷰 섹션 ──────────────────
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              const Text('리뷰', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
+                                child: Text('${item.reviews.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
+                              const SizedBox(width: 3),
+                              Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      // ✅ 별점 평균 + 분포 바
+                      if (item.reviews.isNotEmpty) Builder(builder: (ctx) {
+                        final avg = item.reviews.map((r) => r.rating).reduce((a, b) => a + b) / item.reviews.length;
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+                          child: Row(
+                            children: [
+                              // 평균 점수
+                              Column(
+                                children: [
+                                  Text(avg.toStringAsFixed(1), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1)),
+                                  const SizedBox(height: 4),
+                                  Row(children: List.generate(5, (i) => Icon(i < avg.round() ? Icons.star_rounded : Icons.star_border_rounded, size: 14, color: AppColors.yellow))),
+                                  const SizedBox(height: 2),
+                                  Text('${item.reviews.length}개', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                              const SizedBox(width: 16),
+                              // 별점 분포 바
+                              Expanded(
+                                child: Column(
+                                  children: List.generate(5, (i) {
+                                    final star = 5 - i;
+                                    final cnt = item.reviews.where((r) => r.rating.round() == star).length;
+                                    final ratio = item.reviews.isEmpty ? 0.0 : cnt / item.reviews.length;
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 2),
+                                      child: Row(
+                                        children: [
+                                          Text('$star', style: const TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w700)),
+                                          const SizedBox(width: 4),
+                                          const Icon(Icons.star_rounded, size: 10, color: AppColors.yellow),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(4),
+                                              child: LinearProgressIndicator(
+                                                value: ratio,
+                                                backgroundColor: AppColors.border,
+                                                color: AppColors.yellow,
+                                                minHeight: 6,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          SizedBox(width: 16, child: Text('$cnt', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600))),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      // 🔄 실제: ApiService.fetchReviews(item.id)로 교체
+                      ...item.reviews.map((r) => _buildReviewCard(r, item.tagColor)),
+
+                      // ── 유사 서비스 추천 ──────────────
+                      const SizedBox(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('비슷한 서비스', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
+                            child: Text(item.category, style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w800)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ...() {
+                        final similar = kServices
+                            .where((s) => s.category == item.category && s.id != item.id)
+                            .take(3)
+                            .toList();
+                        return similar.map((s) => GestureDetector(
+                          onTap: () {
+                            // ✅ 유사 서비스 → 현재 상세 교체 (State에서 _selectedDetail 교체)
+                            // ServiceDetailPage는 StatefulWidget이라 직접 내부 State 교체 불가
+                            // → onBack 후 SearchPage에서 새 상세 진입
+                            widget.onBack();
+                            // onBack은 _selectedDetail = null로 돌아감
+                            // SearchPage에서는 직접 탭을 구현해야 하므로 현재 구조상
+                            // SearchPage._selectedDetail에 접근 불가 → Navigator push로 해결
+                            Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+                              item: s,
+                              onBack: () => Navigator.pop(context),
+                              onRequestQuote: widget.onRequestQuote,
+                              onNavigateToChat: widget.onNavigateToChat,
+                            )));
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.bg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border, width: 1.5),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 52, height: 52,
+                                  decoration: BoxDecoration(color: s.cardColor, borderRadius: BorderRadius.circular(12)),
+                                  child: Center(child: Icon(s.icon, color: s.tagColor, size: 24)),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                      const SizedBox(height: 3),
+                                      Text(s.location, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(s.price, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                                    Row(children: [
+                                      const Icon(Icons.star_rounded, size: 11, color: AppColors.yellow),
+                                      const SizedBox(width: 2),
+                                      Text(s.score, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                    ]),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ));
+                      }(),
+
+                      const SizedBox(height: 100), // 하단 버튼 공간
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // ── 하단 고정 버튼 ────────────────────────
+          Positioned(
+            bottom: 0, left: 0, right: 0,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                border: const Border(top: BorderSide(color: AppColors.border)),
+                boxShadow: [BoxShadow(color: Colors.black.withAlpha(15), blurRadius: 16, offset: const Offset(0, -4))],
+              ),
+              child: Row(
+                children: [
+                  // 찜 버튼
+                  GestureDetector(
+                    onTap: () => _toggleWish(),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 52, height: 52,
+                      decoration: BoxDecoration(
+                        color: _isWished ? AppColors.pink.withAlpha(31) : AppColors.bg,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _isWished ? AppColors.pink : AppColors.border, width: 1.5),
+                      ),
+                      child: Icon(_isWished ? Icons.favorite : Icons.favorite_border, color: _isWished ? AppColors.pink : AppColors.light, size: 22),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // ✅ 정찰제 — 채팅 문의 + 즉시 예약 두 버튼
+                  Expanded(
+                    child: Row(
+                      children: [
+                        // 채팅 문의 (아웃라인)
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              widget.onBack();
+                              widget.onNavigateToChat?.call(widget.item.hostName);
+                            },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 52),
+                              side: const BorderSide(color: AppColors.primary, width: 1.5),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.chat_bubble_outline_rounded, size: 16, color: AppColors.primary),
+                                SizedBox(width: 5),
+                                Text('채팅 문의', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // 즉시 예약 / 예약 완료 버튼
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _isBooked ? null : () => _showBookingSheet(),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(0, 52),
+                              backgroundColor: _isBooked ? AppColors.successGreen : AppColors.primary,
+                              disabledBackgroundColor: AppColors.successGreen,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              elevation: 0,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(_isBooked ? Icons.check_circle_rounded : Icons.calendar_today_rounded, size: 16, color: Colors.white),
+                                const SizedBox(width: 5),
+                                Text(_isBooked ? '예약 완료' : '예약하기', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      ), // Scaffold
+    ); // PopScope
+  }
+
+  Widget _buildReviewCard(ReviewItem review, Color accentColor) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32, height: 32,
+                    decoration: BoxDecoration(color: accentColor.withAlpha(31), borderRadius: BorderRadius.circular(10)),
+                    child: Center(child: Text(review.name[0], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: accentColor))),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(review.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                      Text(review.date, style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                children: List.generate(5, (i) => Icon(
+                  i < review.rating.floor() ? Icons.star_rounded : (i < review.rating ? Icons.star_half_rounded : Icons.star_border_rounded),
+                  size: 13, color:  AppColors.yellow,
+                )),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(review.comment, style: const TextStyle(fontSize: 12, color: AppColors.mid, height: 1.6, fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+}
+
