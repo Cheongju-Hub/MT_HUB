@@ -11,6 +11,7 @@ public class QuoteResponse {
 
     private final Long quoteId;
     private final Long postId;
+    private final String postTitle;
     private final Long hostId;
     private final String hostName;
     private final Integer price;
@@ -22,6 +23,7 @@ public class QuoteResponse {
     public QuoteResponse(Quote quote) {
         this.quoteId = quote.getQuoteId();
         this.postId = quote.getPost().getPostId();
+        this.postTitle = quote.getPost().getTitle();
         this.hostId = quote.getHost().getUserId();
         this.hostName = quote.getHost().getName();
         this.price = quote.getPrice();

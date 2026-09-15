@@ -1,6 +1,7 @@
 package com.example.mthub.reservation.controller;
 
 import com.example.mthub.common.ApiResponse;
+import com.example.mthub.reservation.dto.ReservationCancelRequest;
 import com.example.mthub.reservation.dto.ReservationCreateRequest;
 import com.example.mthub.reservation.dto.ReservationResponse;
 import com.example.mthub.reservation.service.ReservationService;
@@ -26,6 +27,12 @@ public class ReservationController {
         return ResponseEntity.ok(ApiResponse.ok(reservationService.getMyReservations(userId)));
     }
 
+    @GetMapping("/host/me")
+    public ResponseEntity<ApiResponse<List<ReservationResponse>>> getHostReservations(
+            @AuthenticationPrincipal Long userId) {
+        return ResponseEntity.ok(ApiResponse.ok(reservationService.getHostReservations(userId)));
+    }
+
     @GetMapping("/{reservationId}")
     public ResponseEntity<ApiResponse<ReservationResponse>> getReservation(
             @AuthenticationPrincipal Long userId,
@@ -48,10 +55,19 @@ public class ReservationController {
         return ResponseEntity.ok(ApiResponse.ok(reservationService.confirmReservation(userId, reservationId)));
     }
 
+    @PatchMapping("/{reservationId}/pay")
+    public ResponseEntity<ApiResponse<ReservationResponse>> payReservation(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long reservationId) {
+        return ResponseEntity.ok(ApiResponse.ok(reservationService.payReservation(userId, reservationId)));
+    }
+
     @PatchMapping("/{reservationId}/cancel")
     public ResponseEntity<ApiResponse<ReservationResponse>> cancelReservation(
             @AuthenticationPrincipal Long userId,
-            @PathVariable Long reservationId) {
-        return ResponseEntity.ok(ApiResponse.ok(reservationService.cancelReservation(userId, reservationId)));
+            @PathVariable Long reservationId,
+            @RequestBody(required = false) ReservationCancelRequest request) {
+        String reason = request != null ? request.getReason() : null;
+        return ResponseEntity.ok(ApiResponse.ok(reservationService.cancelReservation(userId, reservationId, reason)));
     }
 }

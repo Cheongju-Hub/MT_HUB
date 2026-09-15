@@ -14,6 +14,7 @@ import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ public class ChatroomService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public List<ChatroomResponse> getChatrooms(Long userId) {
         return chatroomRepository.findByGuest_UserIdOrHost_UserId(userId, userId).stream()
@@ -55,6 +57,15 @@ public class ChatroomService {
                 .build();
 
         MessageResponse response = new MessageResponse(messageRepository.save(message));
+
+        // ✅ 채팅방 구독자(방을 열어둔 사람)에게 실시간 브로드캐스트 — REST/WS 어느 경로로 보내도 동일하게 반영
+        messagingTemplate.convertAndSend("/topic/chatrooms/" + chatroomId, response);
+
+        // ✅ 채팅 목록 화면 실시간 갱신용 — 참여자 개인 큐로 전송 (방을 안 열어봐도 미리보기 갱신)
+        messagingTemplate.convertAndSendToUser(
+                chatroom.getGuest().getUserId().toString(), "/queue/messages", response);
+        messagingTemplate.convertAndSendToUser(
+                chatroom.getHost().getUserId().toString(), "/queue/messages", response);
 
         // 상대방에게 알림 발송
         User receiver = chatroom.getGuest().getUserId().equals(senderId)

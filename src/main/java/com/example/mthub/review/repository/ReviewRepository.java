@@ -9,9 +9,9 @@ import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findByHost_UserId(Long hostId);
+    List<Review> findByGuest_UserId(Long guestId);
 
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.host.userId = :hostId")
     Double findAverageRatingByHostId(Long hostId);
     Optional<Review> findByGuest_UserIdAndReservation_ReservationId(Long guestId, Long reservationId);
-    Optional<Review> findByGuest_UserIdAndPost_PostId(Long guestId, Long postId);
 }

@@ -1,7 +1,6 @@
 package com.example.mthub.review.entity;
 
 import com.example.mthub.common.BaseEntity;
-import com.example.mthub.post.entity.Post;
 import com.example.mthub.reservation.entity.Reservation;
 import com.example.mthub.user.entity.User;
 import jakarta.persistence.*;
@@ -27,13 +26,10 @@ public class Review extends BaseEntity {
     @JoinColumn(name = "host_id", nullable = false)
     private User host;
 
+    // ✅ 예약(즉시예약·견적수락 공통) 완료 후에만 작성 가능 — host/guest는 항상 여기서 파생
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "reservation_id")
+    @JoinColumn(name = "reservation_id", nullable = false)
     private Reservation reservation;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "post_id")
-    private Post post;
 
     @Column(nullable = false)
     private Integer rating;

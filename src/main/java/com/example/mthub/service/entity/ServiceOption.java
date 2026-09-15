@@ -28,4 +28,15 @@ public class ServiceOption extends BaseEntity {
 
     @Column(nullable = false)
     private Integer price;
+
+    // ✅ 수용 인원 — 같은 서비스 안에서도 옵션(작은방/큰방, 소형/대형버스 등)마다 다름
+    @Column(nullable = false)
+    private Integer capacity;
+
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
+    public void updateImage(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
 }

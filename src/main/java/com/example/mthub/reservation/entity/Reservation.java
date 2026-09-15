@@ -1,6 +1,7 @@
 package com.example.mthub.reservation.entity;
 
 import com.example.mthub.common.BaseTimeEntity;
+import com.example.mthub.quote.entity.Quote;
 import com.example.mthub.service.entity.ServiceOption;
 import com.example.mthub.user.entity.User;
 import jakarta.persistence.*;
@@ -24,9 +25,14 @@ public class Reservation extends BaseTimeEntity {
     @JoinColumn(name = "guest_id", nullable = false)
     private User guest;
 
+    // ✅ 즉시예약(ServiceOption)과 견적수락(Quote) 중 정확히 하나만 설정됨
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "option_id", nullable = false)
+    @JoinColumn(name = "option_id")
     private ServiceOption serviceOption;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quote_id")
+    private Quote quote;
 
     @Column(name = "start_date")
     private LocalDate startDate;
@@ -45,11 +51,48 @@ public class Reservation extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private PaymentStatus paymentStatus;
 
+    @Column(name = "cancel_reason", columnDefinition = "TEXT")
+    private String cancelReason;
+
+    @Column(name = "cancelled_by", length = 10)
+    private String cancelledBy;
+
+    // ✅ 즉시예약/견적수락 두 경로를 호출부에서 매번 분기하지 않도록 여기서 통일해서 제공
+    public Long getHostUserId() {
+        return serviceOption != null
+                ? serviceOption.getHostService().getHost().getUserId()
+                : quote.getHost().getUserId();
+    }
+
+    public String getHostName() {
+        return serviceOption != null
+                ? serviceOption.getHostService().getHost().getName()
+                : quote.getHost().getName();
+    }
+
+    public String getItemTitle() {
+        return serviceOption != null ? serviceOption.getName() : quote.getPost().getTitle();
+    }
+
+    public String getServiceTitle() {
+        return serviceOption != null ? serviceOption.getHostService().getTitle() : quote.getPost().getTitle();
+    }
+
+    public Integer getPrice() {
+        return serviceOption != null ? serviceOption.getPrice() : quote.getPrice();
+    }
+
     public void confirm() {
         this.reservationStatus = ReservationStatus.CONFIRMED;
     }
 
-    public void cancel() {
+    public void pay() {
+        this.paymentStatus = PaymentStatus.PAID;
+    }
+
+    public void cancel(String reason, String cancelledBy) {
         this.reservationStatus = ReservationStatus.CANCELLED;
+        this.cancelReason = reason;
+        this.cancelledBy = cancelledBy;
     }
 }

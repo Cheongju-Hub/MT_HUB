@@ -2,9 +2,8 @@ package com.example.mthub.review.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
-import com.example.mthub.post.entity.Post;
-import com.example.mthub.post.repository.PostRepository;
 import com.example.mthub.reservation.entity.Reservation;
+import com.example.mthub.reservation.entity.ReservationStatus;
 import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.review.dto.ReviewCreateRequest;
 import com.example.mthub.review.dto.ReviewResponse;
@@ -26,41 +25,34 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
-    private final PostRepository postRepository;
 
     @Transactional
     public ReviewResponse createReview(Long guestId, ReviewCreateRequest request) {
-        if (request.getReservationId() == null && request.getPostId() == null) {
-            throw new CustomException(ErrorCode.INVALID_INPUT);
-        }
-
         User guest = userRepository.findById(guestId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        User host = userRepository.findById(request.getHostId())
+        Reservation reservation = reservationRepository.findById(request.getReservationId())
+                .orElseThrow(() -> new CustomException(ErrorCode.RESERVATION_NOT_FOUND));
+
+        // ✅ 예약 소유자만 리뷰 작성 가능 — 클라이언트가 임의의 예약 ID로 리뷰를 남기는 것 방지
+        if (!reservation.getGuest().getUserId().equals(guestId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        // ✅ 예약이 확정된 뒤에만 작성 가능 (즉시예약 호스트 확정 / 견적수락 둘 다 CONFIRMED)
+        if (reservation.getReservationStatus() != ReservationStatus.CONFIRMED) {
+            throw new CustomException(ErrorCode.RESERVATION_NOT_CONFIRMED);
+        }
+        reviewRepository.findByGuest_UserIdAndReservation_ReservationId(guestId, reservation.getReservationId())
+                .ifPresent(r -> { throw new CustomException(ErrorCode.REVIEW_ALREADY_EXISTS); });
+
+        // ✅ 호스트는 예약에서 파생 — 클라이언트가 지정할 수 없음
+        User host = userRepository.findById(reservation.getHostUserId())
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
-
-        Reservation reservation = null;
-        if (request.getReservationId() != null) {
-            reservation = reservationRepository.findById(request.getReservationId())
-                    .orElseThrow(() -> new CustomException(ErrorCode.RESERVATION_NOT_FOUND));
-            reviewRepository.findByGuest_UserIdAndReservation_ReservationId(guestId, reservation.getReservationId())
-                    .ifPresent(r -> { throw new CustomException(ErrorCode.REVIEW_ALREADY_EXISTS); });
-        }
-
-        Post post = null;
-        if (request.getPostId() != null) {
-            post = postRepository.findById(request.getPostId())
-                    .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
-            reviewRepository.findByGuest_UserIdAndPost_PostId(guestId, post.getPostId())
-                    .ifPresent(r -> { throw new CustomException(ErrorCode.REVIEW_ALREADY_EXISTS); });
-        }
 
         Review review = Review.builder()
                 .guest(guest)
                 .host(host)
                 .reservation(reservation)
-                .post(post)
                 .rating(request.getRating())
                 .content(request.getContent())
                 .build();
@@ -70,6 +62,12 @@ public class ReviewService {
 
     public List<ReviewResponse> getReviewsByHost(Long hostId) {
         return reviewRepository.findByHost_UserId(hostId).stream()
+                .map(ReviewResponse::new)
+                .toList();
+    }
+
+    public List<ReviewResponse> getMyReviews(Long guestId) {
+        return reviewRepository.findByGuest_UserId(guestId).stream()
                 .map(ReviewResponse::new)
                 .toList();
     }

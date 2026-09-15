@@ -38,6 +38,9 @@ public class HostService extends BaseTimeEntity {
     @Column(length = 50)
     private PostCategory category;
 
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     @Builder.Default
     @OneToMany(mappedBy = "hostService", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ServiceOption> options = new ArrayList<>();
@@ -47,5 +50,9 @@ public class HostService extends BaseTimeEntity {
         this.description = description;
         this.region = region;
         this.category = category;
+    }
+
+    public void updateImage(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 }

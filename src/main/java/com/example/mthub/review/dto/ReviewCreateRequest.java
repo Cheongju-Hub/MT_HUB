@@ -8,12 +8,9 @@ import lombok.Getter;
 @Getter
 public class ReviewCreateRequest {
 
+    // ✅ 호스트는 예약에서 파생되므로 클라이언트가 임의로 지정 불가 (신뢰 경계)
     @NotNull
-    private Long hostId;
-
     private Long reservationId;
-
-    private Long postId;
 
     @NotNull
     @Min(1) @Max(5)

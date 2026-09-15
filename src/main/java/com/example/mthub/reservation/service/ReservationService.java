@@ -35,6 +35,10 @@ public class ReservationService {
         ServiceOption option = serviceOptionRepository.findById(request.getOptionId())
                 .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_OPTION_NOT_FOUND));
 
+        if (request.getHeadcount() > option.getCapacity()) {
+            throw new CustomException(ErrorCode.HEADCOUNT_EXCEEDS_CAPACITY);
+        }
+
         Reservation reservation = Reservation.builder()
                 .guest(guest)
                 .serviceOption(option)
@@ -50,6 +54,12 @@ public class ReservationService {
 
     public List<ReservationResponse> getMyReservations(Long guestId) {
         return reservationRepository.findByGuest_UserId(guestId).stream()
+                .map(ReservationResponse::new)
+                .toList();
+    }
+
+    public List<ReservationResponse> getHostReservations(Long hostId) {
+        return reservationRepository.findAllByHostUserId(hostId).stream()
                 .map(ReservationResponse::new)
                 .toList();
     }
@@ -74,7 +84,22 @@ public class ReservationService {
     }
 
     @Transactional
-    public ReservationResponse cancelReservation(Long userId, Long reservationId) {
+    public ReservationResponse payReservation(Long guestId, Long reservationId) {
+        Reservation reservation = getReservationOrThrow(reservationId);
+        if (!reservation.getGuest().getUserId().equals(guestId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        if (reservation.getPaymentStatus() != PaymentStatus.PENDING) {
+            throw new CustomException(ErrorCode.RESERVATION_ALREADY_PAID);
+        }
+
+        // 🔄 실제 PG 연동 시: 여기서 결제 승인 API를 호출한 뒤 성공 시에만 pay() 호출
+        reservation.pay();
+        return new ReservationResponse(reservation);
+    }
+
+    @Transactional
+    public ReservationResponse cancelReservation(Long userId, Long reservationId, String reason) {
         Reservation reservation = getReservationOrThrow(reservationId);
         checkGuestOrHostPermission(reservation, userId);
 
@@ -82,21 +107,20 @@ public class ReservationService {
             throw new CustomException(ErrorCode.RESERVATION_NOT_PENDING);
         }
 
-        reservation.cancel();
+        String cancelledBy = reservation.getGuest().getUserId().equals(userId) ? "GUEST" : "HOST";
+        reservation.cancel(reason, cancelledBy);
         return new ReservationResponse(reservation);
     }
 
     private void checkHostPermission(Reservation reservation, Long userId) {
-        Long hostId = reservation.getServiceOption().getHostService().getHost().getUserId();
-        if (!hostId.equals(userId)) {
+        if (!reservation.getHostUserId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
     }
 
     private void checkGuestOrHostPermission(Reservation reservation, Long userId) {
         Long guestId = reservation.getGuest().getUserId();
-        Long hostId = reservation.getServiceOption().getHostService().getHost().getUserId();
-        if (!guestId.equals(userId) && !hostId.equals(userId)) {
+        if (!guestId.equals(userId) && !reservation.getHostUserId().equals(userId)) {
             throw new CustomException(ErrorCode.FORBIDDEN);
         }
     }

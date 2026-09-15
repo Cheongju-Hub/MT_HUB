@@ -61,4 +61,22 @@ public class UserService {
         user.updateProfile(request.getName(), request.getPhone());
         return new UserResponse(user);
     }
+
+    @Transactional
+    public UserResponse updateNotificationSetting(Long userId, NotificationSettingRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        user.updateNotificationsEnabled(request.getEnabled());
+        return new UserResponse(user);
+    }
+
+    @Transactional
+    public void changePassword(Long userId, PasswordChangeRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new CustomException(ErrorCode.INVALID_PASSWORD);
+        }
+        user.updatePassword(passwordEncoder.encode(request.getNewPassword()));
+    }
 }

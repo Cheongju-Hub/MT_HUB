@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -33,6 +34,12 @@ public class HostServiceController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<ServiceResponse>>> getServices() {
         return ResponseEntity.ok(ApiResponse.ok(hostServiceService.getServices()));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<List<ServiceResponse>>> getMyServices(
+            @AuthenticationPrincipal Long userId) {
+        return ResponseEntity.ok(ApiResponse.ok(hostServiceService.getMyServices(userId)));
     }
 
     @GetMapping("/{serviceId}")
@@ -58,9 +65,36 @@ public class HostServiceController {
 
     @PostMapping("/{serviceId}/options")
     public ResponseEntity<ApiResponse<ServiceOptionResponse>> addOption(
+            @AuthenticationPrincipal Long userId,
             @PathVariable Long serviceId,
             @Valid @RequestBody ServiceOptionCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(hostServiceService.addOption(serviceId, request)));
+                .body(ApiResponse.ok(hostServiceService.addOption(userId, serviceId, request)));
+    }
+
+    @DeleteMapping("/{serviceId}/options/{optionId}")
+    public ResponseEntity<ApiResponse<Void>> deleteOption(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long serviceId,
+            @PathVariable Long optionId) {
+        hostServiceService.deleteOption(userId, serviceId, optionId);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @PostMapping(value = "/{serviceId}/image", consumes = "multipart/form-data")
+    public ResponseEntity<ApiResponse<ServiceResponse>> uploadServiceImage(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long serviceId,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(ApiResponse.ok(hostServiceService.uploadServiceImage(userId, serviceId, file)));
+    }
+
+    @PostMapping(value = "/{serviceId}/options/{optionId}/image", consumes = "multipart/form-data")
+    public ResponseEntity<ApiResponse<ServiceOptionResponse>> uploadOptionImage(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long serviceId,
+            @PathVariable Long optionId,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.ok(ApiResponse.ok(hostServiceService.uploadOptionImage(userId, serviceId, optionId, file)));
     }
 }

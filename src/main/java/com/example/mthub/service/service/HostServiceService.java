@@ -2,6 +2,7 @@ package com.example.mthub.service.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.common.file.FileStorageService;
 import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.review.repository.ReviewRepository;
 import com.example.mthub.service.dto.ServiceCreateRequest;
@@ -17,6 +18,7 @@ import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -30,6 +32,7 @@ public class HostServiceService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final ReservationRepository reservationRepository;
+    private final FileStorageService fileStorageService;
 
     @Transactional
     public ServiceResponse createService(Long hostId, ServiceCreateRequest request) {
@@ -51,6 +54,12 @@ public class HostServiceService {
     public List<ServiceResponse> getServices() {
         return hostServiceRepository.findAll().stream()
                 .map(s -> new ServiceResponse(s, reviewRepository.findAverageRatingByHostId(s.getHost().getUserId())))
+                .toList();
+    }
+
+    public List<ServiceResponse> getMyServices(Long userId) {
+        return hostServiceRepository.findByHost_UserId(userId).stream()
+                .map(s -> new ServiceResponse(s, reviewRepository.findAverageRatingByHostId(userId)))
                 .toList();
     }
 
@@ -87,17 +96,64 @@ public class HostServiceService {
     }
 
     @Transactional
-    public ServiceOptionResponse addOption(Long serviceId, ServiceOptionCreateRequest request) {
+    public ServiceOptionResponse addOption(Long userId, Long serviceId, ServiceOptionCreateRequest request) {
         HostService service = hostServiceRepository.findById(serviceId)
                 .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_NOT_FOUND));
+        if (!service.getHost().getUserId().equals(userId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
 
         ServiceOption option = ServiceOption.builder()
                 .hostService(service)
                 .name(request.getName())
                 .description(request.getDescription())
                 .price(request.getPrice())
+                .capacity(request.getCapacity())
                 .build();
 
         return new ServiceOptionResponse(serviceOptionRepository.save(option));
+    }
+
+    @Transactional
+    public void deleteOption(Long userId, Long serviceId, Long optionId) {
+        HostService service = hostServiceRepository.findById(serviceId)
+                .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_NOT_FOUND));
+        if (!service.getHost().getUserId().equals(userId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        ServiceOption option = serviceOptionRepository.findById(optionId)
+                .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_OPTION_NOT_FOUND));
+        if (!option.getHostService().getServiceId().equals(serviceId)) {
+            throw new CustomException(ErrorCode.SERVICE_OPTION_NOT_FOUND);
+        }
+        serviceOptionRepository.delete(option);
+    }
+
+    @Transactional
+    public ServiceResponse uploadServiceImage(Long userId, Long serviceId, MultipartFile file) {
+        HostService service = hostServiceRepository.findById(serviceId)
+                .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_NOT_FOUND));
+        if (!service.getHost().getUserId().equals(userId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        service.updateImage(fileStorageService.store(file));
+        Double avg = reviewRepository.findAverageRatingByHostId(userId);
+        return new ServiceResponse(service, avg);
+    }
+
+    @Transactional
+    public ServiceOptionResponse uploadOptionImage(Long userId, Long serviceId, Long optionId, MultipartFile file) {
+        HostService service = hostServiceRepository.findById(serviceId)
+                .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_NOT_FOUND));
+        if (!service.getHost().getUserId().equals(userId)) {
+            throw new CustomException(ErrorCode.FORBIDDEN);
+        }
+        ServiceOption option = serviceOptionRepository.findById(optionId)
+                .orElseThrow(() -> new CustomException(ErrorCode.SERVICE_OPTION_NOT_FOUND));
+        if (!option.getHostService().getServiceId().equals(serviceId)) {
+            throw new CustomException(ErrorCode.SERVICE_OPTION_NOT_FOUND);
+        }
+        option.updateImage(fileStorageService.store(file));
+        return new ServiceOptionResponse(option);
     }
 }

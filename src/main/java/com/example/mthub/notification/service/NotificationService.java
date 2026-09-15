@@ -40,6 +40,9 @@ public class NotificationService {
 
     @Transactional
     public void send(User user, NotificationType type, String message) {
+        if (Boolean.FALSE.equals(user.getNotificationsEnabled())) {
+            return; // 알림 수신을 꺼둔 사용자에게는 알림을 만들지 않음
+        }
         Notification notification = Notification.builder()
                 .user(user)
                 .type(type)

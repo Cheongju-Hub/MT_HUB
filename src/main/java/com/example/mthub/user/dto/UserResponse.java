@@ -12,6 +12,7 @@ public class UserResponse {
     private final String email;
     private final String name;
     private final String phone;
+    private final Boolean notificationsEnabled;
     private final LocalDateTime createdAt;
 
     public UserResponse(User user) {
@@ -19,6 +20,7 @@ public class UserResponse {
         this.email = user.getEmail();
         this.name = user.getName();
         this.phone = user.getPhone();
+        this.notificationsEnabled = user.getNotificationsEnabled();
         this.createdAt = user.getCreatedAt();
     }
 }

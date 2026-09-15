@@ -40,10 +40,21 @@ public enum ErrorCode {
     // Reservation
     RESERVATION_NOT_FOUND(HttpStatus.NOT_FOUND, "예약을 찾을 수 없습니다."),
     RESERVATION_NOT_PENDING(HttpStatus.BAD_REQUEST, "대기 중인 예약만 처리할 수 있습니다."),
+    RESERVATION_ALREADY_PAID(HttpStatus.CONFLICT, "이미 결제된 예약입니다."),
+    RESERVATION_NOT_CONFIRMED(HttpStatus.BAD_REQUEST, "확정된 예약만 리뷰를 작성할 수 있습니다."),
+    HEADCOUNT_EXCEEDS_CAPACITY(HttpStatus.BAD_REQUEST, "인원이 옵션의 최대 수용 인원을 초과합니다."),
 
     // Review
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
-    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 리뷰를 작성했습니다.");
+    REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 리뷰를 작성했습니다."),
+
+    // OAuth
+    UNSUPPORTED_OAUTH_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다."),
+    OAUTH_LOGIN_FAILED(HttpStatus.BAD_REQUEST, "소셜 로그인에 실패했습니다."),
+
+    // File
+    UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
+    FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다.");
 
     private final HttpStatus status;
     private final String message;

@@ -32,4 +32,10 @@ public class ReviewController {
     public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByHost(@PathVariable Long hostId) {
         return ResponseEntity.ok(ApiResponse.ok(reviewService.getReviewsByHost(hostId)));
     }
+
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getMyReviews(
+            @AuthenticationPrincipal Long userId) {
+        return ResponseEntity.ok(ApiResponse.ok(reviewService.getMyReviews(userId)));
+    }
 }

@@ -12,8 +12,8 @@ public class ReviewResponse {
     private final Long guestId;
     private final String guestName;
     private final Long hostId;
+    private final String hostName;
     private final Long reservationId;
-    private final Long postId;
     private final Integer rating;
     private final String content;
     private final LocalDateTime createdAt;
@@ -23,8 +23,8 @@ public class ReviewResponse {
         this.guestId = review.getGuest().getUserId();
         this.guestName = review.getGuest().getName();
         this.hostId = review.getHost().getUserId();
-        this.reservationId = review.getReservation() != null ? review.getReservation().getReservationId() : null;
-        this.postId = review.getPost() != null ? review.getPost().getPostId() : null;
+        this.hostName = review.getHost().getName();
+        this.reservationId = review.getReservation().getReservationId();
         this.rating = review.getRating();
         this.content = review.getContent();
         this.createdAt = review.getCreatedAt();

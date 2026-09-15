@@ -15,6 +15,10 @@ import com.example.mthub.quote.entity.QuoteStatus;
 import com.example.mthub.quote.repository.QuoteRepository;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
+import com.example.mthub.reservation.entity.PaymentStatus;
+import com.example.mthub.reservation.entity.Reservation;
+import com.example.mthub.reservation.entity.ReservationStatus;
+import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +37,7 @@ public class QuoteService {
     private final UserRepository userRepository;
     private final ChatroomRepository chatroomRepository;
     private final NotificationService notificationService;
+    private final ReservationRepository reservationRepository;
 
     @Transactional
     public QuoteResponse createQuote(Long hostId, Long postId, QuoteCreateRequest request) {
@@ -55,8 +60,21 @@ public class QuoteService {
                 .description(request.getDescription())
                 .status(QuoteStatus.PENDING)
                 .build();
+        Quote saved = quoteRepository.save(quote);
 
-        return new QuoteResponse(quoteRepository.save(quote));
+        // ✅ 견적 제출과 동시에 채팅방 생성 — 채팅으로 조건을 조율한 뒤 견적을 수락하는 구조
+        Chatroom chatroom = Chatroom.builder()
+                .post(post)
+                .quote(saved)
+                .guest(post.getUser())
+                .host(host)
+                .build();
+        chatroomRepository.save(chatroom);
+
+        notificationService.send(post.getUser(), NotificationType.QUOTE_RECEIVED,
+                host.getName() + "님이 '" + post.getTitle() + "' 게시글에 견적을 보냈습니다. 채팅으로 조건을 조율해보세요.");
+
+        return new QuoteResponse(saved);
     }
 
     public List<QuoteResponse> getQuotesByPost(Long postId) {
@@ -88,13 +106,19 @@ public class QuoteService {
         Post post = quote.getPost();
         post.close();
 
-        Chatroom chatroom = Chatroom.builder()
-                .post(post)
-                .quote(quote)
+        // ✅ 채팅방은 견적 제출 시 이미 생성됨 — 여기서는 상태 변경만 처리
+
+        // ✅ 견적 수락 = 게스트·호스트 합의 완료 — 결제만 남은 CONFIRMED 예약 생성
+        Reservation reservation = Reservation.builder()
                 .guest(post.getUser())
-                .host(quote.getHost())
+                .quote(quote)
+                .startDate(post.getStartDate())
+                .endDate(post.getEndDate())
+                .headcount(post.getHeadcount())
+                .reservationStatus(ReservationStatus.CONFIRMED)
+                .paymentStatus(PaymentStatus.PENDING)
                 .build();
-        chatroomRepository.save(chatroom);
+        reservationRepository.save(reservation);
 
         notificationService.send(quote.getHost(), NotificationType.QUOTE_ACCEPTED,
                 "'" + post.getTitle() + "' 게시글에 제출한 견적이 수락되었습니다.");

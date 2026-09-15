@@ -42,4 +42,19 @@ public class UserController {
             @Valid @RequestBody UserUpdateRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(userService.updateUser(userId, request)));
     }
+
+    @PatchMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody PasswordChangeRequest request) {
+        userService.changePassword(userId, request);
+        return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    @PatchMapping("/me/notification-setting")
+    public ResponseEntity<ApiResponse<UserResponse>> updateNotificationSetting(
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody NotificationSettingRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(userService.updateNotificationSetting(userId, request)));
+    }
 }

@@ -38,8 +38,13 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/users/signup", "/api/users/login").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/oauth/**").permitAll()
+                        // ✅ WebSocket 핸드셰이크 자체는 permitAll — 실제 인증은 STOMP CONNECT 프레임에서 처리
+                        .requestMatchers("/ws-chat/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/files/services/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(e -> e

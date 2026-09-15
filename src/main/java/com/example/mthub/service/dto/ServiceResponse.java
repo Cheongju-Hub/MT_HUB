@@ -16,6 +16,7 @@ public class ServiceResponse {
     private final String description;
     private final String region;
     private final PostCategory category;
+    private final String imageUrl;
     private final List<ServiceOptionResponse> options;
     private final Double averageRating;
 
@@ -27,6 +28,7 @@ public class ServiceResponse {
         this.description = service.getDescription();
         this.region = service.getRegion();
         this.category = service.getCategory();
+        this.imageUrl = service.getImageUrl();
         this.options = service.getOptions().stream()
                 .map(ServiceOptionResponse::new)
                 .toList();
