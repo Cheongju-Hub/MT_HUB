@@ -1,0 +1,299 @@
+import 'package:flutter/material.dart';
+import '../core/theme.dart';
+
+// ── NotifItem
+class NotifItem {
+  final String id;   // ✅ API 연동 기준 키
+  final String type; // 'quote' | 'chat' | 'review' | 'system'
+  final String title;
+  final String body;
+  final String time;
+  final bool isRead;
+  const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead});
+
+  factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(
+    id: j['id'] as String,
+    type: j['type'] as String,
+    title: j['title'] as String,
+    body: j['body'] as String,
+    time: j['time'] as String,
+    isRead: j['isRead'] as bool,
+  );
+}
+
+// ✅ 뮤터블 — 새 알림 실시간 추가 가능 (🔄 ApiService.fetchNotifications()로 교체)
+
+// ── PostData / BidItem
+class PostData {
+  final String id; // ✅ API 연동 기준 키
+  final String title, cat, catEmoji, loc, count, budget;
+  final int bidCount;
+  final String authorName, authorBadge, detail, deadline;
+  final String? schedule; // ✅ MT 일정 (e.g. '2026.06.19 — 2026.06.20 (1박)')
+  final List<String> tags;
+  final List<BidItem> bids;
+  final String status; // RECRUITING | CLOSED (백엔드 실제 상태)
+  final int? userId; // ✅ 작성자(게스트) userId — 현재 로그인 사용자와 비교해 소유 여부 판단
+
+  const PostData({
+    required this.id,
+    required this.title, required this.cat, required this.catEmoji,
+    required this.loc, required this.count, required this.budget,
+    required this.bidCount, required this.authorName, required this.authorBadge,
+    required this.detail, required this.deadline,
+    required this.tags, required this.bids,
+    this.schedule,
+    this.status = 'RECRUITING',
+    this.userId,
+  });
+
+  // ✅ 백엔드 연동 시 JSON 변환
+  factory PostData.fromJson(Map<String, dynamic> j) => PostData(
+    id: j['id'] as String,
+    title: j['title'] as String,
+    cat: j['cat'] as String,
+    catEmoji: j['catEmoji'] as String,
+    loc: j['loc'] as String,
+    count: j['count'] as String,
+    budget: j['budget'] as String,
+    bidCount: j['bidCount'] as int,
+    authorName: j['authorName'] as String,
+    authorBadge: j['authorBadge'] as String,
+    detail: j['detail'] as String,
+    deadline: j['deadline'] as String,
+    tags: List<String>.from(j['tags'] as List),
+    bids: (j['bids'] as List).map((b) => BidItem.fromJson(b as Map<String, dynamic>)).toList(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'cat': cat, 'catEmoji': catEmoji,
+    'loc': loc, 'count': count, 'budget': budget, 'bidCount': bidCount,
+    'authorName': authorName, 'authorBadge': authorBadge,
+    'detail': detail, 'deadline': deadline, 'tags': tags,
+  };
+}
+
+class BidItem {
+  final String id; // ✅ API 연동 기준 키
+  final String hostName, badge, price, message, time;
+  final Color color;
+  const BidItem({required this.id, required this.hostName, required this.badge, required this.price, required this.message, required this.time, required this.color});
+
+  factory BidItem.fromJson(Map<String, dynamic> j) => BidItem(
+    id: j['id'] as String,
+    hostName: j['hostName'] as String,
+    badge: j['badge'] as String,
+    price: j['price'] as String,
+    message: j['message'] as String,
+    time: j['time'] as String,
+    color: AppColors.primary, // UI 색상은 프론트에서 결정
+  );
+}
+
+// ✅ 마이페이지 내 견적 목록 — 전역 공유 (QuotePage 등록 시 바로 추가)
+final kMyQuotes = <Map<String, String>>[];
+
+// ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchPosts() 결과로 채워짐)
+final kPosts = <PostData>[];
+
+// ── 게시글 상세 페이지 ──────────────────────────
+
+// ── ReviewItem / ServiceItem (+ mock 데이터)
+class ReviewItem {
+  final String id; // ✅ API 연동 기준 키
+  final String name;
+  final String date;
+  final double rating;
+  final String comment;
+  const ReviewItem({required this.id, required this.name, required this.date, required this.rating, required this.comment});
+
+  factory ReviewItem.fromJson(Map<String, dynamic> j) => ReviewItem(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    date: j['date'] as String,
+    rating: (j['rating'] as num).toDouble(),
+    comment: j['comment'] as String,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'name': name, 'date': date, 'rating': rating, 'comment': comment,
+  };
+}
+
+// ✅ 실제 예약(Reservation) 생성 시 사용 — HostService의 실제 ServiceOption
+class ServiceOptionData {
+  final String id;
+  final String name;
+  final String? description;
+  final int price;
+  final int capacity; // ✅ 이 옵션의 최대 수용 인원 (작은방/큰방, 소형/대형버스 등 옵션별로 다름)
+  final String? imageUrl;
+  const ServiceOptionData({required this.id, required this.name, this.description, required this.price, required this.capacity, this.imageUrl});
+}
+
+class ServiceItem {
+  final String id;
+  final String title;
+  final String location;
+  final String price;
+  final String score;
+  final String reviewCount;
+  final String tag;
+  final Color tagColor;
+  final Color cardColor;
+  final IconData icon;
+  final String category;
+  final List<String> chips;
+  final String hostName;
+  final String hostBadge;
+  final String description;
+  final List<String> highlights;
+  final List<ReviewItem> reviews;
+  final List<ServiceOptionData> options; // ✅ 실제 예약 가능한 옵션 (백엔드 연동 시 채워짐)
+  final int? hostId;
+  final String? imageUrl;
+
+  const ServiceItem({
+    required this.id,
+    required this.title,
+    required this.location,
+    required this.price,
+    required this.score,
+    required this.reviewCount,
+    required this.tag,
+    required this.tagColor,
+    required this.cardColor,
+    required this.icon,
+    required this.category,
+    required this.chips,
+    required this.hostName,
+    required this.hostBadge,
+    required this.description,
+    required this.highlights,
+    required this.reviews,
+    this.options = const [],
+    this.hostId,
+    this.imageUrl,
+  });
+
+  // ✅ 백엔드 연동 시 JSON 변환
+  // tagColor, cardColor, icon은 category 기반으로 프론트에서 결정
+  factory ServiceItem.fromJson(Map<String, dynamic> j) => ServiceItem(
+    id: j['id'] as String,
+    title: j['title'] as String,
+    location: j['location'] as String,
+    price: j['price'] as String,
+    score: j['score'] as String,
+    reviewCount: j['reviewCount'] as String,
+    tag: j['tag'] as String,
+    tagColor: AppColors.primary,   // 🔄 category별 프론트 매핑
+    cardColor: AppColors.primary3, // 🔄 category별 프론트 매핑
+    icon: Icons.home_work_rounded, // 🔄 category별 프론트 매핑
+    category: j['category'] as String,
+    chips: List<String>.from(j['chips'] as List),
+    hostName: j['hostName'] as String,
+    hostBadge: j['hostBadge'] as String,
+    description: j['description'] as String,
+    highlights: List<String>.from(j['highlights'] as List),
+    reviews: (j['reviews'] as List? ?? [])
+        .map((r) => ReviewItem.fromJson(r as Map<String, dynamic>))
+        .toList(),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id, 'title': title, 'location': location,
+    'price': price, 'score': score, 'reviewCount': reviewCount,
+    'tag': tag, 'category': category, 'chips': chips,
+    'hostName': hostName, 'hostBadge': hostBadge,
+    'description': description, 'highlights': highlights,
+  };
+}
+
+// ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchServices() 결과로 채워짐)
+final kServices = <ServiceItem>[];
+
+// ════════════════════════════════════════════════
+
+// ── ChatRoom (+ mock 데이터)
+class ChatRoom {
+  final String id;
+  final String hostName;
+  final String hostType;
+  final String lastMessage;
+  final String time;
+  final Color color;
+  final IconData icon;
+  final bool isOnline;
+  final String? quotePrice;
+  final String? quotePeriod;
+  final String? quotePeople;
+  final String? quoteDeadline;
+  final String? quoteId;    // ✅ 실제 견적 수락/거절 API 호출용
+  final String? quoteStatus; // PENDING/ACCEPTED/REJECTED
+  final bool isGuest; // ✅ 현재 로그인한 내가 이 채팅방에서 게스트인지 (견적 수락/거절은 게스트만 가능)
+
+  const ChatRoom({
+    required this.id,
+    required this.hostName,
+    required this.hostType,
+    required this.lastMessage,
+    required this.time,
+    required this.color,
+    required this.icon,
+    required this.isOnline,
+    this.isGuest = true,
+    this.quotePrice,
+    this.quotePeriod,
+    this.quotePeople,
+    this.quoteDeadline,
+    this.quoteId,
+    this.quoteStatus,
+  });
+
+  // ✅ 백엔드 연동 시 JSON 변환
+  // color, icon은 hostType 기반으로 프론트에서 결정
+  factory ChatRoom.fromJson(Map<String, dynamic> j) => ChatRoom(
+    id: j['id'] as String,
+    hostName: j['hostName'] as String,
+    hostType: j['hostType'] as String,
+    lastMessage: j['lastMessage'] as String,
+    time: j['time'] as String,
+    color: AppColors.primary,        // 🔄 hostType별 프론트 매핑
+    icon: Icons.home_work_rounded,   // 🔄 hostType별 프론트 매핑
+    isOnline: j['isOnline'] as bool,
+    isGuest: j['isGuest'] as bool? ?? true,
+    quotePrice: j['quotePrice'] as String?,
+    quotePeriod: j['quotePeriod'] as String?,
+    quotePeople: j['quotePeople'] as String?,
+    quoteDeadline: j['quoteDeadline'] as String?,
+    quoteId: j['quoteId'] as String?,
+    quoteStatus: j['quoteStatus'] as String?,
+  );
+
+  // ✅ lastMessage/time 갱신용 — ChatRoom이 불변이라 교체 방식으로 업데이트
+  ChatRoom copyWith({String? lastMessage, String? time, bool? isOnline}) => ChatRoom(
+    id: id,
+    hostName: hostName,
+    hostType: hostType,
+    lastMessage: lastMessage ?? this.lastMessage,
+    time: time ?? this.time,
+    color: color,
+    icon: icon,
+    isOnline: isOnline ?? this.isOnline,
+    isGuest: isGuest,
+    quotePrice: quotePrice,
+    quotePeriod: quotePeriod,
+    quotePeople: quotePeople,
+    quoteDeadline: quoteDeadline,
+    quoteId: quoteId,
+    quoteStatus: quoteStatus,
+  );
+}
+
+// ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchChatRooms() 결과로 채워짐)
+final kChatRooms = <ChatRoom>[];
+
+// ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchNotifications() 결과로 채워짐)
+final kNotifs = <NotifItem>[];
+
+
