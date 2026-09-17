@@ -1,8 +1,8 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/mt_hub
-    username: postgres
-    password: 1234
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/mt_hub}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:1234}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -23,26 +23,31 @@ spring:
       max-request-size: 10MB
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 jwt:
-  secret: mthub-secret-key-must-be-at-least-256-bits-long-for-hs256
-  expiration-ms: 86400000
+  secret: ${JWT_SECRET:mthub-secret-key-must-be-at-least-256-bits-long-for-hs256}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
 
 file:
-  upload-dir: uploads/services
-  base-url: http://localhost:8080/files/services
+  storage-type: ${FILE_STORAGE_TYPE:local} # local | s3
+  upload-dir: ${FILE_UPLOAD_DIR:uploads/services}
+  base-url: ${FILE_BASE_URL:http://localhost:8080/files/services}
+  s3:
+    bucket: ${FILE_S3_BUCKET:}
+    region: ${FILE_S3_REGION:ap-northeast-2}
+    public-base-url: ${FILE_S3_PUBLIC_BASE_URL:} # CloudFront 등을 앞단에 뒀다면 그 도메인, 비워두면 S3 버추얼호스트 URL 사용
 
 oauth:
   kakao:
     client-id: ${OAUTH_KAKAO_CLIENT_ID:}
     client-secret: ${OAUTH_KAKAO_CLIENT_SECRET:}
-    redirect-uri: http://localhost:8080/api/oauth/kakao/callback
+    redirect-uri: ${OAUTH_KAKAO_REDIRECT_URI:http://localhost:8080/api/oauth/kakao/callback}
   naver:
     client-id: ${OAUTH_NAVER_CLIENT_ID:}
     client-secret: ${OAUTH_NAVER_CLIENT_SECRET:}
-    redirect-uri: http://localhost:8080/api/oauth/naver/callback
+    redirect-uri: ${OAUTH_NAVER_REDIRECT_URI:http://localhost:8080/api/oauth/naver/callback}
   google:
     client-id: ${OAUTH_GOOGLE_CLIENT_ID:}
     client-secret: ${OAUTH_GOOGLE_CLIENT_SECRET:}
-    redirect-uri: http://localhost:8080/api/oauth/google/callback
+    redirect-uri: ${OAUTH_GOOGLE_REDIRECT_URI:http://localhost:8080/api/oauth/google/callback}

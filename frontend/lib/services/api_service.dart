@@ -22,7 +22,8 @@ class ApiException implements Exception {
 }
 
 class ApiService {
-  static const _base = 'http://localhost:8080/api';
+  // ✅ 배포 시 --dart-define=API_BASE_URL=https://<백엔드 도메인>/api 로 오버라이드
+  static const _base = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080/api');
 
   /// ✅ 세션 만료(401) 감지 시 호출 — main.dart에서 로그인 화면 강제 이동 콜백을 등록
   static VoidCallback? onSessionExpired;

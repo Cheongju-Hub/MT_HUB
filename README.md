@@ -34,3 +34,28 @@ OAUTH_GOOGLE_CLIENT_SECRET
 ```
 
 Set these in your shell or IDE run configuration before starting the app. Without them, the app still starts but OAuth login for that provider won't work.
+
+## Cloud deployment
+
+Everything that was hardcoded to `localhost` is now an environment variable with a localhost-based default, so local dev (`./gradlew bootRun`) still works unchanged with zero env vars set. For a real deployment, set:
+
+| Variable | Purpose | Local default |
+|---|---|---|
+| `PORT` | HTTP port (most PaaS platforms inject this) | `8080` |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL connection | `jdbc:postgresql://localhost:5432/mt_hub` / `postgres` / `1234` |
+| `JWT_SECRET` | **Must be overridden** — the default value is committed to git and now public | (dev-only placeholder) |
+| `JWT_EXPIRATION_MS` | Token lifetime in ms | `86400000` (24h) |
+| `FILE_UPLOAD_DIR` | Where uploaded images are written on disk | `uploads/services` |
+| `FILE_BASE_URL` | Public URL prefix returned to clients for uploaded images — set to `https://<this backend's domain>/files/services` | `http://localhost:8080/files/services` |
+| `OAUTH_{KAKAO,NAVER,GOOGLE}_CLIENT_ID` / `_CLIENT_SECRET` | Already required for OAuth to work at all | — |
+| `OAUTH_{KAKAO,NAVER,GOOGLE}_REDIRECT_URI` | Set to `https://<this backend's domain>/api/oauth/{provider}/callback` | `http://localhost:8080/api/oauth/{provider}/callback` |
+
+**Before OAuth login will work on the deployed domain**, the new redirect URI for each provider must also be added in that provider's own developer console (Kakao Developers / Naver Developers / Google Cloud Console) — this is not something that can be done from code.
+
+**File storage caveat**: uploaded images are still written to local disk (`FILE_UPLOAD_DIR`). Most container platforms (Cloud Run, Render, Railway, ECS Fargate, etc.) have an ephemeral filesystem — uploaded images will be lost on every redeploy/restart unless the platform's persistent volume feature is attached to that path, or storage is moved to an object store (S3-compatible) instead. Fine for a one-off test; revisit before anything long-lived.
+
+A `Dockerfile` is included (multi-stage Gradle build → JRE runtime):
+```bash
+docker build -t mthub-backend .
+docker run -p 8080:8080 --env-file .env mthub-backend
+```

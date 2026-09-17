@@ -11,7 +11,9 @@ import '../models/user_session.dart';
 //   - /user/queue/messages    : 로그인한 사용자 개인 큐 — 채팅 목록 실시간 미리보기 갱신용
 // ════════════════════════════════════════════════
 class ChatSocketService {
-  static const _wsUrl = 'ws://localhost:8080/ws-chat';
+  // ✅ 배포 시 --dart-define=WS_BASE_URL=wss://<백엔드 도메인>/ws-chat 로 오버라이드
+  // (https로 서빙되는 프론트에서는 반드시 wss:// — ws://는 혼합 콘텐츠로 브라우저가 차단함)
+  static const _wsUrl = String.fromEnvironment('WS_BASE_URL', defaultValue: 'ws://localhost:8080/ws-chat');
 
   WebSocketChannel? _channel;
   StreamSubscription? _sub;
@@ -35,7 +37,7 @@ class ChatSocketService {
       final token = UserSession.instance.token;
       _sendFrame('CONNECT', {
         'accept-version': '1.2',
-        'host': 'localhost',
+        'host': Uri.parse(_wsUrl).host,
         if (token != null) 'Authorization': 'Bearer $token',
       });
       return await _connectedCompleter!.future.timeout(const Duration(seconds: 5), onTimeout: () => false);
