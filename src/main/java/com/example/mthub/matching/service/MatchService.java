@@ -52,11 +52,13 @@ public class MatchService {
                 .budgetMin(criteria.budgetMin())
                 .budgetMax(criteria.budgetMax())
                 .category(criteria.category())
+                .categoryGroup(criteria.categoryGroup())
                 .amenities(criteria.amenitiesAsCsv())
                 .build());
 
         List<MatchResultItem> results = hostServiceRepository.findAll().stream()
                 .filter(hs -> !hs.getOptions().isEmpty())
+                .filter(hs -> criteria.matchesCategory(hs.getCategory()))
                 .map(hs -> scoreService(hs, criteria))
                 .filter(scored -> scored.score() > 0)
                 .sorted(Comparator.comparingInt(Scored::score).reversed())
@@ -92,13 +94,8 @@ public class MatchService {
     private Scored scoreService(HostService hs, ParsedCriteria criteria) {
         int score = 0;
 
-        if (criteria.category() != null) {
-            if (hs.getCategory() != null && hs.getCategory().name().equals(criteria.category())) {
-                score += 40;
-            }
-        } else {
-            score += 10;
-        }
+        // 카테고리/그룹을 지정했다면 search()에서 조건에 맞는 서비스만 통과시킨 상태 — 지정 안 한 경우보다 가산
+        score += criteria.hasCategoryFilter() ? 40 : 10;
 
         if (criteria.region() != null && hs.getRegion() != null) {
             String r = criteria.region().replace("도", "").replace("특별시", "").replace("광역시", "");
@@ -107,21 +104,26 @@ public class MatchService {
             }
         }
 
-        ServiceOption best = pickBestOption(hs.getOptions(), criteria.headcount());
+        ServiceOption best = pickBestOption(hs, criteria);
+        Integer estimatedTotal = null;
         if (best != null) {
+            estimatedTotal = estimateTotal(hs, best, criteria);
+            boolean scalable = hs.getCategory() != null && hs.getCategory().getPriceBasis().scalesWithCapacity();
+
             if (criteria.headcount() != null) {
                 if (best.getCapacity() != null && best.getCapacity() >= criteria.headcount()) {
                     score += 20;
-                } else {
+                } else if (!scalable) {
+                    // 객실/차량은 여러 개 잡아서 해결되므로 감점 없음, 장소/식당은 수용 인원 부족이 곧 감점
                     score -= 15;
                 }
             }
             Integer max = criteria.budgetMax();
-            if (max != null && best.getPrice() != null) {
-                if (best.getPrice() <= max) {
+            if (max != null) {
+                if (estimatedTotal <= max) {
                     score += 20;
                 } else {
-                    double overRatio = (best.getPrice() - max) / (double) max;
+                    double overRatio = (estimatedTotal - max) / (double) max;
                     score -= (int) Math.min(30, overRatio * 30);
                 }
             }
@@ -142,26 +144,41 @@ public class MatchService {
             score += (int) Math.round(avgRating * 4);
         }
 
-        return new Scored(hs, best, avgRating, score);
+        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount());
     }
 
-    // ✅ 인원 조건을 만족하면서 가장 저렴한 옵션을 우선 추천, 만족하는 옵션이 없으면 수용 인원이 가장 큰 옵션으로 대체
-    private ServiceOption pickBestOption(List<ServiceOption> options, Integer headcount) {
+    private int estimateTotal(HostService hs, ServiceOption option, ParsedCriteria criteria) {
+        return PriceEstimator.estimateTotal(
+                hs.getCategory() != null ? hs.getCategory().getPriceBasis() : null,
+                option.getPrice(),
+                option.getCapacity() == null ? 0 : option.getCapacity(),
+                criteria.headcount(), criteria.startDate(), criteria.endDate());
+    }
+
+    // ✅ 예상 총액이 가장 낮은 옵션을 추천 — 객실/차량 계열은 인원 수용에 필요한 수량까지 총액에 반영됨
+    // 장소/식당 계열은 인원을 수용하는 옵션이 있으면 그중에서만 고르고, 없으면 수용 인원이 가장 큰 옵션으로 대체
+    private ServiceOption pickBestOption(HostService hs, ParsedCriteria criteria) {
+        List<ServiceOption> options = hs.getOptions();
         if (options == null || options.isEmpty()) return null;
-        if (headcount == null) {
-            return options.stream().min(Comparator.comparing(ServiceOption::getPrice)).orElse(null);
+
+        Comparator<ServiceOption> byTotal = Comparator.comparingInt(o -> estimateTotal(hs, o, criteria));
+        boolean scalable = hs.getCategory() != null && hs.getCategory().getPriceBasis().scalesWithCapacity();
+        Integer headcount = criteria.headcount();
+        if (scalable || headcount == null) {
+            return options.stream().min(byTotal).orElse(null);
         }
         return options.stream()
                 .filter(o -> o.getCapacity() != null && o.getCapacity() >= headcount)
-                .min(Comparator.comparing(ServiceOption::getPrice))
+                .min(byTotal)
                 .orElseGet(() -> options.stream()
                         .max(Comparator.comparing(o -> o.getCapacity() == null ? 0 : o.getCapacity()))
                         .orElse(null));
     }
 
-    private record Scored(HostService hostService, ServiceOption bestOption, Double avgRating, int score) {
+    private record Scored(HostService hostService, ServiceOption bestOption, Double avgRating, int score,
+                          Integer estimatedTotal, Integer headcount) {
         MatchResultItem toItem() {
-            return MatchResultItem.of(hostService, bestOption, avgRating, score);
+            return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount);
         }
     }
 }

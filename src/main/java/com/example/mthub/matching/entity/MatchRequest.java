@@ -1,6 +1,8 @@
 package com.example.mthub.matching.entity;
 
 import com.example.mthub.common.BaseEntity;
+import com.example.mthub.post.entity.CategoryGroup;
+import com.example.mthub.post.entity.PostCategory;
 import com.example.mthub.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -45,8 +47,13 @@ public class MatchRequest extends BaseEntity {
     @Column(name = "budget_max")
     private Integer budgetMax;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 50)
-    private String category;
+    private PostCategory category;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "category_group", length = 50)
+    private CategoryGroup categoryGroup;
 
     // ✅ 쉼표로 join된 키워드 목록 (예: "바베큐,노래방,주차") — 별도 테이블 두기엔 과함
     @Column(length = 500)

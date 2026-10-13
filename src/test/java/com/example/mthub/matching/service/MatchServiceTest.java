@@ -2,6 +2,7 @@ package com.example.mthub.matching.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.matching.dto.MatchResultItem;
 import com.example.mthub.matching.dto.MatchSearchResponse;
 import com.example.mthub.matching.dto.NotifyHostsResponse;
 import com.example.mthub.matching.dto.ParsedCriteria;
@@ -9,6 +10,7 @@ import com.example.mthub.matching.entity.MatchRequest;
 import com.example.mthub.matching.repository.MatchRequestRepository;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
+import com.example.mthub.post.entity.CategoryGroup;
 import com.example.mthub.post.entity.PostCategory;
 import com.example.mthub.review.repository.ReviewRepository;
 import com.example.mthub.service.entity.HostService;
@@ -23,6 +25,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -107,23 +110,22 @@ class MatchServiceTest {
     void search_ranksBetterMatchingServiceHigherAndExcludesServicesWithoutOptions() {
         // given
         ParsedCriteria criteria = new ParsedCriteria(
-                "경기", null, null, 20, null, 1_000_000, "ACCOMMODATION", List.of("바베큐")
+                "경기", null, null, 20, null, 1_000_000, PostCategory.PENSION, null, List.of("바베큐")
         );
         given(userRepository.findById(1L)).willReturn(Optional.of(guest));
         given(openAiMatchParser.parse("아무 문장")).willReturn(criteria);
         stubMatchRequestSave();
 
-        HostService bestMatch = hostServiceOf(1L, hostA, PostCategory.ACCOMMODATION, "경기 가평",
+        HostService bestMatch = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평",
                 "바베큐 가능한 펜션입니다", 40_000, 24);
-        HostService wrongCategory = hostServiceOf(2L, hostB, PostCategory.BUS, "경기 가평",
-                "버스 대여 서비스입니다", 40_000, 24);
+        HostService wrongCategory = hostServiceOf(2L, hostB, PostCategory.CHARTER_BUS, "경기 가평",
+                "전세 버스 대여 서비스입니다", 40_000, 24);
         HostService noOptions = HostService.builder()
                 .serviceId(3L).host(hostA).title("옵션 없는 서비스")
-                .region("경기 가평").category(PostCategory.ACCOMMODATION).build();
+                .region("경기 가평").category(PostCategory.PENSION).build();
 
         given(hostServiceRepository.findAll()).willReturn(List.of(bestMatch, wrongCategory, noOptions));
         given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(4.8);
-        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(4.0);
 
         // when
         MatchSearchResponse response = matchService.search(1L, "아무 문장");
@@ -133,23 +135,95 @@ class MatchServiceTest {
         assertThat(response.parsedCriteria()).isEqualTo(criteria);
         // 옵션이 없는 서비스는 결과에서 아예 빠짐
         assertThat(response.results()).extracting("serviceId").doesNotContain(3L);
-        // 카테고리+시설 키워드까지 맞은 쪽이 더 높은 점수로 1등
-        assertThat(response.results()).hasSize(2);
-        assertThat(response.results().get(0).serviceId()).isEqualTo(1L);
-        assertThat(response.results().get(0).score()).isGreaterThan(response.results().get(1).score());
+        // 카테고리를 지정했으면 다른 카테고리(전세 버스)는 지역/인원/예산이 맞아도 결과에서 제외
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L);
     }
 
     @Test
-    void search_excludesServiceWhenScoreIsZeroOrBelow() {
+    void search_withoutCategory_returnsServicesOfEveryCategoryRankedByScore() {
         ParsedCriteria criteria = new ParsedCriteria(
-                "제주", null, null, 100, null, 10_000, "CATERING", List.of()
+                "경기", null, null, 20, null, 1_000_000, null, null, List.of("바베큐")
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse("아무 문장")).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService pension = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평",
+                "바베큐 가능한 펜션입니다", 40_000, 24);
+        HostService bus = hostServiceOf(2L, hostB, PostCategory.CHARTER_BUS, "경기 가평",
+                "전세 버스 대여 서비스입니다", 40_000, 24);
+        HostService uncategorized = hostServiceOf(3L, hostB, null, "경기 가평",
+                "분류 없는 서비스입니다", 40_000, 24);
+        given(hostServiceRepository.findAll()).willReturn(List.of(bus, uncategorized, pension));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        // 카테고리를 지정하지 않으면 필터 없이 전부 후보 — 시설 키워드가 맞은 펜션이 1등
+        assertThat(response.results()).hasSize(3);
+        assertThat(response.results().get(0).serviceId()).isEqualTo(1L);
+    }
+
+    @Test
+    void search_withCategory_excludesServicesWithoutCategory() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 20, null, 1_000_000, PostCategory.PENSION, null, List.of()
         );
         given(userRepository.findById(1L)).willReturn(Optional.of(guest));
         given(openAiMatchParser.parse(any())).willReturn(criteria);
         stubMatchRequestSave();
 
-        // 카테고리 불일치, 지역 불일치, 인원 부족, 예산 초과 — 전부 감점 요인뿐이라 총점이 0 이하가 되어야 함
-        HostService poorMatch = hostServiceOf(1L, hostA, PostCategory.ACCOMMODATION, "강원 인제",
+        HostService uncategorized = hostServiceOf(1L, hostA, null, "경기 가평", "설명", 40_000, 24);
+        given(hostServiceRepository.findAll()).willReturn(List.of(uncategorized));
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).isEmpty();
+    }
+
+    @Test
+    void search_withLodgingGroup_includesEveryLodgingCategoryAndExcludesOthers() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 20, null, 1_000_000, null, CategoryGroup.LODGING, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService pension = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 40_000, 24);
+        HostService bus = hostServiceOf(2L, hostB, PostCategory.CHARTER_BUS, "경기 가평", "설명", 40_000, 24);
+        HostService uncategorized = hostServiceOf(3L, hostB, null, "경기 가평", "설명", 40_000, 24);
+        given(hostServiceRepository.findAll()).willReturn(List.of(pension, bus, uncategorized));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        // 숙박 그룹에 속한 카테고리만 통과
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L);
+    }
+
+    @Test
+    void search_specificCategoryTakesPrecedenceOverGroup() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 20, null, 1_000_000, PostCategory.CHARTER_BUS, CategoryGroup.LODGING, List.of()
+        );
+
+        assertThat(criteria.matchesCategory(PostCategory.CHARTER_BUS)).isTrue();
+        assertThat(criteria.matchesCategory(PostCategory.PENSION)).isFalse();
+    }
+
+    @Test
+    void search_excludesServiceWhenScoreIsZeroOrBelow() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "제주", null, null, 100, null, 10_000, null, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        // 지역 불일치, 인원 부족, 예산 초과 — 카테고리 미지정 가산(+10)을 빼면 전부 감점 요인뿐이라 총점이 0 이하가 되어야 함
+        HostService poorMatch = hostServiceOf(1L, hostA, PostCategory.PENSION, "강원 인제",
                 "설명", 500_000, 10);
         given(hostServiceRepository.findAll()).willReturn(List.of(poorMatch));
         given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
@@ -160,12 +234,57 @@ class MatchServiceTest {
     }
 
     @Test
+    void search_returnsEstimatedTotalAndPerPersonByCategoryBasis() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", LocalDate.of(2026, 10, 15), LocalDate.of(2026, 10, 17), 20, null, 1_000_000,
+                PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        // 객실 20만원/1박, 10명 수용 -> 20명 2박이면 객실 2개 x 2박 = 80만원
+        HostService pension = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 200_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(pension));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchResultItem item = matchService.search(1L, "아무 문장").results().get(0);
+
+        assertThat(item.price()).isEqualTo(200_000);
+        assertThat(item.priceBasis()).isEqualTo("PER_ROOM_PER_NIGHT");
+        assertThat(item.estimatedTotal()).isEqualTo(800_000);
+        assertThat(item.estimatedPerPerson()).isEqualTo(40_000);
+    }
+
+    @Test
+    void search_penalizesInsufficientCapacityOnlyForNonScalableCategories() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 20, null, null, null, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        // 같은 조건(수용 10명 < 20명)인데 펜션은 객실을 늘려 해결 가능, 워크숍 장소는 불가능
+        HostService pension = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        HostService workshop = hostServiceOf(2L, hostB, PostCategory.WORKSHOP, "경기 가평", "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(workshop, pension));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L, 2L);
+        assertThat(response.results().get(0).score() - response.results().get(1).score()).isEqualTo(15);
+    }
+
+    @Test
     void notifyHosts_sendsNotificationOnlyForExistingServicesAndSkipsMissingOnes() {
         MatchRequest matchRequest = MatchRequest.builder().matchRequestId(5L).guest(guest).query("q").build();
         given(matchRequestRepository.findById(5L)).willReturn(Optional.of(matchRequest));
 
-        HostService serviceA = hostServiceOf(100L, hostA, PostCategory.ACCOMMODATION, "경기", "설명", 10_000, 10);
-        HostService serviceB = hostServiceOf(200L, hostB, PostCategory.ACCOMMODATION, "경기", "설명", 10_000, 10);
+        HostService serviceA = hostServiceOf(100L, hostA, PostCategory.PENSION, "경기", "설명", 10_000, 10);
+        HostService serviceB = hostServiceOf(200L, hostB, PostCategory.PENSION, "경기", "설명", 10_000, 10);
         given(hostServiceRepository.findById(100L)).willReturn(Optional.of(serviceA));
         given(hostServiceRepository.findById(200L)).willReturn(Optional.of(serviceB));
         given(hostServiceRepository.findById(300L)).willReturn(Optional.empty()); // 존재하지 않는 서비스

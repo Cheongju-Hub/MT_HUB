@@ -1,5 +1,6 @@
 package com.example.mthub.postdraft.dto;
 
+import com.example.mthub.post.entity.PostCategory;
 import lombok.Getter;
 
 import java.time.LocalDate;
@@ -13,5 +14,5 @@ public class PostDraftRequest {
     private LocalDate endDate;
     private Integer headcount;
     private Integer budget;
-    private String category;
+    private PostCategory category;
 }
