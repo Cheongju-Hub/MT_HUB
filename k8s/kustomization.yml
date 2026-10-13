@@ -1,0 +1,32 @@
+# k8s/kustomization.yml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yml
+  - secret-store.yml
+  - external-secret-db.yml
+  - external-secret-be.yml
+  - external-secret-ghcr.yml
+  - postgres.yml
+  - backend.yml
+  - ingress.yml
+
+images:
+  - name: mt_hub-backend
+    newName: ghcr.io/cheongju-hub/mt-hub-backend     
+    newTag: sha-27c1864
+
+configMapGenerator:
+  - name: backend-config
+    namespace: mthub
+    literals:
+      - PORT=8080
+      - JWT_EXPIRATION_MS=86400000
+      - FILE_STORAGE_TYPE=local
+      - FILE_UPLOAD_DIR=/app/uploads/services                # backend-uploads PVC 마운트 경로
+      - FILE_BASE_URL=https://capstone.minseok.page/files/services
+      - OAUTH_KAKAO_REDIRECT_URI=https://capstone.minseok.page/api/oauth/kakao/callback
+      - OAUTH_NAVER_REDIRECT_URI=https://capstone.minseok.page/api/oauth/naver/callback
+      - OAUTH_GOOGLE_REDIRECT_URI=https://capstone.minseok.page/api/oauth/google/callback
+      

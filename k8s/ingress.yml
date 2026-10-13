@@ -1,0 +1,39 @@
+# k8s/ingress.yml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mthub
+  namespace: mthub
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-staging    # 확인 후 letsencrypt-prod로
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - capstone.minseok.page
+      secretName: mthub-tls
+  rules:
+    - host: capstone.minseok.page
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /files
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /ws-chat
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
