@@ -12,6 +12,8 @@ import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.post.entity.CategoryGroup;
 import com.example.mthub.post.entity.PostCategory;
+import com.example.mthub.reservation.entity.Reservation;
+import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.review.repository.ReviewRepository;
 import com.example.mthub.service.entity.HostService;
 import com.example.mthub.service.entity.ServiceOption;
@@ -50,6 +52,7 @@ class MatchServiceTest {
     @Mock private ReviewRepository reviewRepository;
     @Mock private UserRepository userRepository;
     @Mock private NotificationService notificationService;
+    @Mock private ReservationRepository reservationRepository;
 
     @InjectMocks
     private MatchService matchService;
@@ -276,6 +279,53 @@ class MatchServiceTest {
 
         assertThat(response.results()).extracting("serviceId").containsExactly(1L, 2L);
         assertThat(response.results().get(0).score() - response.results().get(1).score()).isEqualTo(15);
+    }
+
+    @Test
+    void search_excludesServiceWhoseOptionsAreAllReservedInTheRequestedPeriod() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", LocalDate.of(2026, 10, 15), LocalDate.of(2026, 10, 17), 10, null, null,
+                PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService reserved = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        HostService free = hostServiceOf(2L, hostB, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(reserved, free));
+        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(null);
+
+        // 서비스 1의 옵션에 요청 기간과 겹치는 예약이 있음 (16~18일, 대기/확정 상태는 조회 쿼리가 보장)
+        Reservation overlapping = Reservation.builder()
+                .serviceOption(reserved.getOptions().get(0))
+                .startDate(LocalDate.of(2026, 10, 16)).endDate(LocalDate.of(2026, 10, 18))
+                .build();
+        given(reservationRepository.findActiveOverlapping(any(), any(), eq(LocalDate.of(2026, 10, 15)), eq(LocalDate.of(2026, 10, 17))))
+                .willReturn(List.of(overlapping));
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(2L);
+    }
+
+    @Test
+    void search_withoutDates_doesNotQueryReservations() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 10, null, null, PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService pension = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(pension));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).hasSize(1);
+        verify(reservationRepository, never()).findActiveOverlapping(any(), any(), any(), any());
     }
 
     @Test

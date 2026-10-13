@@ -10,6 +10,10 @@ import com.example.mthub.matching.entity.MatchRequest;
 import com.example.mthub.matching.repository.MatchRequestRepository;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
+import com.example.mthub.post.entity.PriceBasis;
+import com.example.mthub.reservation.entity.Reservation;
+import com.example.mthub.reservation.entity.ReservationStatus;
+import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.review.repository.ReviewRepository;
 import com.example.mthub.service.entity.HostService;
 import com.example.mthub.service.entity.ServiceOption;
@@ -20,8 +24,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +42,10 @@ public class MatchService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final ReservationRepository reservationRepository;
+
+    private static final List<ReservationStatus> ACTIVE_STATUSES =
+            List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED);
 
     @Transactional
     public MatchSearchResponse search(Long guestId, String query) {
@@ -56,10 +68,18 @@ public class MatchService {
                 .amenities(criteria.amenitiesAsCsv())
                 .build());
 
-        List<MatchResultItem> results = hostServiceRepository.findAll().stream()
+        List<HostService> candidates = hostServiceRepository.findAll().stream()
                 .filter(hs -> !hs.getOptions().isEmpty())
                 .filter(hs -> criteria.matchesCategory(hs.getCategory()))
-                .map(hs -> scoreService(hs, criteria))
+                .toList();
+        Map<Long, List<Reservation>> activeByOption = findActiveReservationsByOption(candidates, criteria);
+
+        List<MatchResultItem> results = candidates.stream()
+                // 날짜가 있으면 그 기간에 이용 가능한 옵션이 하나도 없는 서비스는 점수와 무관하게 제외
+                .flatMap(hs -> {
+                    List<ServiceOption> available = availableOptions(hs, criteria, activeByOption);
+                    return available.isEmpty() ? Stream.<Scored>empty() : Stream.of(scoreService(hs, criteria, available));
+                })
                 .filter(scored -> scored.score() > 0)
                 .sorted(Comparator.comparingInt(Scored::score).reversed())
                 .map(Scored::toItem)
@@ -91,7 +111,7 @@ public class MatchService {
         return new NotifyHostsResponse(notified);
     }
 
-    private Scored scoreService(HostService hs, ParsedCriteria criteria) {
+    private Scored scoreService(HostService hs, ParsedCriteria criteria, List<ServiceOption> options) {
         int score = 0;
 
         // 카테고리/그룹을 지정했다면 search()에서 조건에 맞는 서비스만 통과시킨 상태 — 지정 안 한 경우보다 가산
@@ -104,7 +124,7 @@ public class MatchService {
             }
         }
 
-        ServiceOption best = pickBestOption(hs, criteria);
+        ServiceOption best = pickBestOption(hs, options, criteria);
         Integer estimatedTotal = null;
         if (best != null) {
             estimatedTotal = estimateTotal(hs, best, criteria);
@@ -147,6 +167,33 @@ public class MatchService {
         return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount());
     }
 
+    // ✅ 요청 기간과 겹치는 진행 중(대기/확정) 예약이 있는 옵션은 이용 불가 — 옵션 1개를 1단위로 보며, 같은 옵션이 여러 개인 경우(재고)는 아직 고려하지 않음
+    private Map<Long, List<Reservation>> findActiveReservationsByOption(List<HostService> candidates, ParsedCriteria criteria) {
+        if (criteria.startDate() == null || candidates.isEmpty()) return Map.of();
+
+        List<Long> optionIds = candidates.stream()
+                .flatMap(hs -> hs.getOptions().stream())
+                .map(ServiceOption::getOptionId)
+                .toList();
+        LocalDate end = criteria.endDate() != null && criteria.endDate().isAfter(criteria.startDate())
+                ? criteria.endDate() : criteria.startDate();
+        return reservationRepository
+                .findActiveOverlapping(optionIds, ACTIVE_STATUSES, criteria.startDate(), end).stream()
+                .collect(Collectors.groupingBy(r -> r.getServiceOption().getOptionId()));
+    }
+
+    private List<ServiceOption> availableOptions(HostService hs, ParsedCriteria criteria,
+                                                 Map<Long, List<Reservation>> activeByOption) {
+        if (criteria.startDate() == null) return hs.getOptions();
+
+        PriceBasis basis = hs.getCategory() != null ? hs.getCategory().getPriceBasis() : null;
+        return hs.getOptions().stream()
+                .filter(o -> activeByOption.getOrDefault(o.getOptionId(), List.of()).stream()
+                        .noneMatch(r -> DateAvailability.overlaps(basis, criteria.startDate(), criteria.endDate(),
+                                r.getStartDate(), r.getEndDate())))
+                .toList();
+    }
+
     private int estimateTotal(HostService hs, ServiceOption option, ParsedCriteria criteria) {
         return PriceEstimator.estimateTotal(
                 hs.getCategory() != null ? hs.getCategory().getPriceBasis() : null,
@@ -157,8 +204,7 @@ public class MatchService {
 
     // ✅ 예상 총액이 가장 낮은 옵션을 추천 — 객실/차량 계열은 인원 수용에 필요한 수량까지 총액에 반영됨
     // 장소/식당 계열은 인원을 수용하는 옵션이 있으면 그중에서만 고르고, 없으면 수용 인원이 가장 큰 옵션으로 대체
-    private ServiceOption pickBestOption(HostService hs, ParsedCriteria criteria) {
-        List<ServiceOption> options = hs.getOptions();
+    private ServiceOption pickBestOption(HostService hs, List<ServiceOption> options, ParsedCriteria criteria) {
         if (options == null || options.isEmpty()) return null;
 
         Comparator<ServiceOption> byTotal = Comparator.comparingInt(o -> estimateTotal(hs, o, criteria));
