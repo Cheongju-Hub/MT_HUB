@@ -4,3 +4,4 @@ uploads/
 *.log
 .idea/
 *.iml
+argocd/bootstrap/repo-secret.yaml
