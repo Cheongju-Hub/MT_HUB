@@ -1,17 +1,16 @@
+# .github/workflows/backend-image.yml
 name: Backend Image
 
 on:
   push:
     branches: [develop, main]
     paths-ignore:
-      - "**/*.md"
-      - "docs/**"
+      - "k8s/**"
+      - "argocd/**"
+      - "platform/**"
       - "frontend/**"
+      - "**.md"
   workflow_dispatch:
-
-permissions:
-  contents: read
-  packages: write
 
 env:
   IMAGE_NAME: ghcr.io/cheongju-hub/mt-hub-backend
@@ -19,6 +18,9 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
           images: ${{ env.IMAGE_NAME }}
           tags: |
             type=sha
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -52,3 +54,29 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  update-manifest:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update image tag
+        run: |
+          TAG="sha-${GITHUB_SHA::7}"             # metadata-action의 type=sha와 같은 형식
+          yq -i '(.images[] | select(.name == "mt_hub-backend")).newTag = "'$TAG'"' k8s/kustomization.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add k8s/kustomization.yml
+          git commit -m "deploy: backend $TAG [skip ci]"
+          git pull --rebase origin main
+          git push origin main
