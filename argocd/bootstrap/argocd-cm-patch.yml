@@ -1,4 +1,4 @@
-# argocd/bootstrap/argocd-cm-patch.yaml
+# argocd/bootstrap/argocd-cm-patch.yml
 # 적용: kubectl patch configmap argocd-cm -n argocd --patch-file argocd/bootstrap/argocd-cm-patch.yaml
 data:
   resource.customizations.health.argoproj.io_Application: |
