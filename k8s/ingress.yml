@@ -5,7 +5,7 @@ metadata:
   name: mthub
   namespace: mthub
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-staging    # 확인 후 letsencrypt-prod로
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   ingressClassName: traefik
   tls:
