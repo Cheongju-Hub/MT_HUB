@@ -41,3 +41,11 @@ out/
 
 ### Logs ###
 *.log
+
+### deploy ###
+argocd/bootstrap/repo-secret.yml
+*.csv
+kubeconfig*
+argocd-mthub
+argocd-mthub.pub
+argocd/bootstrap/repo-secret.yml
