@@ -59,3 +59,4 @@ A `Dockerfile` is included (multi-stage Gradle build → JRE runtime):
 docker build -t mthub-backend .
 docker run -p 8080:8080 --env-file .env mthub-backend
 ```
+
