@@ -1,6 +1,4 @@
-# MT_HUB 백엔드
-
-MT(단체 모임 여행) 서비스 마켓플레이스 **MT_HUB**의 백엔드입니다. 호스트가 펜션, 전세 버스, 음식점, 워크숍 공간, 파티룸 서비스를 등록하면 게스트가 바로 예약하거나, 견적을 요청해서 호스트의 제안을 받을 수 있습니다.
+# Space-Hub백엔드
 
 - Java 17, Spring Boot 3.4.4, Gradle
 - PostgreSQL 16, Flyway (스키마 관리)
@@ -8,8 +6,6 @@ MT(단체 모임 여행) 서비스 마켓플레이스 **MT_HUB**의 백엔드입
 - STOMP over WebSocket 실시간 채팅
 - OpenAI(`gpt-4o-mini`)를 이용한 자연어 추천 매칭
 - 업로드 이미지는 로컬 디스크 또는 AWS S3
-
-> 프론트엔드(Flutter Web)는 같은 저장소의 `main` 브랜치와 `develop` 브랜치의 `frontend/` 폴더에 있습니다. 이 문서는 백엔드만 다룹니다.
 
 ## 빠른 시작
 
@@ -23,7 +19,7 @@ createdb -U postgres mt_hub
 ./gradlew bootRun
 ```
 
-환경변수를 하나도 설정하지 않으면 `localhost:5432/mt_hub`(계정 `postgres`/`1234`)에 접속하고 포트 `8080`으로 뜹니다. 다른 DB를 쓰려면 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`를 설정하세요.
+환경변수를 하나도 설정하지 않으면 `localhost:5432/mt_hub`(계정 `postgres`/`1234`)에 접속하고 포트 `8080`으로 뜹니다.
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
 - 테스트: `./gradlew test` (유닛 테스트와 앱 기동 검증이 함께 실행되므로 로컬 DB가 필요합니다)
@@ -66,8 +62,6 @@ createdb -U postgres mt_hub
 
 ## 카테고리와 가격 기준
 
-서비스와 견적 게시글은 아래 5개 카테고리 중 하나를 가집니다 (`PostCategory`).
-
 | 값 | 이름 | 옵션 가격의 의미 | 예상 총액 계산 |
 |---|---|---|---|
 | `PENSION` | 펜션 | 객실 1개, 1박 | 가격 × 박수 × 필요한 객실 수 |
@@ -101,14 +95,6 @@ createdb -U postgres mt_hub
 
 마이그레이션 파일은 `src/main/resources/db/migration`에 있고 앱 시작 시 파일명 순서대로 자동 실행됩니다. `V1__init.sql`이 기준 스키마라서 빈 DB에서 앱을 띄우면 모든 팀원이 같은 스키마를 갖게 됩니다.
 
-### 스키마를 바꾸는 방법
-
-1. `V<다음 번호>__<설명>.sql` 파일을 새로 만듭니다. 번호는 순차적이어야 합니다.
-2. **이미 병합(푸시)된 마이그레이션은 절대 수정하지 않습니다.** 수정하면 이미 적용된 DB에서 체크섬 불일치로 앱이 시작되지 않습니다. 항상 새 파일로 추가하세요.
-3. 마이그레이션에 맞춰 JPA 엔티티를 수정합니다.
-4. `./gradlew bootRun` 또는 `./gradlew test`로 마이그레이션 적용과 `validate` 통과를 확인합니다.
-5. 마이그레이션과 엔티티 변경을 같은 커밋(PR)에 담습니다.
-
 현재 최신 버전은 `V17`입니다. 주요 이력: `V11` 케이터링 카테고리 추가, `V15` 매칭 요청 테이블, `V16` 카테고리 개편(펜션/전세 버스/음식점/워크숍/파티룸), `V17` 매칭 요청의 카테고리 그룹.
 
 ## 환경변수
@@ -136,16 +122,11 @@ createdb -U postgres mt_hub
 - 배포 도메인이 정해지면 카카오/네이버/구글 개발자 콘솔에도 redirect URI를 등록해야 합니다. 코드로는 할 수 없습니다.
 - `s3` 저장소는 AWS SDK 기본 자격증명 체인을 사용합니다(App Runner에서는 인스턴스 역할). `local`은 컨테이너 재시작 시 파일이 사라지므로 장기 운영에는 `s3`를 쓰세요.
 
-## 배포
-
-`Dockerfile`이 포함돼 있습니다 (Gradle 멀티스테이지 빌드 후 JRE 런타임).
 
 ```bash
 docker build -t mthub-backend .
 docker run -p 8080:8080 --env-file .env mthub-backend
 ```
-
-AWS(RDS, S3, ECR, App Runner)에 배포하는 전체 순서는 [DEPLOY.md](DEPLOY.md)를 참고하세요.
 
 ## 알려진 제한
 
