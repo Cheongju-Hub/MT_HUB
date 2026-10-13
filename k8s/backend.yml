@@ -17,7 +17,7 @@ spec:
         app: backend
     spec:
       imagePullSecrets:
-        - name: ghcr-pull
+        - name: mthub-ghcr
       containers:
         - name: backend
           image: mt_hub-backend          # kustomization의 images가 GHCR 주소·태그로 바꿈

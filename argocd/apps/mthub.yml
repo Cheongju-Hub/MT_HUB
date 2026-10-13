@@ -1,4 +1,4 @@
-# argocd/apps/mthub.yaml
+# argocd/apps/mthub.yml
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -9,8 +9,8 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:<조직명>/MT_HUB.git
-    targetRevision: main
+    repoURL: https://github.com/Cheongju-Hub/MT_HUB.git
+    targetRevision: develop
     path: k8s
   destination:
     server: https://kubernetes.default.svc
