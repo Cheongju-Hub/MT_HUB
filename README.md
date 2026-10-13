@@ -1,62 +1,145 @@
-# MT_HUB Backend
+# Space-Hub백엔드
 
-Spring Boot 3.4.4 + PostgreSQL backend for MT_HUB.
+- Java 17, Spring Boot 3.4.4, Gradle
+- PostgreSQL 16, Flyway (스키마 관리)
+- JWT 기반 stateless 인증, 카카오/네이버/구글 OAuth 로그인
+- STOMP over WebSocket 실시간 채팅
+- OpenAI(`gpt-4o-mini`)를 이용한 자연어 추천 매칭
+- 업로드 이미지는 로컬 디스크 또는 AWS S3
 
-## Database migrations
+## 빠른 시작
 
-Schema changes are managed with [Flyway](https://flywaydb.org/), not Hibernate. `spring.jpa.hibernate.ddl-auto` is pinned to `validate` — Hibernate checks the schema matches the entities on startup but never creates or alters tables. Flyway is the only thing that changes the schema.
+필요한 것: JDK 17, PostgreSQL 16
 
-Migration files live in `src/main/resources/db/migration` and run automatically on application startup, in filename order. `V1__init.sql` is the baseline: it reproduces the schema that previously existed in the shared database (created by hand / a one-off `ddl-auto=update` run), so a brand new environment can `./gradlew bootRun` against an empty database and end up with the same schema everyone else has.
+```bash
+# 1. 빈 DB 생성 (최초 1회)
+createdb -U postgres mt_hub
 
-### Adding a schema change
-
-1. Create a new file named `V<next-number>__<short_description>.sql` in `src/main/resources/db/migration` (e.g. `V2__add_users_role.sql`). Versions must be sequential and, once merged, a migration file must never be edited — ship a new `V<n>__...sql` instead.
-2. Write plain DDL/DML for the change.
-3. Update the corresponding JPA entity/entities to match.
-4. Run the app locally (`./gradlew bootRun`) — Flyway applies the new migration and Hibernate's `validate` check confirms the entities and schema agree. If they don't, the app fails to start with a schema-mismatch error instead of silently drifting.
-5. Commit the migration file alongside the entity change so they land in the same PR.
-
-### Local setup
-
-Point `spring.datasource.*` (see `src/main/resources/application.yaml`) at an empty PostgreSQL database and start the app — Flyway creates the full schema from the migration files before Hibernate validates it. No manual DDL or temporary `ddl-auto` flips are needed.
-
-## OAuth secrets
-
-The Kakao/Naver/Google client id and secret in `application.yaml` are read from environment variables — nothing is committed:
-
-```
-OAUTH_KAKAO_CLIENT_ID
-OAUTH_KAKAO_CLIENT_SECRET
-OAUTH_NAVER_CLIENT_ID
-OAUTH_NAVER_CLIENT_SECRET
-OAUTH_GOOGLE_CLIENT_ID
-OAUTH_GOOGLE_CLIENT_SECRET
+# 2. 실행 — Flyway가 전체 스키마를 만든 뒤 앱이 시작됩니다
+./gradlew bootRun
 ```
 
-Set these in your shell or IDE run configuration before starting the app. Without them, the app still starts but OAuth login for that provider won't work.
+환경변수를 하나도 설정하지 않으면 `localhost:5432/mt_hub`(계정 `postgres`/`1234`)에 접속하고 포트 `8080`으로 뜹니다.
 
-## Cloud deployment
+- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+- 테스트: `./gradlew test` (유닛 테스트와 앱 기동 검증이 함께 실행되므로 로컬 DB가 필요합니다)
 
-Everything that was hardcoded to `localhost` is now an environment variable with a localhost-based default, so local dev (`./gradlew bootRun`) still works unchanged with zero env vars set. For a real deployment, set:
+## 패키지 구조
 
-| Variable | Purpose | Local default |
+`src/main/java/com/example/mthub/` 아래에 기능별로 나뉘어 있습니다.
+
+| 패키지 | 역할 |
+|---|---|
+| `user`, `auth`, `oauth` | 회원가입/로그인, 내 정보, JWT 필터, 소셜 로그인 |
+| `service` | 호스트 서비스와 옵션(가격, 수용 인원) 등록, 이미지 업로드 |
+| `post`, `postdraft` | 견적 요청 게시글과 임시저장 |
+| `quote` | 호스트의 견적 제안, 수락 시 확정 예약 생성 |
+| `reservation` | 즉시 예약, 확정, 결제(목업), 취소 |
+| `chatroom`, `websocket` | 채팅방, 메시지, STOMP 설정 |
+| `review`, `wish`, `notification` | 리뷰, 찜, 알림 |
+| `matching` | 자연어 추천 매칭 (GPT 파싱, 점수 계산, 호스트 알림) |
+| `common` | 공통 응답(`ApiResponse`), 예외 처리, 파일 저장소, Swagger, CORS |
+
+공통 규칙:
+- 모든 응답은 `ApiResponse<T>`로 감싸고, 오류는 `ErrorCode`와 `CustomException`을 `GlobalExceptionHandler`가 처리합니다.
+- 인증이 필요한 컨트롤러는 `@AuthenticationPrincipal Long userId`로 로그인한 사용자 ID를 받습니다.
+
+## API 개요
+
+모든 경로는 `/api` 아래입니다. 자세한 요청/응답은 Swagger UI를 참고하세요.
+
+| 경로 | 설명 |
+|---|---|
+| `/users` | 회원가입, 로그인, 내 정보 조회/수정, 비밀번호 변경, 알림 설정 |
+| `/oauth` | 카카오/네이버/구글 로그인 콜백 |
+| `/services` | 서비스 CRUD, 옵션 추가, 이미지 업로드 |
+| `/posts`, `/post-drafts` | 견적 요청 게시글, 임시저장 |
+| `/quotes` | 견적 제안과 수락 |
+| `/reservations` | 예약 생성, 내 예약, 호스트 예약, 확정, 결제, 취소 |
+| `/chatrooms` | 채팅방 목록, 메시지 조회/전송 (실시간은 WebSocket `/ws-chat`) |
+| `/reviews`, `/wishes`, `/notifications` | 리뷰, 찜, 알림 |
+| `/matching` | 추천 매칭 검색 (`POST /search`), 호스트에게 관심 알림 (`POST /{id}/notify`) |
+
+## 카테고리와 가격 기준
+
+| 값 | 이름 | 옵션 가격의 의미 | 예상 총액 계산 |
+|---|---|---|---|
+| `PENSION` | 펜션 | 객실 1개, 1박 | 가격 × 박수 × 필요한 객실 수 |
+| `CHARTER_BUS` | 전세 버스 | 차량 1대, 1일 | 가격 × 일수 × 필요한 대수 |
+| `RESTAURANT` | 음식점 | 1인당 | 가격 × 인원 |
+| `WORKSHOP` | 워크숍 | 1일 대관 | 가격 × 일수 |
+| `PARTY_ROOM` | 파티룸 | 1일 대관 | 가격 × 일수 |
+
+- 가격 기준(`PriceBasis`)은 카테고리마다 코드에 고정돼 있습니다. 서비스를 등록할 때 옵션 가격을 이 기준에 맞춰 입력해야 합니다.
+- 필요한 객실/차량 수는 `ceil(인원 / 옵션 수용 인원)`입니다. 날짜가 없으면 1박(1일), 인원이 없으면 1명으로 봅니다.
+- `PENSION`은 `LODGING` 그룹에 속합니다(`CategoryGroup`). "숙소", "숙박"처럼 포괄적으로 검색하면 이 그룹에 속한 카테고리를 모두 대상으로 합니다.
+- **새 카테고리 추가 방법**: `PostCategory`에 값을 추가하면서 그룹과 가격 기준을 지정하고, `posts`와 `host_services`의 카테고리 CHECK 제약을 바꾸는 Flyway 마이그레이션을 추가한 뒤(`V16` 참고), GPT 프롬프트(`OpenAiMatchParser`)에 설명을 한 줄 넣으면 됩니다.
+
+> 현재 예약 금액(`Reservation.getPrice()`)은 옵션 가격 그대로이며 박수, 객실 수, 인원을 곱하지 않습니다. 추천 응답의 `estimatedTotal`과 실제 결제 금액이 다를 수 있습니다.
+
+## 추천 매칭
+
+`POST /api/matching/search`에 자유 문장(예: "다음주 금요일 가평 펜션 20명, 1인당 4만원, 바베큐")을 보내면 다음 순서로 처리합니다.
+
+1. **GPT 파싱** (`OpenAiMatchParser`): 문장에서 지역, 날짜, 인원, 총예산, 카테고리, 시설 키워드를 JSON으로 추출합니다. 정의에 없는 카테고리 값은 `null`로 처리합니다.
+2. **카테고리 필터**: 구체적인 카테고리를 말했으면 그 카테고리만, "숙소"처럼 포괄적으로 말했으면 `LODGING` 그룹만 후보로 남깁니다. 카테고리를 말하지 않았으면 전부 후보입니다.
+3. **날짜 필터**: 검색에 날짜가 있으면, 그 기간과 겹치는 진행 중(대기/확정) 예약이 있는 옵션은 이용 불가로 보고, 이용 가능한 옵션이 하나도 없는 서비스는 점수와 상관없이 제외합니다. 숙박은 퇴실일을 점유하지 않고(10/15~10/17 예약이 있어도 10/17 입실 가능), 버스/대관/음식점은 종료일까지 점유합니다. 날짜가 없으면 이 필터는 적용하지 않습니다. 옵션 1개를 1단위로 보며, 같은 옵션이 여러 개인 경우(재고)는 아직 반영하지 않습니다.
+4. **점수 계산** (`MatchService`): 카테고리 일치(+40, 미지정은 +10), 지역(+30), 수용 인원(+20), 예산 이내(+20, 초과 시 최대 -30), 시설 키워드(+8씩), 호스트 평균 평점(×4)을 더합니다. 펜션과 버스는 수용 인원이 모자라도 감점하지 않고(수량을 늘려 해결), 나머지는 -15점입니다. 점수가 0 이하이거나 옵션이 없는 서비스는 제외합니다.
+5. **응답**: 점수순 목록과 함께 서비스별 `estimatedTotal`(예상 총액), `estimatedPerPerson`(1인당), `priceBasis`(가격 기준)를 돌려줍니다.
+6. **알림**: 사용자가 고른 서비스의 호스트에게 `POST /api/matching/{id}/notify`로 관심 알림을 보냅니다.
+
+`OPENAI_API_KEY`가 없으면 검색 시 파싱 실패 오류가 납니다. 그 외 기능은 영향이 없습니다.
+
+## DB 마이그레이션
+
+스키마는 [Flyway](https://flywaydb.org/)로만 변경합니다. `spring.jpa.hibernate.ddl-auto`는 `validate`로 고정돼 있어서, 엔티티와 스키마가 다르면 앱이 시작되지 않습니다.
+
+마이그레이션 파일은 `src/main/resources/db/migration`에 있고 앱 시작 시 파일명 순서대로 자동 실행됩니다. `V1__init.sql`이 기준 스키마라서 빈 DB에서 앱을 띄우면 모든 팀원이 같은 스키마를 갖게 됩니다.
+
+### 스키마를 바꾸는 방법
+
+1. `V<다음 번호>__<설명>.sql` 파일을 새로 만듭니다. 번호는 순차적이어야 합니다.
+2. **이미 병합(푸시)된 마이그레이션은 절대 수정하지 않습니다.** 수정하면 이미 적용된 DB에서 체크섬 불일치로 앱이 시작되지 않습니다. 항상 새 파일로 추가하세요.
+3. 마이그레이션에 맞춰 JPA 엔티티를 수정합니다.
+4. `./gradlew bootRun` 또는 `./gradlew test`로 마이그레이션 적용과 `validate` 통과를 확인합니다.
+5. 마이그레이션과 엔티티 변경을 같은 커밋(PR)에 담습니다.
+
+현재 최신 버전은 `V18`입니다. 주요 이력: `V11` 케이터링 카테고리 추가, `V15` 매칭 요청 테이블, `V16` 카테고리 개편(펜션/전세 버스/음식점/워크숍/파티룸), `V17` 매칭 요청의 카테고리 그룹, `V18` 호스트 관심 알림 타입.
+
+## 환경변수
+
+로컬 개발은 환경변수 없이 동작하고, 배포할 때는 아래 값을 설정합니다.
+
+| 변수 | 설명 | 기본값 |
 |---|---|---|
-| `PORT` | HTTP port (most PaaS platforms inject this) | `8080` |
-| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL connection | `jdbc:postgresql://localhost:5432/mt_hub` / `postgres` / `1234` |
-| `JWT_SECRET` | **Must be overridden** — the default value is committed to git and now public | (dev-only placeholder) |
-| `JWT_EXPIRATION_MS` | Token lifetime in ms | `86400000` (24h) |
-| `FILE_UPLOAD_DIR` | Where uploaded images are written on disk | `uploads/services` |
-| `FILE_BASE_URL` | Public URL prefix returned to clients for uploaded images — set to `https://<this backend's domain>/files/services` | `http://localhost:8080/files/services` |
-| `OAUTH_{KAKAO,NAVER,GOOGLE}_CLIENT_ID` / `_CLIENT_SECRET` | Already required for OAuth to work at all | — |
-| `OAUTH_{KAKAO,NAVER,GOOGLE}_REDIRECT_URI` | Set to `https://<this backend's domain>/api/oauth/{provider}/callback` | `http://localhost:8080/api/oauth/{provider}/callback` |
+| `PORT` | HTTP 포트 (PaaS가 주입) | `8080` |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL 접속 정보 | `jdbc:postgresql://localhost:5432/mt_hub` / `postgres` / `1234` |
+| `JWT_SECRET` | JWT 서명 키. **배포 시 반드시 새 값으로 설정** (기본값은 GitHub에 공개돼 있음) | 개발용 값 |
+| `JWT_EXPIRATION_MS` | 토큰 유효 시간(ms) | `86400000` (24시간) |
+| `FILE_STORAGE_TYPE` | 업로드 이미지 저장소: `local` 또는 `s3` | `local` |
+| `FILE_UPLOAD_DIR` | `local`일 때 저장 경로 | `uploads/services` |
+| `FILE_BASE_URL` | `local`일 때 클라이언트에 내려줄 URL 접두사 | `http://localhost:8080/files/services` |
+| `FILE_S3_BUCKET` | `s3`일 때 버킷 이름 | (없음) |
+| `FILE_S3_REGION` | `s3`일 때 리전 | `ap-northeast-2` |
+| `FILE_S3_PUBLIC_BASE_URL` | CloudFront 등을 앞에 둘 때의 도메인. 비우면 S3 URL 사용 | (없음) |
+| `OPENAI_API_KEY` | 추천 매칭용 OpenAI 키 | (없음) |
+| `OPENAI_MODEL` | 사용할 모델 | `gpt-4o-mini` |
+| `OAUTH_{KAKAO,NAVER,GOOGLE}_CLIENT_ID` / `_CLIENT_SECRET` | 소셜 로그인 키 | (없음) |
+| `OAUTH_{KAKAO,NAVER,GOOGLE}_REDIRECT_URI` | `https://<백엔드 도메인>/api/oauth/{provider}/callback` | `http://localhost:8080/api/oauth/{provider}/callback` |
 
-**Before OAuth login will work on the deployed domain**, the new redirect URI for each provider must also be added in that provider's own developer console (Kakao Developers / Naver Developers / Google Cloud Console) — this is not something that can be done from code.
+- OAuth 키가 없어도 앱은 뜨지만 해당 제공자의 소셜 로그인은 동작하지 않습니다.
+- 배포 도메인이 정해지면 카카오/네이버/구글 개발자 콘솔에도 redirect URI를 등록해야 합니다. 코드로는 할 수 없습니다.
+- `s3` 저장소는 AWS SDK 기본 자격증명 체인을 사용합니다(App Runner에서는 인스턴스 역할). `local`은 컨테이너 재시작 시 파일이 사라지므로 장기 운영에는 `s3`를 쓰세요.
 
-**File storage caveat**: uploaded images are still written to local disk (`FILE_UPLOAD_DIR`). Most container platforms (Cloud Run, Render, Railway, ECS Fargate, etc.) have an ephemeral filesystem — uploaded images will be lost on every redeploy/restart unless the platform's persistent volume feature is attached to that path, or storage is moved to an object store (S3-compatible) instead. Fine for a one-off test; revisit before anything long-lived.
 
-A `Dockerfile` is included (multi-stage Gradle build → JRE runtime):
 ```bash
 docker build -t mthub-backend .
 docker run -p 8080:8080 --env-file .env mthub-backend
 ```
 
+## 알려진 제한
+
+- 결제는 `PENDING`에서 `PAID`로 상태만 바꾸는 목업이며 실제 PG 연동은 없습니다.
+- 비밀번호 재설정, 회원 탈퇴, 1:1 문의, 채팅방 나가기/차단/알림 끄기 API는 아직 없습니다.
+- 추천 매칭의 날짜 필터는 호스트가 직접 막는 휴무일을 반영하지 못하고, 예약 생성 시 중복 예약을 막는 로직도 아직 없습니다 (추천 결과에서만 걸러집니다).
+- 헬스체크용 Actuator가 없어서 App Runner 헬스체크 경로는 `/`로 지정해야 합니다.

@@ -54,7 +54,12 @@ public enum ErrorCode {
 
     // File
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
-    FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다.");
+    FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다."),
+
+    // Matching
+    MATCH_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "매칭 요청을 찾을 수 없습니다."),
+    MATCH_REQUEST_NOT_OWNER(HttpStatus.FORBIDDEN, "본인이 요청한 매칭만 사용할 수 있습니다."),
+    MATCH_PARSE_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "조건 분석에 실패했습니다. 잠시 후 다시 시도해주세요.");
 
     private final HttpStatus status;
     private final String message;

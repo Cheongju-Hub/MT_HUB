@@ -1,6 +1,7 @@
 package com.example.mthub.postdraft.entity;
 
 import com.example.mthub.common.BaseTimeEntity;
+import com.example.mthub.post.entity.PostCategory;
 import com.example.mthub.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -43,12 +44,13 @@ public class PostDraft extends BaseTimeEntity {
 
     private Integer budget;
 
+    @Enumerated(EnumType.STRING)
     @Column(length = 50)
-    private String category;
+    private PostCategory category;
 
     public void update(String title, String content, String region,
                         LocalDate startDate, LocalDate endDate,
-                        Integer headcount, Integer budget, String category) {
+                        Integer headcount, Integer budget, PostCategory category) {
         this.title = title;
         this.content = content;
         this.region = region;

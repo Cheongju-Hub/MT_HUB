@@ -1,5 +1,6 @@
 package com.example.mthub.postdraft.dto;
 
+import com.example.mthub.post.entity.PostCategory;
 import com.example.mthub.postdraft.entity.PostDraft;
 import lombok.Getter;
 
@@ -17,7 +18,7 @@ public class PostDraftResponse {
     private final LocalDate endDate;
     private final Integer headcount;
     private final Integer budget;
-    private final String category;
+    private final PostCategory category;
     private final LocalDateTime updatedAt;
 
     public PostDraftResponse(PostDraft draft) {
