@@ -41,6 +41,7 @@ public class AiPickService {
 
     private final MatchService matchService;
     private final OpenAiMatchParser openAiMatchParser;
+    private final AiPickRateLimiter rateLimiter;
     private final UserRepository userRepository;
     private final HostServiceRepository hostServiceRepository;
     private final ReviewRepository reviewRepository;
@@ -50,9 +51,10 @@ public class AiPickService {
     public List<AiPickMatchItem> matches(Long guestId, AiPickMatchRequest request) {
         User guest = getUser(guestId);
 
-        // GPT 로 문장을 분석하고, 키가 없거나 분석에 실패하면 요청서 입력값(conditions)만으로 매칭한다
+        // GPT 로 문장을 분석하고, 키가 없거나 분석에 실패하거나 호출 한도를 넘었으면 요청서 입력값(conditions)만으로 매칭한다
+        // (한도를 넘어도 오류로 막지 않고 GPT 없이 추천해서, 비용만 막고 화면은 계속 동작하게 한다)
         ParsedCriteria parsed = null;
-        if (openAiMatchParser.isAvailable()) {
+        if (openAiMatchParser.isAvailable() && rateLimiter.tryAcquire(guestId)) {
             try {
                 parsed = openAiMatchParser.parse(request.query());
             } catch (CustomException e) {

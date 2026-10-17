@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 public class MatchService {
 
     private final OpenAiMatchParser openAiMatchParser;
+    private final AiPickRateLimiter rateLimiter;
     private final MatchRequestRepository matchRequestRepository;
     private final HostServiceRepository hostServiceRepository;
     private final ReviewRepository reviewRepository;
@@ -52,6 +53,10 @@ public class MatchService {
         User guest = userRepository.findById(guestId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
+        // 이 경로는 GPT 분석이 필수라 대체 경로가 없다 — 한도를 넘으면 비용이 새지 않게 막는다
+        if (!rateLimiter.tryAcquire(guestId)) {
+            throw new CustomException(ErrorCode.MATCH_RATE_LIMITED);
+        }
         return searchWith(guest, query, openAiMatchParser.parse(query));
     }
 

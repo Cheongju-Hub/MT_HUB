@@ -49,3 +49,5 @@ kubeconfig*
 argocd-mthub
 argocd-mthub.pub
 argocd/bootstrap/repo-secret.yml
+# 로컬 비밀값 설정 (OpenAI 키 등) — 절대 커밋하지 않는다. Spring Boot 가 ./config/application.yaml 을 자동으로 읽는다
+/config/

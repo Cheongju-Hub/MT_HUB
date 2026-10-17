@@ -1,6 +1,9 @@
 package com.example.mthub.integration;
 
 import com.example.mthub.matching.dto.ParsedCriteria;
+import com.example.mthub.common.exception.CustomException;
+import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.matching.service.AiPickRateLimiter;
 import com.example.mthub.matching.service.OpenAiMatchParser;
 import com.example.mthub.post.entity.PostCategory;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +27,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,6 +45,7 @@ class FrontendIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private EntityManager entityManager;
     @MockitoBean private OpenAiMatchParser openAiMatchParser;
+    @MockitoBean private AiPickRateLimiter rateLimiter;
 
     private static final LocalDate START = LocalDate.of(2026, 12, 20);
     private static final LocalDate END = LocalDate.of(2026, 12, 21);
@@ -62,6 +68,7 @@ class FrontendIntegrationTest {
         pensionId = createService(hostToken, "FE 펜션", "PENSION", "충북 청주");
         pensionOptionId = addOption(pensionId, "객실A", 200_000, 10);
         given(openAiMatchParser.isAvailable()).willReturn(false);
+        given(rateLimiter.tryAcquire(any())).willReturn(true);
     }
 
     // ---------- 결제 ----------
@@ -230,6 +237,40 @@ class FrontendIntegrationTest {
 
         List<Integer> ids = JsonPath.read(res, "$.data[*].serviceId");
         assertThat(ids).contains((int) pensionId);
+    }
+
+    @Test
+    void AI_픽_GPT_호출_한도를_넘으면_오류_없이_요청서_입력값으로_추천한다() throws Exception {
+        given(openAiMatchParser.isAvailable()).willReturn(true);
+        given(rateLimiter.tryAcquire(any())).willReturn(false);
+
+        String res = aiPick("/api/ai-pick/matches", guestToken,
+                Map.of("query", "청주 펜션", "category", "PENSION", "conditions", Map.of("people", 10)));
+
+        assertThat(JsonPath.<List<Integer>>read(res, "$.data[*].serviceId")).contains((int) pensionId);
+        verify(openAiMatchParser, never()).parse(any());
+    }
+
+    @Test
+    void AI_픽_GPT_분석이_실패해도_요청서_입력값으로_추천한다() throws Exception {
+        given(openAiMatchParser.isAvailable()).willReturn(true);
+        given(openAiMatchParser.parse(any())).willThrow(new CustomException(ErrorCode.MATCH_PARSE_FAILED));
+
+        String res = aiPick("/api/ai-pick/matches", guestToken,
+                Map.of("query", "청주 펜션", "category", "PENSION", "conditions", Map.of("people", 10)));
+
+        assertThat(JsonPath.<List<Integer>>read(res, "$.data[*].serviceId")).contains((int) pensionId);
+    }
+
+    @Test
+    void 매칭_검색은_GPT_호출_한도를_넘으면_429로_거부한다() throws Exception {
+        given(rateLimiter.tryAcquire(any())).willReturn(false);
+
+        mockMvc.perform(auth(post("/api/matching/search"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("query", "청주 펜션 20명"))))
+                .andExpect(status().isTooManyRequests());
+        verify(openAiMatchParser, never()).parse(any());
     }
 
     @Test

@@ -53,6 +53,7 @@ class MatchServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private NotificationService notificationService;
     @Mock private ReservationRepository reservationRepository;
+    @Mock private AiPickRateLimiter rateLimiter;
 
     @InjectMocks
     private MatchService matchService;
@@ -63,6 +64,7 @@ class MatchServiceTest {
 
     @BeforeEach
     void setUp() {
+        org.mockito.Mockito.lenient().when(rateLimiter.tryAcquire(any())).thenReturn(true); // 한도 확인은 별도 테스트에서 검증
         guest = User.builder().userId(1L).name("게스트").email("guest@test.com").password("x").build();
         hostA = User.builder().userId(10L).name("호스트A").email("hostA@test.com").password("x").build();
         hostB = User.builder().userId(11L).name("호스트B").email("hostB@test.com").password("x").build();
@@ -107,6 +109,18 @@ class MatchServiceTest {
                     .amenities(arg.getAmenities())
                     .build();
         });
+    }
+
+    @Test
+    void search_throwsRateLimitedAndSkipsGptWhenOverLimit() {
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(rateLimiter.tryAcquire(any())).willReturn(false);
+
+        assertThatThrownBy(() -> matchService.search(1L, "아무 문장"))
+                .isInstanceOf(CustomException.class)
+                .extracting(e -> ((CustomException) e).getErrorCode())
+                .isEqualTo(ErrorCode.MATCH_RATE_LIMITED);
+        verify(openAiMatchParser, never()).parse(any());
     }
 
     @Test
