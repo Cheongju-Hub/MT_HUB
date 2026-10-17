@@ -162,6 +162,10 @@ docker build -t mthub-backend .
 docker run -p 8080:8080 --env-file .env mthub-backend
 ```
 
+## 테스트 기록
+
+- [프론트·백엔드 통합 테스트 결과 및 버그 수정 (2026-10-17)](docs/integration-test-report-2026-10-17.md)
+
 ## 알려진 제한
 
 - 결제는 `PENDING`에서 `PAID`로 상태만 바꾸는 목업이며 실제 PG 연동은 없습니다.
