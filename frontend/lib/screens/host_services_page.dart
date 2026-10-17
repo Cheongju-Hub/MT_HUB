@@ -494,6 +494,10 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             setSheetState(() => error = '제목을 입력해주세요');
                             return;
                           }
+                          if (!ApiService.isSupportedCategory(category)) {
+                            setSheetState(() => error = ApiService.unsupportedCategoryMessage(category));
+                            return;
+                          }
                           setSheetState(() { submitting = true; error = null; });
                           String? serviceId;
                           if (existing == null) {

@@ -190,6 +190,17 @@ class _QuotePageState extends State<QuotePage> {
                     const SizedBox(height: 20),
                     ElevatedButton(
                       onPressed: () async {
+                        // 0. 새 카테고리에 대응이 없는 옛 카테고리(장비/액티비티/포토 등)는 첫 단계에서 바로 안내
+                        if (currentStep == 0 && !ApiService.isSupportedCategory(selectedGridCat)) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(ApiService.unsupportedCategoryMessage(selectedGridCat)),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: AppColors.orange,
+                            duration: const Duration(seconds: 3),
+                          ));
+                          return;
+                        }
+
                         // 1. 검증 로직 (1단계일 경우)
                         if (currentStep == 1) {
                           if (_titleCtrl.text.trim().isEmpty || _startDate == null || _endDate == null) {
@@ -211,7 +222,9 @@ class _QuotePageState extends State<QuotePage> {
                           setState(() => currentStep++);
                         } else {
                           // ✅ ApiService.createPost 실연동 — 백엔드는 ISO(yyyy-MM-dd) 날짜 필요
-                          await ApiService.createPost({
+                          // 실패하면 사용자에게 알리고 여기서 멈춘다 (서버에 없는 글이 내 화면에만 보이지 않게, 임시저장도 지우지 않음)
+                          try {
+                            await ApiService.createPost({
                             'title': _titleCtrl.text.trim(),
                             'cat': selectedGridCat,
                             'region': _selectedRegion,
@@ -223,6 +236,16 @@ class _QuotePageState extends State<QuotePage> {
                             if (_endDate != null) 'endDateIso': _endDate!.toIso8601String().split('T').first,
                             'detail': _detailCtrl.text.trim(),
                           });
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text('게시글 등록에 실패했어요. ${ApiService.errorMessage(e)}'),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: AppColors.orange,
+                              duration: const Duration(seconds: 3),
+                            ));
+                            return;
+                          }
                           await ApiService.deleteDraft();
                           if (mounted) setState(() => isSubmitted = true);
                         }

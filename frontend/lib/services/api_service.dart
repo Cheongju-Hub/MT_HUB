@@ -108,28 +108,47 @@ class ApiService {
 
   static String _isoDate(DateTime d) => d.toIso8601String().split('T').first;
 
-  // ── 카테고리 매핑 (백엔드 지원: ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC) ──
+  // ── 카테고리 매핑 (백엔드 지원: PENSION/CHARTER_BUS/RESTAURANT/WORKSHOP/PARTY_ROOM) ──
+  // 화면의 한글 이름 → 백엔드 enum. 백엔드는 이 5개 값만 받는다 (옛 ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC 는 400)
   static const _categoryToBackend = {
-    '숙소': 'ACCOMMODATION',
-    '버스': 'BUS',
-    '장비': 'EQUIPMENT',
-    '케이터링': 'CATERING',
+    '숙소': 'PENSION',
+    '버스': 'CHARTER_BUS',
+    '케이터링': 'RESTAURANT',
+    // 새 카테고리 이름도 같은 규칙으로 허용
+    '펜션': 'PENSION', '전세버스': 'CHARTER_BUS', '식당': 'RESTAURANT', '워크숍': 'WORKSHOP', '파티룸': 'PARTY_ROOM',
   };
+
+  /// 등록 가능한 카테고리인지 (장비/액티비티/포토/기타는 새 카테고리에 대응이 없어 등록할 수 없음)
+  static bool isSupportedCategory(String? label) => _categoryToBackend.containsKey(label);
+
+  static String unsupportedCategoryMessage(String? label) =>
+      '"${label ?? ''}" 카테고리는 더 이상 등록할 수 없어요. 숙소, 버스, 케이터링 중에서 선택해주세요.';
+
+  static String _backendCategory(String? label) {
+    final value = _categoryToBackend[label];
+    if (value == null) throw ApiException(unsupportedCategoryMessage(label));
+    return value;
+  }
+
+  /// 예외를 사용자에게 보여줄 문장으로 바꾼다 (서버가 준 message 우선, 네트워크 오류 등은 기본 문구)
+  static String errorMessage(Object e, {String fallback = '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.'}) =>
+      e is ApiException ? e.message : fallback;
+
   static const _catLabels = {
-    'ACCOMMODATION': '숙소', 'BUS': '버스', 'EQUIPMENT': '장비', 'CATERING': '케이터링', 'ETC': '기타',
+    'PENSION': '숙소', 'CHARTER_BUS': '버스', 'RESTAURANT': '케이터링', 'WORKSHOP': '워크숍', 'PARTY_ROOM': '파티룸',
   };
   static const _catEmojis = {
-    'ACCOMMODATION': '🏠', 'BUS': '🚌', 'EQUIPMENT': '🎤', 'CATERING': '🍖', 'ETC': '📋',
+    'PENSION': '🏠', 'CHARTER_BUS': '🚌', 'RESTAURANT': '🍖', 'WORKSHOP': '🎤', 'PARTY_ROOM': '🎉',
   };
   static String _catLabel(String backend) => _catLabels[backend] ?? '기타';
   static String _catEmoji(String backend) => _catEmojis[backend] ?? '📋';
 
   static (Color, Color, IconData) _categoryStyle(String backend) {
     switch (backend) {
-      case 'ACCOMMODATION': return (AppColors.primary, AppColors.primary3, Icons.home_work_rounded);
-      case 'BUS': return (AppColors.blue, AppColors.blue3, Icons.directions_bus_rounded);
-      case 'EQUIPMENT': return (AppColors.orange, AppColors.orangeBg, Icons.speaker_rounded);
-      case 'CATERING': return (AppColors.yellow, AppColors.yellowBg, Icons.outdoor_grill_rounded);
+      case 'PENSION': return (AppColors.primary, AppColors.primary3, Icons.home_work_rounded);
+      case 'CHARTER_BUS': return (AppColors.blue, AppColors.blue3, Icons.directions_bus_rounded);
+      case 'WORKSHOP': return (AppColors.orange, AppColors.orangeBg, Icons.speaker_rounded);
+      case 'RESTAURANT': return (AppColors.yellow, AppColors.yellowBg, Icons.outdoor_grill_rounded);
       default: return (AppColors.green, AppColors.green3, Icons.category_rounded);
     }
   }
@@ -233,12 +252,9 @@ class ApiService {
 
   // ── 게시글 + 입찰(견적) ─────────────────────────
   static Future<List<PostData>> fetchPosts() async {
-    try {
-      final list = await _request('GET', '/posts') as List<dynamic>;
-      return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
-    } catch (_) {
-      return [];
-    }
+    // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음 (화면이 _errorMsg 로 알린다)
+    final list = await _request('GET', '/posts') as List<dynamic>;
+    return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
 
   static Future<PostData> _toPostData(Map<String, dynamic> m) async {
@@ -289,11 +305,11 @@ class ApiService {
     );
   }
 
-  static Future<PostData?> createPost(Map<String, String> data) async {
+  /// 게시글 등록 — 실패하면 예외를 그대로 던진다 (호출부가 사용자에게 알려야 함. 조용히 삼키면 서버에는 없는데 내 화면에만 보이는 글이 생김)
+  static Future<PostData> createPost(Map<String, String> data) async {
     final startDate = data['startDateIso'];
     final endDate = data['endDateIso'];
-    try {
-      final created = await _request('POST', '/posts', body: {
+    final created = await _request('POST', '/posts', body: {
         'title': data['title'],
         'content': data['detail'] ?? '',
         'region': data['region'],
@@ -301,13 +317,9 @@ class ApiService {
         if (endDate != null) 'endDate': endDate,
         'headcount': int.tryParse(data['headcount'] ?? '') ?? 1,
         'budget': int.tryParse(data['budget'] ?? '') ?? 0,
-        'category': _categoryToBackend[data['cat']] ?? 'ETC',
-      }) as Map<String, dynamic>;
-      return await _toPostData(created);
-    } catch (_) {
-      // 게시글 등록 실패 — 호출부(QuotePage)에서 로컬 목록에는 계속 추가되므로 조용히 무시
-      return null;
-    }
+        'category': _backendCategory(data['cat']),
+    }) as Map<String, dynamic>;
+    return await _toPostData(created);
   }
 
   /// 게시글 작성자가 특정 견적을 수락 — 백엔드가 자동으로 채팅방 생성 + 게시글 마감
@@ -477,7 +489,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'ETC',
+        'category': _backendCategory(categoryLabel),
       }) as Map<String, dynamic>;
       return data['serviceId'].toString();
     } catch (_) {
@@ -497,7 +509,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'ETC',
+        'category': _backendCategory(categoryLabel),
       });
       return true;
     } catch (_) {
