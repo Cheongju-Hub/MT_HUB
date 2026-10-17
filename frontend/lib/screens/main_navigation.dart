@@ -322,7 +322,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Text('앱 종료', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            content: const Text('청주 HUB를 종료할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+            content: const Text('SPACE HUB를 종료할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),

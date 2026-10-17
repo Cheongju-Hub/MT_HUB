@@ -30,7 +30,7 @@ enum _Step { prepare, pg, confirm }
 class _CheckoutPageState extends State<CheckoutPage> {
   static const _prefKey = 'last_pay_method';
   static const _terms = [
-    ('결제대행 서비스 이용약관 동의', '결제는 결제대행사(PG)를 통해 처리되며, 결제 정보는 청주 HUB에 저장되지 않아요.'),
+    ('결제대행 서비스 이용약관 동의', '결제는 결제대행사(PG)를 통해 처리되며, 결제 정보는 SPACE HUB에 저장되지 않아요.'),
     ('개인정보 제3자 제공 동의', '예약 확인을 위해 이름·연락처·예약 정보가 해당 사장님께 제공돼요.'),
     ('취소·환불 규정 확인', '이용일 기준 취소 시점에 따라 환불 금액이 달라질 수 있으며, 세부 규정은 각 사장님의 정책을 따라요.'),
   ];

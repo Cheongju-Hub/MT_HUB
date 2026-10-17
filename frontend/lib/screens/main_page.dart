@@ -414,8 +414,8 @@ class _MainPageState extends State<MainPage> {
         children: [
           const Text.rich(
             TextSpan(
-              text: '청주',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.8),
+              text: 'SPACE',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.3),
               children: [TextSpan(text: ' HUB', style: TextStyle(color: AppColors.dark))],
             ),
           ),
@@ -975,11 +975,11 @@ class _Footer extends StatelessWidget {
           SizedBox(height: 18),
           Row(children: [Text('고객센터', style: link), dot, Text('이용약관', style: link), dot, Text('개인정보처리방침', style: link)]),
           SizedBox(height: 10),
-          Text('청주 HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
-              '청주 HUB는 통신판매중개자로서 거래 당사자가 아니며, 상품 정보와 거래에 대한 책임은 각 판매자에게 있습니다.',
+          Text('SPACE HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
+              'SPACE HUB는 통신판매중개자로서 거래 당사자가 아니며, 상품 정보와 거래에 대한 책임은 각 판매자에게 있습니다.',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light, height: 1.6)),
           SizedBox(height: 8),
-          Text('© 2026 청주 HUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.light)),
+          Text('© 2026 SPACE HUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.light)),
         ],
       ),
     );

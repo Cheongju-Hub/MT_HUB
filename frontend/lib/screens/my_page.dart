@@ -450,7 +450,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                                             _buildSettingsTile(ctx, Icons.language_outlined, '언어 설정', '한국어', onTap: _showLanguage),
                               _buildSettingsTile(ctx, Icons.notifications_outlined, '알림 설정', '', onTap: () => setState(() => _subPage = 'alarmSettings')),
                               _buildSettingsTile(ctx, Icons.lock_outline_rounded, '개인정보 처리방침', '', onTap: () => _showTextSheet('개인정보 처리방침', _privacyText)),
-                              _buildSettingsTile(ctx, Icons.info_outline_rounded, '앱 버전', 'v1.0.0', onTap: () => _toast('청주 HUB v1.0.0 · 최신 버전이에요')),
+                              _buildSettingsTile(ctx, Icons.info_outline_rounded, '앱 버전', 'v1.0.0', onTap: () => _toast('SPACE HUB v1.0.0 · 최신 버전이에요')),
                             ],
                           ),
                         ),
@@ -741,7 +741,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
 
   // ── 고객지원 · 설정 시트 ─────────────────────────────
   static const _termsText =
-      '제1조 (목적)\n이 약관은 청주 HUB가 제공하는 역매칭 서비스(이용자가 조건을 올리면 사업자가 가격을 제안하는 서비스)의 이용 조건과 절차를 정합니다.\n\n'
+      '제1조 (목적)\n이 약관은 SPACE HUB가 제공하는 역매칭 서비스(이용자가 조건을 올리면 사업자가 가격을 제안하는 서비스)의 이용 조건과 절차를 정합니다.\n\n'
       '제2조 (서비스)\n이용자는 펜션, 식당, 전세버스, 워크숍, 파티룸 조건을 올리고 사업자의 제안을 비교해 수락할 수 있습니다.\n\n'
       '제3조 (예약과 결제)\n제안을 수락하면 예약이 생성되며, 결제는 앱에서 진행합니다. 취소와 환불은 각 사업자의 정책에 따릅니다.\n\n'
       '제4조 (이용자의 의무)\n이용자는 정확한 조건을 입력해야 하며, 타인의 정보를 도용해서는 안 됩니다.';

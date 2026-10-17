@@ -14,7 +14,7 @@ void showNotifBanner(
   BuildContext context, {
   required String title,
   required String body,
-  String appName = '청주 HUB',
+  String appName = 'SPACE HUB',
   VoidCallback? onTap,
   Duration duration = const Duration(seconds: 5),
 }) {

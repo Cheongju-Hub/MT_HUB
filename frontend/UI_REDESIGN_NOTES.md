@@ -1,4 +1,4 @@
-# 청주 HUB UI 개편 메모
+# SPACE HUB UI 개편 메모
 
 > 10/11 개편 당시 메모예요. 현재 화면 구성은 `DELIVERY_CHECKLIST.md`, 백엔드 할 일은 `docs/backend_todo.md`를 봐 주세요.
 

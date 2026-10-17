@@ -117,6 +117,14 @@ GET /api/stats/prices?category=ACCOMMODATION
 
 ---
 
+## 소셜 로그인 팝업 메시지 이름 (약속)
+
+소셜 로그인 팝업은 `OAuthController`가 `postMessage`로 보내는 메시지 `type`으로 결과를 받아요.
+
+- 프론트가 받는 이름: `mthub-oauth-success` / `mthub-oauth-error` (**지금 백엔드가 보내는 이름 그대로**)
+- 브랜드를 SPACE HUB로 바꾸면서 `spacehub-oauth-success` / `spacehub-oauth-error`도 함께 받게 해 뒀어요. 백엔드가 이름을 바꿔도, 그대로 둬도 동작해요.
+- 이 밖의 이름으로 바꾸려면 프론트 `lib/services/oauth/oauth_popup_web.dart`의 `_oauthPrefixes`도 같이 바꿔야 해요.
+
 ## 이미 받고 있지만 꼭 유지해야 하는 응답 필드
 
 | API | 필드 | 쓰는 곳 |

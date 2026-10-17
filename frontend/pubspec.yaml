@@ -1,5 +1,5 @@
-name: cheongju_hub
-description: "청주 HUB - 펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스"
+name: space_hub
+description: "SPACE HUB - 펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

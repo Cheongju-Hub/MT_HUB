@@ -21,7 +21,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
-  static const _demoEmail = 'demo@cheongjuhub.local';
+  static const _demoEmail = 'demo@spacehub.local';
   static const _demoPassword = 'hubdemo1234';
 
   bool _busy = false;
@@ -166,8 +166,8 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       children: [
         const Text.rich(
           TextSpan(
-            text: '청주',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.8),
+            text: 'SPACE',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.3),
             children: [TextSpan(text: ' HUB', style: TextStyle(color: AppColors.dark))],
           ),
         ),

@@ -34,10 +34,10 @@ class ApiService {
   static const bool isMockMode = bool.fromEnvironment('MOCK_MODE', defaultValue: false);
 
   static final Map<String, String> _mockUsers = {
-    'demo@cheongjuhub.local': 'hubdemo1234',
+    'demo@spacehub.local': 'hubdemo1234',
   };
   static final Map<String, String> _mockNames = {
-    'demo@cheongjuhub.local': '데모 사용자',
+    'demo@spacehub.local': '데모 사용자',
   };
   static final Set<String> _mockWishedServices = {'svc-1'};
   static final Set<String> _mockWishedPosts = <String>{};
@@ -254,7 +254,7 @@ class ApiService {
     '숙소': 'ACCOMMODATION', '버스': 'BUS', '장비': 'EQUIPMENT', '케이터링': 'CATERING',
   };
   // 백엔드의 현재 enum은 기존 5종(ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC)을 유지.
-  // 사용자에게는 청주 HUB의 5개 서비스 카테고리로 노출한다.
+  // 사용자에게는 SPACE HUB의 5개 서비스 카테고리로 노출한다.
   static const _catLabels = {
     'ACCOMMODATION': '펜션', 'BUS': '전세버스', 'EQUIPMENT': '워크숍', 'CATERING': '식당', 'ETC': '파티룸',
     'PENSION': '펜션', 'RESTAURANT': '식당', 'CHARTER_BUS': '전세버스', 'WORKSHOP': '워크숍', 'PARTY_ROOM': '파티룸',
@@ -392,7 +392,7 @@ class ApiService {
     if (isMockMode) {
       return const [
         NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 견적이 도착했어요!', body: '단체 숙소 요청에 견적이 도착했습니다.', time: '20분 전', isRead: false),
-        NotifItem(id: 'mock-notif-2', type: 'system', title: '청주 HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),
+        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),
       ];
     }
     final list = await _request('GET', '/notifications') as List<dynamic>;
@@ -1141,7 +1141,7 @@ class ApiService {
       return PaymentPrepare(
         paymentId: 'mock-pay-${DateTime.now().millisecondsSinceEpoch}',
         amount: amount,
-        orderName: '청주 HUB 예약',
+        orderName: 'SPACE HUB 예약',
       );
     }
     try {
@@ -1155,7 +1155,7 @@ class ApiService {
       return PaymentPrepare(
         paymentId: '${d['paymentId']}',
         amount: (d['amount'] as num).toInt(),
-        orderName: d['orderName'] as String? ?? '청주 HUB 예약',
+        orderName: d['orderName'] as String? ?? 'SPACE HUB 예약',
         pgProvider: d['pgProvider'] as String?,
         clientKey: d['clientKey'] as String?,
       );
