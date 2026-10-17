@@ -9,7 +9,8 @@ class NotifItem {
   final String body;
   final String time;
   final bool isRead;
-  const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead});
+  final String kind; // 백엔드 원본 타입 (예: AI_PICK_REQUEST) — 로컬에서 만든 알림은 ''
+  const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead, this.kind = ''});
 
   factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(
     id: j['id'] as String,
@@ -29,7 +30,7 @@ class PostData {
   final String title, cat, catEmoji, loc, count, budget;
   final int bidCount;
   final String authorName, authorBadge, detail, deadline;
-  final String? schedule; // ✅ MT 일정 (e.g. '2026.06.19 — 2026.06.20 (1박)')
+  final String? schedule; // ✅ 모임 일정 (e.g. '2026.06.19 — 2026.06.20 (1박)')
   final List<String> tags;
   final List<BidItem> bids;
   final String status; // RECRUITING | CLOSED (백엔드 실제 상태)
@@ -212,6 +213,34 @@ class ServiceItem {
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchServices() 결과로 채워짐)
 final kServices = <ServiceItem>[];
 
+// ── AiMatchItem — AI 픽 매칭 결과 한 건 (POST /ai-pick/matches 응답)
+class AiMatchItem {
+  final String serviceId;  // 알림 보낼 때 그대로 돌려보내는 키
+  final String category;   // 프론트 카테고리명 (펜션/식당/…)
+  final String title;
+  final String region;
+  final String priceLabel; // 예) '1박 32만원~', '1인 1.8만원~'
+  final double rating;
+  final int reviewCount;
+  final double score;      // 높을수록 조건에 잘 맞음
+  final int? matchPercent;   // 말한 조건 중 이 서비스가 만족하는 비율(0~100). 말한 조건이 없으면 null
+  final List<String> matched; // 만족하는 조건 (예: 펜션, 가평, 20명 수용, 예산 이내, 바비큐)
+  final List<String> missed;  // 만족하지 못하는 조건 (예: 노래방, 예산 초과)
+  const AiMatchItem({
+    required this.serviceId,
+    required this.category,
+    required this.title,
+    required this.region,
+    required this.priceLabel,
+    required this.rating,
+    required this.reviewCount,
+    this.score = 0,
+    this.matchPercent,
+    this.matched = const [],
+    this.missed = const [],
+  });
+}
+
 // ════════════════════════════════════════════════
 
 // ── ChatRoom (+ mock 데이터)
@@ -295,5 +324,7 @@ final kChatRooms = <ChatRoom>[];
 
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchNotifications() 결과로 채워짐)
 final kNotifs = <NotifItem>[];
+// ✅ 알림 설정에서 꺼둔 알림 종류 ('quote' | 'chat' | 'review' | 'system') — 목록/벨 표시에서 제외
+final mutedNotiTypes = <String>{};
 
 

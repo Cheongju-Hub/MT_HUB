@@ -12,18 +12,7 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
   _hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
-  final savedName  = prefs.getString('session_name');
-  final savedEmail = prefs.getString('session_email');
-  final savedToken = prefs.getString('session_token');
-  final savedUserId = prefs.getInt('session_user_id');
-  if (savedToken != null && savedEmail != null) {
-    UserSession.instance.setUser(
-      name:  savedName ?? '',
-      email: savedEmail,
-      token: savedToken,
-      userId: savedUserId,
-    );
-  }
+  UserSession.instance.restore(prefs);
 
   // ✅ 토큰 만료(401) 감지 시 어디서든 로그인 화면으로 강제 이동
   ApiService.onSessionExpired = () {
@@ -41,7 +30,7 @@ void main() async {
     ));
   };
 
-  runApp(const MtHubApp());
+  runApp(const SpaceHubApp());
 }
 
 bool _hasSeenOnboarding = false;
@@ -49,14 +38,14 @@ bool _hasSeenOnboarding = false;
 // ✅ 세션 만료(401) 시 어디서든 로그인 화면으로 강제 이동시키기 위한 전역 키
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class MtHubApp extends StatelessWidget {
-  const MtHubApp({super.key});
+class SpaceHubApp extends StatelessWidget {
+  const SpaceHubApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
-      title: 'MT Hub',
+      title: 'SPACE HUB',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: 'Noto Sans KR',

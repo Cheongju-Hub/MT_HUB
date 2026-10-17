@@ -4,6 +4,8 @@ import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
+import '../models/payment.dart';
+import 'checkout_page.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   final ServiceItem item;
@@ -205,9 +207,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     ));
                     return;
                   }
-                  final confirmed = await showPaymentConfirmDialog(sheetCtx, summary: '${item.title} · ${selectedOption.name}', price: selectedOption.price);
-                  if (confirmed != true || !sheetCtx.mounted) return;
-
                   setSheetState(() => isSubmitting = true);
                   final reservationId = await ApiService.createReservation(
                     optionId: selectedOption.id,
@@ -227,21 +226,30 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     }
                     return;
                   }
-                  final paid = await ApiService.payReservation(reservationId);
-                  if (!paid) {
-                    setSheetState(() => isSubmitting = false);
-                    if (sheetCtx.mounted) {
-                      ScaffoldMessenger.of(sheetCtx).showSnackBar(const SnackBar(
-                        content: Text('결제 처리에 실패했어요. 마이페이지 예약 내역에서 다시 시도해주세요'),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: AppColors.orange,
-                        duration: Duration(seconds: 3),
-                      ));
-                    }
-                    return;
-                  }
+                  // 예약이 만들어지면 시트를 닫고 결제 화면으로
                   if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                   if (!mounted) return;
+                  String d(DateTime v) => '${v.year}.${v.month.toString().padLeft(2, '0')}.${v.day.toString().padLeft(2, '0')}';
+                  final receipt = await openCheckout(context, CheckoutOrder(
+                    reservationId: reservationId,
+                    title: item.title,
+                    optionName: selectedOption.name,
+                    hostName: item.hostName,
+                    schedule: startDate == endDate ? d(startDate!) : '${d(startDate!)} — ${d(endDate!)}',
+                    headcount: headcount,
+                    amount: selectedOption.price,
+                  ));
+                  if (!mounted) return;
+                  if (receipt == null) {
+                    // 결제를 안 하고 나와도 예약은 남아 있으니 이어서 결제할 곳을 알려준다
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('예약은 저장됐어요. 마이 > 예약 내역에서 이어서 결제할 수 있어요'),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: AppColors.dark,
+                      duration: Duration(seconds: 3),
+                    ));
+                    return;
+                  }
                   setState(() => _isBooked = true);
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                     content: Row(children: [
@@ -258,7 +266,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                 child: isSubmitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('결제하고 예약하기 →', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                    : const Text('예약하고 결제하기 →', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
               )),
             ]),
           ],

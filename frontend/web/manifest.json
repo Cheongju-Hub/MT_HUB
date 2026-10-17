@@ -1,11 +1,11 @@
 {
-    "name": "mthub",
-    "short_name": "mthub",
+    "name": "SPACE HUB",
+    "short_name": "SPACE HUB",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#6C5CE7",
+    "theme_color": "#6C5CE7",
+    "description": "펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

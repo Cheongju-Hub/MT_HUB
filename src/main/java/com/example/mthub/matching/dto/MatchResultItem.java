@@ -3,6 +3,8 @@ package com.example.mthub.matching.dto;
 import com.example.mthub.service.entity.HostService;
 import com.example.mthub.service.entity.ServiceOption;
 
+import java.util.List;
+
 public record MatchResultItem(
         Long serviceId,
         Long optionId,
@@ -18,10 +20,14 @@ public record MatchResultItem(
         Integer capacity,
         String imageUrl,
         Double averageRating,
-        int score
+        int score,
+        Integer matchPercent,           // 사용자가 말한 조건 중 이 서비스가 만족하는 비율(0~100), 말한 조건이 없으면 null
+        List<String> matchedKeywords,   // 만족하는 조건 (예: "펜션", "가평", "20명 수용", "예산 이내", "바비큐")
+        List<String> missedKeywords     // 만족하지 못하는 조건 (예: "노래방", "예산 초과")
 ) {
     public static MatchResultItem of(HostService hs, ServiceOption best, Double avgRating, int score,
-                                     Integer estimatedTotal, Integer headcount) {
+                                     Integer estimatedTotal, Integer headcount,
+                                     Integer matchPercent, List<String> matched, List<String> missed) {
         Integer perPerson = estimatedTotal != null && headcount != null && headcount > 0
                 ? estimatedTotal / headcount : null;
         return new MatchResultItem(
@@ -39,7 +45,10 @@ public record MatchResultItem(
                 best != null ? best.getCapacity() : null,
                 hs.getImageUrl(),
                 avgRating,
-                score
+                score,
+                matchPercent,
+                matched,
+                missed
         );
     }
 }

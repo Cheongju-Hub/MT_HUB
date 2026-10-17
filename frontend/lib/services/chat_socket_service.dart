@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../models/user_session.dart';
+import 'api_service.dart';
 
 // ════════════════════════════════════════════════
 // 채팅 실시간 수신 — STOMP over WebSocket 최소 구현
@@ -26,6 +27,8 @@ class ChatSocketService {
   Future<bool> connect() async {
     if (_connected) return true;
     _connectedCompleter = Completer<bool>();
+    // 연결할 때만 토큰을 확인하므로, 만료됐거나 곧 만료될 토큰이면 먼저 새로 받아 둔다
+    await ApiService.ensureFreshToken();
     try {
       _channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
       _sub = _channel!.stream.listen(

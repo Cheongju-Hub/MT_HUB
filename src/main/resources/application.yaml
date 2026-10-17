@@ -24,10 +24,13 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # 프록시(인그레스) 뒤에서 실제 클라이언트 IP 를 알기 위해 X-Forwarded-For 를 읽는다. 내부(사설망) 프록시가 보낸 값만 믿는다
+  forward-headers-strategy: native
 
 jwt:
   secret: ${JWT_SECRET:mthub-secret-key-must-be-at-least-256-bits-long-for-hs256}
-  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:1800000}   # 액세스 토큰 30분 (만료되면 리프레시 토큰으로 새로 받는다)
+  refresh-expiration-days: ${JWT_REFRESH_EXPIRATION_DAYS:14}  # 리프레시 토큰 14일 (쓸 때마다 새 토큰으로 교체)
 
 file:
   storage-type: ${FILE_STORAGE_TYPE:local} # local | s3
@@ -41,6 +44,21 @@ file:
 openai:
   api-key: ${OPENAI_API_KEY:}
   model: ${OPENAI_MODEL:gpt-4o-mini}
+  rate-limit-per-minute: ${OPENAI_RATE_LIMIT_PER_MINUTE:10} # 사용자 1명당 분당 OpenAI 호출 한도
+
+auth:
+  login:
+    max-failures: ${AUTH_LOGIN_MAX_FAILURES:5}      # 계정 하나에 대한 로그인 실패 허용 횟수
+    lock-minutes: ${AUTH_LOGIN_LOCK_MINUTES:10}     # 한도를 넘으면 이 시간 동안 로그인 불가
+  rate-limit:
+    enabled: ${AUTH_RATE_LIMIT_ENABLED:true}         # IP 별 로그인/가입/토큰갱신 호출 한도
+    login-per-minute: ${AUTH_RATE_LIMIT_LOGIN_PER_MINUTE:30}
+    signup-per-hour: ${AUTH_RATE_LIMIT_SIGNUP_PER_HOUR:60}   # 같은 와이파이를 쓰는 단체 모임에서 여럿이 가입할 수 있어 넉넉하게
+    refresh-per-minute: ${AUTH_RATE_LIMIT_REFRESH_PER_MINUTE:60}
+
+app:
+  # 소셜 로그인 결과(토큰)를 전달할 프론트 주소. 쉼표로 여러 개. 비워 두면 모든 주소로 보내므로(위험) 배포에서는 반드시 설정할 것
+  frontend-origins: ${FRONTEND_ORIGINS:}
 
 oauth:
   kakao:

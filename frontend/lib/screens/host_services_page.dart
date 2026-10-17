@@ -6,7 +6,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 
-const _kCategoryLabels = ['숙소', '버스', '장비', '케이터링', '기타'];
+const _kCategoryLabels = ['펜션', '식당', '전세버스', '워크숍', '파티룸'];
 
 class HostServicesPage extends StatefulWidget {
   final VoidCallback onBack;
@@ -492,10 +492,6 @@ class _HostServicesPageState extends State<HostServicesPage> {
                         onPressed: submitting ? null : () async {
                           if (titleCtrl.text.trim().isEmpty) {
                             setSheetState(() => error = '제목을 입력해주세요');
-                            return;
-                          }
-                          if (!ApiService.isSupportedCategory(category)) {
-                            setSheetState(() => error = ApiService.unsupportedCategoryMessage(category));
                             return;
                           }
                           setSheetState(() { submitting = true; error = null; });

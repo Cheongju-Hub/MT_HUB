@@ -9,8 +9,11 @@ import com.example.mthub.notification.repository.NotificationRepository;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 
@@ -21,6 +24,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public List<NotificationResponse> getNotifications(Long userId) {
         return notificationRepository.findByUser_UserIdOrderByCreatedAtDesc(userId).stream()
@@ -38,10 +42,11 @@ public class NotificationService {
         notification.markAsRead();
     }
 
+    /** 알림을 저장하고 실시간(/user/queue/notifications)으로도 보낸다. 수신을 꺼둔 사용자라 보내지 않았으면 false */
     @Transactional
-    public void send(User user, NotificationType type, String message) {
+    public boolean send(User user, NotificationType type, String message) {
         if (Boolean.FALSE.equals(user.getNotificationsEnabled())) {
-            return; // 알림 수신을 꺼둔 사용자에게는 알림을 만들지 않음
+            return false; // 알림 수신을 꺼둔 사용자에게는 알림을 만들지 않음
         }
         Notification notification = Notification.builder()
                 .user(user)
@@ -49,6 +54,22 @@ public class NotificationService {
                 .message(message)
                 .isRead(false)
                 .build();
-        notificationRepository.save(notification);
+        Notification saved = notificationRepository.save(notification);
+
+        // ✅ 앱을 켜 둔 사용자에게 바로 배너가 뜨도록 개인 큐로 전송 (소켓이 없어도 프론트가 주기적으로 목록을 조회함)
+        // 커밋 전에 보내면 받자마자 목록을 다시 조회한 클라이언트가 알림을 못 볼 수 있어서 커밋 후에 전송
+        NotificationResponse payload = new NotificationResponse(saved);
+        String destinationUser = user.getUserId().toString();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    messagingTemplate.convertAndSendToUser(destinationUser, "/queue/notifications", payload);
+                }
+            });
+        } else {
+            messagingTemplate.convertAndSendToUser(destinationUser, "/queue/notifications", payload);
+        }
+        return true;
     }
 }

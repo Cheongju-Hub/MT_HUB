@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/payment.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
 
@@ -13,6 +16,9 @@ import 'oauth/oauth_popup.dart';
 // 실제 연동됨: 인증(+소셜 로그인), 알림, 게시글+견적(입찰), 견적 수락, 서비스 탐색,
 //            찜, 채팅방+메시지, 예약, 리뷰, 비밀번호 변경, 알림 설정, 사진 업로드
 // ════════════════════════════════════════════════
+
+// 토큰 갱신 결과 — rejected: 서버가 리프레시 토큰을 거부(다시 로그인 필요), failed: 네트워크/서버 문제(로그인은 유지)
+enum _RefreshResult { ok, rejected, failed }
 
 class ApiException implements Exception {
   final String message;
@@ -24,6 +30,138 @@ class ApiException implements Exception {
 class ApiService {
   // ✅ 배포 시 --dart-define=API_BASE_URL=https://<백엔드 도메인>/api 로 오버라이드
   static const _base = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080/api');
+
+  /// 백엔드 없이 화면만 개발할 때 쓰는 Mock 모드 — 기본은 꺼짐(실제 백엔드 호출).
+  /// 화면 개발 시에만 --dart-define=MOCK_MODE=true 로 켠다 (MOCK_MODE_GUIDE.md).
+  /// 컴파일 상수라서 기본 빌드에서는 데모 로그인 버튼 등 Mock 전용 코드가 빠진다.
+  static const bool isMockMode = bool.fromEnvironment('MOCK_MODE', defaultValue: false);
+
+  static final Map<String, String> _mockUsers = {
+    'demo@spacehub.local': 'hubdemo1234',
+  };
+  static final Map<String, String> _mockNames = {
+    'demo@spacehub.local': '데모 사용자',
+  };
+  static final Set<String> _mockWishedServices = {'svc-1'};
+  static final Set<String> _mockWishedPosts = <String>{};
+  static Map<String, dynamic>? _mockPostDraft;
+
+  static final List<ServiceItem> _mockServices = [
+    ServiceItem(
+      id: 'svc-1', title: '가평 숲속 독채 펜션', location: '경기 가평',
+      price: '₩250,000~', score: '4.9', reviewCount: '128',
+      tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
+      icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
+      hostName: '숲속스테이', hostBadge: '인증 호스트',
+      description: '단체 모임에 적합한 넓은 독채 숙소입니다.',
+      highlights: const ['최대 20명', '바비큐 시설', '주차 가능'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-1', name: '독채 1박', price: 250000, capacity: 20),
+      ],
+    ),
+    ServiceItem(
+      id: 'svc-2', title: '충청권 단체 전세버스', location: '충북 청주',
+      price: '₩350,000~', score: '4.8', reviewCount: '64',
+      tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
+      icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
+      hostName: '청주관광버스', hostBadge: '인증 호스트',
+      description: '단체 모임과 워크숍 이동을 위한 전세버스입니다.',
+      highlights: const ['45인승', '보험 가입', '일정 협의 가능'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-2', name: '45인승 왕복', price: 350000, capacity: 45),
+      ],
+    ),
+    ServiceItem(
+      id: 'svc-3', title: '워크숍 음향·빔프로젝터', location: '충북 청주',
+      price: '₩80,000~', score: '4.7', reviewCount: '32',
+      tag: '실속', tagColor: AppColors.orange, cardColor: AppColors.orangeBg,
+      icon: Icons.speaker_rounded, category: '워크숍', chips: const ['음향', '프로젝터', '마이크'],
+      hostName: '올인원 렌탈', hostBadge: '인증 호스트',
+      description: '워크숍과 세미나에 필요한 장비를 대여합니다.',
+      highlights: const ['장비 설치 지원', '마이크 포함', '당일 대여 가능'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-3', name: '기본 장비 세트', price: 80000, capacity: 100),
+      ],
+    ),
+    ServiceItem(
+      id: 'svc-4', title: '단체 바비큐 케이터링', location: '충북 제천',
+      price: '₩18,000~', score: '4.8', reviewCount: '51',
+      tag: '모임 추천', tagColor: AppColors.green, cardColor: AppColors.green3,
+      icon: Icons.outdoor_grill_rounded, category: '식당', chips: const ['단체식', '현장 배송', '바비큐'],
+      hostName: '맛있는 모임', hostBadge: '인증 호스트',
+      description: '단체 인원에 맞춰 식사와 바비큐를 준비합니다.',
+      highlights: const ['인원별 견적', '현장 배송', '메뉴 협의'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-4', name: '1인 식사', price: 18000, capacity: 100),
+      ],
+    ),
+    ServiceItem(
+      id: 'svc-5', title: '단체 파티룸 대관', location: '전국 협의',
+      price: '₩200,000~', score: '4.9', reviewCount: '27',
+      tag: '프로그램', tagColor: AppColors.pink, cardColor: AppColors.primary3,
+      icon: Icons.celebration_rounded, category: '파티룸', chips: const ['단체 대관', '음향', '프로젝터'],
+      hostName: '플레이타임', hostBadge: '인증 호스트',
+      description: '단체 모임과 행사를 위한 파티룸입니다.',
+      highlights: const ['단체 이용 가능', '음향 시설', '시간 협의'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-5', name: '파티룸 3시간 대관', price: 200000, capacity: 100),
+      ],
+    ),
+    ServiceItem(
+      id: 'svc-6', title: '청주 감성 파티룸', location: '충북 청주',
+      price: '₩150,000~', score: '4.6', reviewCount: '19',
+      tag: '기록', tagColor: AppColors.blue, cardColor: AppColors.blue3,
+      icon: Icons.photo_camera_rounded, category: '파티룸', chips: const ['스냅', '단체 사진', '원본 제공'],
+      hostName: '오늘의 기록', hostBadge: '인증 호스트',
+      description: '친구·학과 모임을 위한 감성적인 공간입니다.',
+      highlights: const ['감성 인테리어', '단체 이용', '예약 시간 협의'],
+      reviews: const [], options: const [
+        ServiceOptionData(id: 'opt-6', name: '파티룸 2시간 대관', price: 150000, capacity: 100),
+      ],
+    ),
+  ];
+
+  static final List<PostData> _mockPosts = [
+    PostData(
+      id: 'post-1', title: '단체 숙소 및 바비큐 견적 요청',
+      cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
+      budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '일반',
+      detail: '11월 초 1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
+      deadline: '2026.11.03', schedule: '2026.11.03 — 2026.11.04',
+      tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
+      bids: [
+        BidItem(id: 'bid-1', hostName: '강릉 바다펜션', badge: '호스트', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
+        BidItem(id: 'bid-2', hostName: '솔향기 스테이', badge: '호스트', price: '₩1,350,000', message: '독채 전체 이용 기준입니다.', time: '1시간 전', color: AppColors.green),
+      ],
+    ),
+    PostData(
+      id: 'post-2', title: '워크숍 전세버스 견적 구합니다',
+      cat: '전세버스', catEmoji: '🚌', loc: '충북 청주', count: '42명',
+      budget: '50만원', bidCount: 1, authorName: '이서연', authorBadge: '일반',
+      detail: '청주에서 출발해 제천으로 왕복 이동할 전세버스를 찾고 있습니다.',
+      deadline: '2026.11.12', schedule: '2026.11.12 — 2026.11.12',
+      tags: const ['워크숍', '왕복', '전세버스'], status: 'RECRUITING',
+      bids: [
+        BidItem(id: 'bid-3', hostName: '청주관광버스', badge: '호스트', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
+      ],
+    ),
+    PostData(
+      id: 'post-3', title: '동아리 행사 음식 케이터링 요청',
+      cat: '식당', catEmoji: '🍽️', loc: '충북 청주', count: '60명',
+      budget: '100만원', bidCount: 0, authorName: '박지훈', authorBadge: '일반',
+      detail: '저녁 행사에 제공할 단체 식사와 간식 견적을 받고 싶습니다.',
+      deadline: '2026.11.20', schedule: '2026.11.20 — 2026.11.20',
+      tags: const ['동아리', '단체 식사'], status: 'RECRUITING', bids: const [],
+    ),
+    PostData(
+      id: 'post-4', title: '신입생 워크숍 레크리에이션 진행자',
+      cat: '워크숍', catEmoji: '🧩', loc: '충북 괴산', count: '55명',
+      budget: '30만원', bidCount: 0, authorName: '최유진', authorBadge: '일반',
+      detail: '실내에서 진행할 수 있는 팀 빌딩 게임과 레크리에이션을 찾습니다.',
+      deadline: '2026.11.25', schedule: '2026.11.25 — 2026.11.25',
+      tags: const ['워크숍', '팀 빌딩'], status: 'RECRUITING', bids: const [],
+    ),
+  ];
 
   /// ✅ 세션 만료(401) 감지 시 호출 — main.dart에서 로그인 화면 강제 이동 콜백을 등록
   static VoidCallback? onSessionExpired;
@@ -43,7 +181,95 @@ class ApiService {
     onSessionExpired?.call();
   }
 
-  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body}) async {
+  // ── 토큰 갱신 ─────────────────────────────────
+  // 액세스 토큰은 짧게(기본 30분) 쓰고, 만료되면 리프레시 토큰으로 새로 받는다. 로그인/가입/갱신 요청 자체는 이 처리를 건너뛴다
+  static bool _isAuthExempt(String path) =>
+      path.startsWith('/users/login') || path.startsWith('/users/signup') || path.startsWith('/auth/');
+
+  /// 로그인/가입이 실패한 이유(서버 메시지) — 잠금(너무 많은 시도) 같은 안내를 화면에 보여줄 때 쓴다
+  static String? lastAuthError;
+
+  // 같은 순간에 여러 요청이 만료돼도 갱신은 한 번만 하고 결과를 함께 쓴다 (리프레시 토큰은 한 번 쓰면 교체되기 때문)
+  static Future<_RefreshResult>? _refreshing;
+
+  static Future<_RefreshResult> _refreshSession() {
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  static Future<_RefreshResult> _doRefresh() async {
+    final refreshToken = UserSession.instance.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) return _RefreshResult.rejected;
+    try {
+      final res = await http.post(
+        Uri.parse('$_base/auth/refresh'),
+        headers: {'Content-Type': 'application/json; charset=utf-8'},
+        body: jsonEncode({'refreshToken': refreshToken}),
+      );
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      if (decoded['success'] == true) {
+        _applyTokens(decoded['data'] as Map<String, dynamic>);
+        return _RefreshResult.ok;
+      }
+      return (res.statusCode == 401 || res.statusCode == 400) ? _RefreshResult.rejected : _RefreshResult.failed;
+    } catch (_) {
+      return _RefreshResult.failed;
+    }
+  }
+
+  static void _applyTokens(Map<String, dynamic> data) {
+    UserSession.instance.setTokens(
+      token: data['token'] as String,
+      refreshToken: data['refreshToken'] as String?,
+      expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
+    );
+    UserSession.instance.persist(); // 새로고침해도 새 토큰을 쓰도록 저장 (실패해도 무시)
+  }
+
+  // 만료 1분 전이면 요청 전에 미리 갱신한다 — 요청이 401 로 한 번 실패했다가 다시 가는 일을 줄인다
+  static Future<void> _ensureFreshToken() async {
+    final s = UserSession.instance;
+    if (s.token == null || s.refreshToken == null || s.accessExpiresAt == null) return;
+    if (DateTime.now().isBefore(s.accessExpiresAt!.subtract(const Duration(seconds: 60)))) return;
+
+    final result = await _refreshSession();
+    if (result == _RefreshResult.rejected) {
+      _handleSessionExpired();
+      throw ApiException('세션이 만료됐어요. 다시 로그인해주세요.');
+    }
+    // failed(네트워크 문제)면 일단 요청을 보내 보고, 서버가 401 을 주면 그때 다시 처리한다
+  }
+
+  /// 소켓처럼 요청 밖에서 토큰을 쓰기 전에 호출 — 만료됐거나 곧 만료되면 새로 받아 둔다
+  static Future<void> ensureFreshToken() async {
+    if (isMockMode) return;
+    try {
+      await _ensureFreshToken();
+    } catch (_) {}
+  }
+
+  /// 로그아웃 — 서버에서 리프레시 토큰을 폐기하고(쓰던 액세스 토큰도 바로 막힘) 로컬 세션을 지운다.
+  /// 서버 호출이 실패해도 로컬 로그아웃은 반드시 끝낸다.
+  static Future<void> logout() async {
+    final token = UserSession.instance.token;
+    final refreshToken = UserSession.instance.refreshToken;
+    if (!isMockMode && (token != null || refreshToken != null)) {
+      try {
+        await http.post(
+          Uri.parse('$_base/auth/logout'),
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({'refreshToken': refreshToken}),
+        ).timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    UserSession.instance.clear();
+  }
+
+  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body, bool retried = false}) async {
+    final exempt = _isAuthExempt(path);
+    if (!exempt) await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
     final headers = _headers();
     late http.Response res;
@@ -61,7 +287,17 @@ class ApiService {
       default:
         throw ApiException('지원하지 않는 요청이에요');
     }
-    if (res.statusCode == 401 && UserSession.instance.token != null) {
+    if (res.statusCode == 401 && UserSession.instance.token != null && !exempt) {
+      // 액세스 토큰이 만료됐다면 리프레시 토큰으로 새로 받아서 같은 요청을 한 번 더 보낸다
+      if (!retried && UserSession.instance.refreshToken != null) {
+        final result = await _refreshSession();
+        if (result == _RefreshResult.ok) {
+          return _request(method, path, body: body, retried: true);
+        }
+        if (result == _RefreshResult.failed) {
+          throw ApiException('로그인 상태를 확인하지 못했어요. 네트워크 상태를 확인해주세요.');
+        }
+      }
       _handleSessionExpired();
       throw ApiException('세션이 만료됐어요. 다시 로그인해주세요.');
     }
@@ -109,78 +345,111 @@ class ApiService {
   static String _isoDate(DateTime d) => d.toIso8601String().split('T').first;
 
   // ── 카테고리 매핑 (백엔드 지원: PENSION/CHARTER_BUS/RESTAURANT/WORKSHOP/PARTY_ROOM) ──
-  // 화면의 한글 이름 → 백엔드 enum. 백엔드는 이 5개 값만 받는다 (옛 ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC 는 400)
+  // [로컬 패치] 백엔드 enum이 새 5종으로 바뀌어서 전송 값을 맞춤
   static const _categoryToBackend = {
-    '숙소': 'PENSION',
-    '버스': 'CHARTER_BUS',
-    '케이터링': 'RESTAURANT',
-    // 새 카테고리 이름도 같은 규칙으로 허용
-    '펜션': 'PENSION', '전세버스': 'CHARTER_BUS', '식당': 'RESTAURANT', '워크숍': 'WORKSHOP', '파티룸': 'PARTY_ROOM',
+    '펜션': 'PENSION',
+    '식당': 'RESTAURANT',
+    '전세버스': 'CHARTER_BUS',
+    '워크숍': 'WORKSHOP',
+    '파티룸': 'PARTY_ROOM',
+    // 이전 화면에서 전달될 수 있는 값도 호환
+    '숙소': 'PENSION', '버스': 'CHARTER_BUS', '케이터링': 'RESTAURANT',
   };
-
-  /// 등록 가능한 카테고리인지 (장비/액티비티/포토/기타는 새 카테고리에 대응이 없어 등록할 수 없음)
-  static bool isSupportedCategory(String? label) => _categoryToBackend.containsKey(label);
-
-  static String unsupportedCategoryMessage(String? label) =>
-      '"${label ?? ''}" 카테고리는 더 이상 등록할 수 없어요. 숙소, 버스, 케이터링 중에서 선택해주세요.';
-
-  static String _backendCategory(String? label) {
-    final value = _categoryToBackend[label];
-    if (value == null) throw ApiException(unsupportedCategoryMessage(label));
-    return value;
-  }
-
-  /// 예외를 사용자에게 보여줄 문장으로 바꾼다 (서버가 준 message 우선, 네트워크 오류 등은 기본 문구)
-  static String errorMessage(Object e, {String fallback = '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.'}) =>
-      e is ApiException ? e.message : fallback;
-
+  // 백엔드 enum은 PENSION/CHARTER_BUS/RESTAURANT/WORKSHOP/PARTY_ROOM. 옛 값(ACCOMMODATION 등)은 예전 데이터를 읽을 때만 대비해 남겨 둔다.
+  // 사용자에게는 SPACE HUB의 5개 서비스 카테고리로 노출한다.
   static const _catLabels = {
-    'PENSION': '숙소', 'CHARTER_BUS': '버스', 'RESTAURANT': '케이터링', 'WORKSHOP': '워크숍', 'PARTY_ROOM': '파티룸',
+    'ACCOMMODATION': '펜션', 'BUS': '전세버스', 'EQUIPMENT': '워크숍', 'CATERING': '식당', 'ETC': '파티룸',
+    'PENSION': '펜션', 'RESTAURANT': '식당', 'CHARTER_BUS': '전세버스', 'WORKSHOP': '워크숍', 'PARTY_ROOM': '파티룸',
   };
   static const _catEmojis = {
-    'PENSION': '🏠', 'CHARTER_BUS': '🚌', 'RESTAURANT': '🍖', 'WORKSHOP': '🎤', 'PARTY_ROOM': '🎉',
+    'ACCOMMODATION': '🏡', 'BUS': '🚌', 'EQUIPMENT': '🧩', 'CATERING': '🍽️', 'ETC': '🎉',
+    'PENSION': '🏡', 'RESTAURANT': '🍽️', 'CHARTER_BUS': '🚌', 'WORKSHOP': '🧩', 'PARTY_ROOM': '🎉',
   };
   static String _catLabel(String backend) => _catLabels[backend] ?? '기타';
   static String _catEmoji(String backend) => _catEmojis[backend] ?? '📋';
 
   static (Color, Color, IconData) _categoryStyle(String backend) {
     switch (backend) {
-      case 'PENSION': return (AppColors.primary, AppColors.primary3, Icons.home_work_rounded);
-      case 'CHARTER_BUS': return (AppColors.blue, AppColors.blue3, Icons.directions_bus_rounded);
-      case 'WORKSHOP': return (AppColors.orange, AppColors.orangeBg, Icons.speaker_rounded);
-      case 'RESTAURANT': return (AppColors.yellow, AppColors.yellowBg, Icons.outdoor_grill_rounded);
+      case 'ACCOMMODATION': case 'PENSION': return (AppColors.primary, AppColors.primary3, Icons.cabin_rounded);
+      case 'BUS': case 'CHARTER_BUS': return (AppColors.blue, AppColors.blue3, Icons.directions_bus_rounded);
+      case 'EQUIPMENT': case 'WORKSHOP': return (AppColors.orange, AppColors.orangeBg, Icons.groups_rounded);
+      case 'CATERING': case 'RESTAURANT': return (AppColors.yellow, AppColors.yellowBg, Icons.restaurant_rounded);
+      case 'ETC': case 'PARTY_ROOM': return (AppColors.green, AppColors.green3, Icons.celebration_rounded);
       default: return (AppColors.green, AppColors.green3, Icons.category_rounded);
     }
   }
 
   // ── 인증 ──────────────────────────────────────
   static Future<bool> login(String email, String password) async {
+    if (isMockMode) {
+      final normalizedEmail = email.trim().toLowerCase();
+      final prefs = await SharedPreferences.getInstance();
+      final savedPassword = prefs.getString('mock_password_$normalizedEmail');
+      final expectedPassword = _mockUsers[normalizedEmail] ?? savedPassword;
+      if (expectedPassword != password) return false;
+      final savedName = prefs.getString('mock_name_$normalizedEmail');
+      UserSession.instance.setUser(
+        name: _mockNames[normalizedEmail] ?? savedName ?? normalizedEmail.split('@').first,
+        email: normalizedEmail,
+        token: 'mock-token-${normalizedEmail.hashCode}',
+        userId: 1,
+      );
+      _sessionExpiredHandled = false;
+      return true;
+    }
     try {
+      lastAuthError = null;
       final data = await _request('POST', '/users/login', body: {'email': email, 'password': password}) as Map<String, dynamic>;
       UserSession.instance.setUser(
         name: data['name'] as String,
         email: data['email'] as String,
         token: data['token'] as String,
         userId: data['userId'] as int,
+        refreshToken: data['refreshToken'] as String?,
+        expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
       );
       _sessionExpiredHandled = false; // ✅ 새로 로그인 성공 시 다음 만료 감지를 위해 초기화
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastAuthError = e is ApiException ? e.message : null;
       return false;
     }
   }
 
   static Future<bool> signUp(String name, String email, String password) async {
+    if (isMockMode) {
+      final normalizedEmail = email.trim().toLowerCase();
+      final prefs = await SharedPreferences.getInstance();
+      final existingPassword = prefs.getString('mock_password_$normalizedEmail');
+      if (_mockUsers.containsKey(normalizedEmail) || existingPassword != null) return false;
+      _mockUsers[normalizedEmail] = password;
+      _mockNames[normalizedEmail] = name.trim();
+      await prefs.setString('mock_password_$normalizedEmail', password);
+      await prefs.setString('mock_name_$normalizedEmail', name.trim());
+      UserSession.instance.setUser(
+        name: name.trim(),
+        email: normalizedEmail,
+        token: 'mock-token-${normalizedEmail.hashCode}',
+        userId: 1,
+      );
+      _sessionExpiredHandled = false;
+      return true;
+    }
     try {
+      lastAuthError = null;
       await _request('POST', '/users/signup', body: {'name': name, 'email': email, 'password': password});
       // 회원가입 API는 토큰을 내려주지 않으므로 가입 직후 로그인해서 토큰 발급
       return await login(email, password);
-    } catch (_) {
+    } catch (e) {
+      lastAuthError = e is ApiException ? e.message : null;
       return false;
     }
   }
 
   static Future<bool> socialLogin(String provider) async {
+    if (isMockMode) {
+      throw ApiException('개발용 모드에서는 이메일 회원가입 또는 데모 계정으로 로그인해 주세요.');
+    }
     if (!kIsWeb) {
       throw ApiException('소셜 로그인은 아직 웹에서만 지원돼요');
     }
@@ -191,6 +460,8 @@ class ApiService {
       email: data['email'] as String,
       token: data['token'] as String,
       userId: data['userId'] as int,
+      refreshToken: data['refreshToken'] as String?,
+      expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
     );
     _sessionExpiredHandled = false; // ✅ 새로 로그인 성공 시 다음 만료 감지를 위해 초기화
     return true;
@@ -205,6 +476,8 @@ class ApiService {
       case 'RESERVATION_CONFIRMED':
       case 'RESERVATION_CANCELLED':
         return 'quote';
+      case 'AI_PICK_REQUEST':
+        return 'quote';
       case 'MESSAGE_RECEIVED':
         return 'chat';
       default:
@@ -214,6 +487,7 @@ class ApiService {
 
   static String _notifTitleFor(String backendType) {
     switch (backendType) {
+      case 'AI_PICK_REQUEST': return '게스트가 ${UserSession.instance.name}님을 기다려요!';
       case 'QUOTE_RECEIVED': return '새 견적이 도착했어요!';
       case 'QUOTE_ACCEPTED': return '견적이 수락됐어요!';
       case 'QUOTE_REJECTED': return '견적이 거절됐어요';
@@ -225,19 +499,115 @@ class ApiService {
   }
 
   static Future<List<NotifItem>> fetchNotifications() async {
+    if (isMockMode) {
+      return const [
+        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 견적이 도착했어요!', body: '단체 숙소 요청에 견적이 도착했습니다.', time: '20분 전', isRead: false),
+        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),
+      ];
+    }
     final list = await _request('GET', '/notifications') as List<dynamic>;
-    return list.map((n) {
-      final m = n as Map<String, dynamic>;
-      final type = m['type'] as String;
-      return NotifItem(
-        id: '${m['notificationId']}',
-        type: _notifTypeFor(type),
-        title: _notifTitleFor(type),
-        body: m['message'] as String,
-        time: _relativeTime(m['createdAt'] as String),
-        isRead: m['isRead'] as bool,
+    return list.map((n) => notifFromServer(n as Map<String, dynamic>)).toList();
+  }
+
+  /// 백엔드 알림 JSON 한 건 → NotifItem (REST 목록 / 소켓 실시간 수신 공용)
+  static NotifItem notifFromServer(Map<String, dynamic> m) {
+    final type = m['type'] as String? ?? '';
+    return NotifItem(
+      id: '${m['notificationId']}',
+      type: _notifTypeFor(type),
+      title: _notifTitleFor(type),
+      body: m['message'] as String? ?? '',
+      time: _relativeTime(m['createdAt'] as String? ?? ''),
+      isRead: m['isRead'] as bool? ?? false,
+      kind: type,
+    );
+  }
+
+  // ── AI 픽 ─────────────────────────────────────
+  // 명세: docs/ai_pick_api.md
+
+  /// 조건(자연어 + 정리된 조건)에 맞는 서비스 추천.
+  /// Mock 모드에서는 null을 돌려주고, 화면이 로컬 데모 매칭을 쓴다.
+  static Future<List<AiMatchItem>?> fetchAiMatches({
+    required String query,
+    String? category,
+    required Map<String, dynamic> conditions,
+  }) async {
+    if (isMockMode) return null;
+    final list = await _request('POST', '/ai-pick/matches', body: {
+      'query': query,
+      'category': ?_categoryToBackend[category],
+      'conditions': _jsonSafe(conditions),
+    }) as List<dynamic>;
+    return list.map((e) {
+      final m = e as Map<String, dynamic>;
+      final minPrice = (m['minPrice'] as num?)?.toInt() ?? 0;
+      final unit = m['priceUnit'] as String? ?? '';
+      return AiMatchItem(
+        serviceId: '${m['serviceId']}',
+        category: _catLabel(m['category'] as String? ?? 'ETC'),
+        title: m['title'] as String? ?? '',
+        region: m['region'] as String? ?? '',
+        priceLabel: minPrice > 0 ? '${unit.isEmpty ? '' : '$unit '}${_manWon(minPrice)}~' : '가격 문의',
+        rating: (m['averageRating'] as num?)?.toDouble() ?? 0,
+        reviewCount: (m['reviewCount'] as num?)?.toInt() ?? 0,
+        score: (m['score'] as num?)?.toDouble() ?? 0,
+        matchPercent: (m['matchPercent'] as num?)?.toInt(),
+        matched: (m['matchedKeywords'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+        missed: (m['missedKeywords'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
       );
     }).toList();
+  }
+
+  /// 선택한 서비스의 호스트들에게 AI 픽 요청 알림 전송 → 실제로 보낸 호스트 수
+  static Future<int> sendAiPickNotifications({
+    required String query,
+    String? category,
+    required Map<String, dynamic> conditions,
+    required List<String> serviceIds,
+  }) async {
+    if (isMockMode) {
+      await Future.delayed(const Duration(milliseconds: 600));
+      _mockIncomingAiPick();
+      return serviceIds.length;
+    }
+    final data = await _request('POST', '/ai-pick/notifications', body: {
+      'query': query,
+      'category': ?_categoryToBackend[category],
+      'conditions': _jsonSafe(conditions),
+      'serviceIds': serviceIds.map((id) => int.tryParse(id) ?? id).toList(),
+    }) as Map<String, dynamic>;
+    return (data['sentCount'] as num?)?.toInt() ?? serviceIds.length;
+  }
+
+  /// 실시간으로 들어온 알림 (소켓 / 폴링 / Mock 시뮬레이션) — NotificationService가 구독
+  static final incomingNotifs = StreamController<NotifItem>.broadcast();
+
+  // 🔄 Mock 전용 — 백엔드가 붙으면 호스트 쪽 소켓으로 실제 알림이 들어온다.
+  // 데모에서 4번(호스트 알림) 화면을 볼 수 있도록 잠시 뒤 내게 호스트 알림을 흘려보낸다.
+  static void _mockIncomingAiPick() {
+    Future.delayed(const Duration(seconds: 4), () {
+      incomingNotifs.add(notifFromServer({
+        'notificationId': 'mock-aipick-${DateTime.now().millisecondsSinceEpoch}',
+        'type': 'AI_PICK_REQUEST',
+        'message': '지금 확인하고 게스트와 매칭을 시작해보세요',
+        'createdAt': DateTime.now().toIso8601String(),
+        'isRead': false,
+      }));
+    });
+  }
+
+  static String _manWon(int won) {
+    final v = won / 10000;
+    return '${v == v.roundToDouble() ? v.round() : v.toStringAsFixed(1)}만원';
+  }
+
+  /// DateTime 등 JSON으로 못 보내는 값을 문자열로 바꾼다
+  static dynamic _jsonSafe(dynamic v) {
+    if (v is DateTime) return _isoDate(v);
+    if (v is Map) return v.map((k, e) => MapEntry('$k', _jsonSafe(e)));
+    if (v is List) return v.map(_jsonSafe).toList();
+    return v;
   }
 
   static Future<void> markNotifRead(String id) async {
@@ -252,7 +622,8 @@ class ApiService {
 
   // ── 게시글 + 입찰(견적) ─────────────────────────
   static Future<List<PostData>> fetchPosts() async {
-    // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음 (화면이 _errorMsg 로 알린다)
+    if (isMockMode) return List<PostData>.unmodifiable(_mockPosts);
+    // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음
     final list = await _request('GET', '/posts') as List<dynamic>;
     return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
@@ -313,18 +684,74 @@ class ApiService {
         'title': data['title'],
         'content': data['detail'] ?? '',
         'region': data['region'],
-        if (startDate != null) 'startDate': startDate,
-        if (endDate != null) 'endDate': endDate,
+        'startDate': ?startDate,
+        'endDate': ?endDate,
         'headcount': int.tryParse(data['headcount'] ?? '') ?? 1,
         'budget': int.tryParse(data['budget'] ?? '') ?? 0,
-        'category': _backendCategory(data['cat']),
-    }) as Map<String, dynamic>;
+        'category': _categoryToBackend[data['cat']] ?? 'PARTY_ROOM',
+      }) as Map<String, dynamic>;
     return await _toPostData(created);
   }
 
+  /// 예외를 사용자에게 보여줄 문장으로 바꾼다 (서버가 준 message 우선, 네트워크 오류 등은 기본 문구)
+  static String errorMessage(Object e, {String fallback = '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.'}) =>
+      e is ApiException ? e.message : fallback;
+
   /// 게시글 작성자가 특정 견적을 수락 — 백엔드가 자동으로 채팅방 생성 + 게시글 마감
   static Future<void> acceptQuote(String quoteId) async {
+    if (isMockMode) {
+      _mockAccept(quoteId);
+      return;
+    }
     await _request('PATCH', '/quotes/$quoteId/accept');
+  }
+
+  // ── Mock 전용: 제안 수락 → 예약 생성 + 채팅방 생성 ─────────────
+  static final List<Map<String, dynamic>> _mockReservations = [];
+  static final List<ChatRoom> _mockChatRooms = [];
+
+  static int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+
+  static void _mockAccept(String quoteId) {
+    for (final post in kPosts) {
+      for (final bid in post.bids) {
+        if (bid.id != quoteId) continue;
+        if (_mockReservations.any((r) => r['quoteId'] == quoteId)) return;
+        final dates = RegExp(r'\d{4}\.\d{2}\.\d{2}').allMatches(post.schedule ?? '').map((m) => m.group(0)!.replaceAll('.', '-')).toList();
+        final today = DateTime.now().add(const Duration(days: 14)).toIso8601String().substring(0, 10);
+        final start = dates.isNotEmpty ? dates.first : today;
+        final end = dates.length > 1 ? dates[1] : start;
+        final price = _digits(bid.price);
+        _mockReservations.insert(0, {
+          'quoteId': quoteId,
+          'reservationId': 'mock-res-${_mockReservations.length + 1}',
+          'optionName': '${bid.hostName} · ${post.title}',
+          'startDate': start,
+          'endDate': end,
+          'headcount': _digits(post.count) == 0 ? 1 : _digits(post.count),
+          'price': price,
+          'reservationStatus': 'PENDING',
+          'paymentStatus': 'PENDING',
+          'hostId': 0,
+        });
+        _mockChatRooms.insert(0, ChatRoom(
+          id: 'mock-room-$quoteId',
+          hostName: bid.hostName,
+          hostType: '호스트',
+          lastMessage: '제안을 수락하셨어요. 세부 일정을 조율해보세요!',
+          time: '방금',
+          color: bid.color,
+          icon: Icons.storefront_rounded,
+          isOnline: true,
+          quotePrice: bid.price,
+          quotePeriod: start == end ? start.replaceAll('-', '.') : '${start.replaceAll('-', '.')} — ${end.replaceAll('-', '.')}',
+          quotePeople: post.count,
+          quoteId: quoteId,
+          quoteStatus: 'ACCEPTED',
+        ));
+        return;
+      }
+    }
   }
 
   static Future<void> rejectQuote(String quoteId) async {
@@ -349,6 +776,9 @@ class ApiService {
 
   // ── 게시글 임시저장 ─────────────────────────────
   static Future<Map<String, dynamic>?> fetchDraft() async {
+    if (isMockMode) {
+      return _mockPostDraft == null ? null : Map<String, dynamic>.from(_mockPostDraft!);
+    }
     try {
       return await _request('GET', '/post-drafts/me') as Map<String, dynamic>?;
     } catch (_) {
@@ -357,6 +787,10 @@ class ApiService {
   }
 
   static Future<bool> saveDraft(Map<String, dynamic> data) async {
+    if (isMockMode) {
+      _mockPostDraft = Map<String, dynamic>.from(data);
+      return true;
+    }
     try {
       await _request('PUT', '/post-drafts/me', body: data);
       return true;
@@ -366,6 +800,10 @@ class ApiService {
   }
 
   static Future<void> deleteDraft() async {
+    if (isMockMode) {
+      _mockPostDraft = null;
+      return;
+    }
     try {
       await _request('DELETE', '/post-drafts/me');
     } catch (_) {}
@@ -389,6 +827,7 @@ class ApiService {
 
   /// 내가 등록한 게시글(견적 요청) 목록
   static Future<List<PostData>> fetchMyPosts() async {
+    if (isMockMode) return _mockPosts.where((p) => p.authorName == UserSession.instance.name).toList();
     try {
       final list = await _request('GET', '/posts/me') as List<dynamic>;
       return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
@@ -399,6 +838,7 @@ class ApiService {
 
   // ── 서비스/탐색 ────────────────────────────────
   static Future<List<ServiceItem>> fetchServices() async {
+    if (isMockMode) return List<ServiceItem>.unmodifiable(_mockServices);
     try {
       final list = await _request('GET', '/services') as List<dynamic>;
       return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
@@ -489,7 +929,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _backendCategory(categoryLabel),
+        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
       }) as Map<String, dynamic>;
       return data['serviceId'].toString();
     } catch (_) {
@@ -509,7 +949,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _backendCategory(categoryLabel),
+        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
       });
       return true;
     } catch (_) {
@@ -557,7 +997,8 @@ class ApiService {
   }
 
   /// 멀티파트 이미지 업로드 공통 헬퍼 — 실패 시 예외를 던져 호출부가 메시지를 보여줄 수 있게 함
-  static Future<void> _uploadImage(String path, XFile file) async {
+  static Future<void> _uploadImage(String path, XFile file, {bool retried = false}) async {
+    await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
     final request = http.MultipartRequest('POST', uri);
     final token = UserSession.instance.token;
@@ -567,6 +1008,11 @@ class ApiService {
 
     final streamed = await request.send();
     final res = await http.Response.fromStream(streamed);
+    if (res.statusCode == 401 && !retried && UserSession.instance.refreshToken != null) {
+      if (await _refreshSession() == _RefreshResult.ok) {
+        return _uploadImage(path, file, retried: true);
+      }
+    }
     final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     if (decoded['success'] != true) {
       throw ApiException(decoded['message'] as String? ?? '이미지 업로드에 실패했어요');
@@ -593,6 +1039,10 @@ class ApiService {
 
   // ── 찜 ────────────────────────────────────────
   static Future<void> addWish(String serviceId) async {
+    if (isMockMode) {
+      _mockWishedServices.add(serviceId);
+      return;
+    }
     try {
       await _request('POST', '/wishes/$serviceId');
     } catch (_) {
@@ -601,18 +1051,30 @@ class ApiService {
   }
 
   static Future<void> removeWish(String serviceId) async {
+    if (isMockMode) {
+      _mockWishedServices.remove(serviceId);
+      return;
+    }
     try {
       await _request('DELETE', '/wishes/$serviceId');
     } catch (_) {}
   }
 
   static Future<void> addPostWish(String postId) async {
+    if (isMockMode) {
+      _mockWishedPosts.add(postId);
+      return;
+    }
     try {
       await _request('POST', '/wishes/posts/$postId');
     } catch (_) {}
   }
 
   static Future<void> removePostWish(String postId) async {
+    if (isMockMode) {
+      _mockWishedPosts.remove(postId);
+      return;
+    }
     try {
       await _request('DELETE', '/wishes/posts/$postId');
     } catch (_) {}
@@ -620,6 +1082,7 @@ class ApiService {
 
   /// 로그인 직후 찜 상태 복원용 — wishedServiceIds에 채워 넣는다
   static Future<Set<String>> fetchMyWishServiceIds() async {
+    if (isMockMode) return Set<String>.from(_mockWishedServices);
     try {
       final list = await _request('GET', '/wishes/me') as List<dynamic>;
       return list
@@ -634,6 +1097,7 @@ class ApiService {
 
   /// 로그인 직후 찜 상태 복원용 — wishedPostIds에 채워 넣는다
   static Future<Set<String>> fetchMyWishPostIds() async {
+    if (isMockMode) return Set<String>.from(_mockWishedPosts);
     try {
       final list = await _request('GET', '/wishes/me') as List<dynamic>;
       return list
@@ -650,6 +1114,7 @@ class ApiService {
   /// 🔄 실제 채팅방은 견적 수락 시 자동 생성되는 구조라 여기서는 생성하지 않음.
   /// 이미 존재하는 채팅방 목록만 조회한다.
   static Future<List<ChatRoom>> fetchChatRooms() async {
+    if (isMockMode) return List<ChatRoom>.unmodifiable(_mockChatRooms);
     try {
       final list = await _request('GET', '/chatrooms') as List<dynamic>;
       return await Future.wait(list.map((c) => _toChatRoom(c as Map<String, dynamic>)));
@@ -737,6 +1202,32 @@ class ApiService {
     required DateTime endDate,
     required int headcount,
   }) async {
+    if (isMockMode) {
+      await Future.delayed(const Duration(milliseconds: 400));
+      ServiceItem? svc;
+      ServiceOptionData? opt;
+      for (final s in _mockServices) {
+        for (final o in s.options) {
+          if (o.id == optionId) {
+            svc = s;
+            opt = o;
+          }
+        }
+      }
+      final id = 'mock-res-${_mockReservations.length + 1}';
+      _mockReservations.insert(0, {
+        'reservationId': id,
+        'optionName': svc == null ? '예약' : '${svc.title} · ${opt!.name}',
+        'startDate': _isoDate(startDate),
+        'endDate': _isoDate(endDate),
+        'headcount': headcount,
+        'price': opt?.price ?? 0,
+        'reservationStatus': 'PENDING',
+        'paymentStatus': 'PENDING',
+        'hostId': 0,
+      });
+      return id;
+    }
     try {
       final data = await _request('POST', '/reservations', body: {
         'optionId': int.parse(optionId),
@@ -750,17 +1241,92 @@ class ApiService {
     }
   }
 
-  /// 간이 결제 처리 — 🔄 실제 PG 연동 시 이 메서드 내부만 실제 결제 SDK 호출로 교체
-  static Future<bool> payReservation(String reservationId) async {
+  // ── 결제 ──────────────────────────────────────
+  // 명세: docs/payment_api.md — 흐름: prepare → (PG 결제창) → confirm
+
+  /// 1단계: 결제 준비 — 서버가 주문번호를 만들고 금액을 확정한다
+  static Future<PaymentPrepare> preparePayment({
+    required String reservationId,
+    required PayMethod method,
+    required int amount,
+    String? cardCompany,
+    int installment = 0,
+  }) async {
+    if (isMockMode) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return PaymentPrepare(
+        paymentId: 'mock-pay-${DateTime.now().millisecondsSinceEpoch}',
+        amount: amount,
+        orderName: 'SPACE HUB 예약',
+      );
+    }
     try {
-      await _request('PATCH', '/reservations/$reservationId/pay');
-      return true;
-    } catch (_) {
-      return false;
+      final d = await _request('POST', '/payments/prepare', body: {
+        'reservationId': int.tryParse(reservationId) ?? reservationId,
+        'method': method.code,
+        'amount': amount,
+        'cardCompany': ?cardCompany,
+        if (method == PayMethod.card) 'installment': installment,
+      }) as Map<String, dynamic>;
+      return PaymentPrepare(
+        paymentId: '${d['paymentId']}',
+        amount: (d['amount'] as num).toInt(),
+        orderName: d['orderName'] as String? ?? 'SPACE HUB 예약',
+        pgProvider: d['pgProvider'] as String?,
+        clientKey: d['clientKey'] as String?,
+      );
+    } on ApiException catch (e) {
+      throw PaymentException(e.message);
+    }
+  }
+
+  /// 3단계: 결제 승인 — PG 인증 결과를 서버에 넘겨 최종 승인 + 예약 확정
+  static Future<PaymentReceipt> confirmPayment({
+    required String reservationId,
+    required PaymentPrepare prepare,
+    required PayMethod method,
+    String? paymentKey,
+    String? methodDetail,
+  }) async {
+    if (isMockMode) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      for (final r in _mockReservations) {
+        if (r['reservationId'] == reservationId) {
+          r['paymentStatus'] = 'PAID';
+          r['reservationStatus'] = 'CONFIRMED';
+        }
+      }
+      return PaymentReceipt(
+        paymentId: prepare.paymentId,
+        reservationId: reservationId,
+        method: method,
+        methodDetail: methodDetail,
+        amount: prepare.amount,
+        approvedAt: DateTime.now(),
+      );
+    }
+    try {
+      final d = await _request('POST', '/payments/confirm', body: {
+        'paymentId': prepare.paymentId,
+        'paymentKey': ?paymentKey,
+        'amount': prepare.amount,
+      }) as Map<String, dynamic>;
+      return PaymentReceipt(
+        paymentId: '${d['paymentId']}',
+        reservationId: '${d['reservationId'] ?? reservationId}',
+        method: PayMethod.fromCode(d['method'] as String?) ?? method,
+        methodDetail: d['methodDetail'] as String? ?? methodDetail,
+        amount: (d['amount'] as num?)?.toInt() ?? prepare.amount,
+        approvedAt: DateTime.tryParse(d['approvedAt'] as String? ?? '') ?? DateTime.now(),
+        receiptUrl: d['receiptUrl'] as String?,
+      );
+    } on ApiException catch (e) {
+      throw PaymentException(e.message);
     }
   }
 
   static Future<List<Map<String, dynamic>>> fetchMyReservations() async {
+    if (isMockMode) return _mockReservations.map((r) => Map<String, dynamic>.from(r)).toList();
     final list = await _request('GET', '/reservations/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
@@ -816,18 +1382,45 @@ class ApiService {
 
   // ── 계정 설정 ──────────────────────────────────
   static Future<void> changePassword({required String currentPassword, required String newPassword}) async {
-    await _request('PATCH', '/users/me/password', body: {
+    final data = await _request('PATCH', '/users/me/password', body: {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
     });
+    // 비밀번호를 바꾸면 이전 토큰이 모두 폐기되므로, 응답으로 받은 새 토큰으로 바꿔 둔다
+    if (data is Map<String, dynamic> && data['token'] != null) {
+      _applyTokens(data);
+    }
+  }
+
+  // ── 알림 세부 설정 (로컬 저장) — 서버는 전체 on/off 하나만 지원 ──
+  static const notiKeys = ['quote', 'chat', 'review', 'marketing', 'system'];
+  static const notiDefaults = {'quote': true, 'chat': true, 'review': false, 'marketing': false, 'system': true};
+
+  static Future<Map<String, bool>> loadNotiPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = {for (final k in notiKeys) k: prefs.getBool('noti_$k') ?? notiDefaults[k]!};
+    mutedNotiTypes
+      ..clear()
+      ..addAll(map.entries.where((e) => !e.value && e.key != 'marketing').map((e) => e.key));
+    return map;
+  }
+
+  static Future<void> saveNotiPrefs(Map<String, bool> map) async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final e in map.entries) {
+      await prefs.setBool('noti_${e.key}', e.value);
+    }
+    await loadNotiPrefs();
   }
 
   static Future<bool> fetchNotificationsEnabled() async {
+    if (isMockMode) return true;
     final data = await _request('GET', '/users/me') as Map<String, dynamic>;
     return data['notificationsEnabled'] as bool? ?? true;
   }
 
   static Future<void> updateNotificationsEnabled(bool enabled) async {
+    if (isMockMode) return;
     await _request('PATCH', '/users/me/notification-setting', body: {'enabled': enabled});
   }
 

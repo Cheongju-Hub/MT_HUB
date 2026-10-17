@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 public class MatchService {
 
     private final OpenAiMatchParser openAiMatchParser;
+    private final AiPickRateLimiter rateLimiter;
     private final MatchRequestRepository matchRequestRepository;
     private final HostServiceRepository hostServiceRepository;
     private final ReviewRepository reviewRepository;
@@ -52,8 +53,16 @@ public class MatchService {
         User guest = userRepository.findById(guestId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        ParsedCriteria criteria = openAiMatchParser.parse(query);
+        // 이 경로는 GPT 분석이 필수라 대체 경로가 없다 — 한도를 넘으면 비용이 새지 않게 막는다
+        if (!rateLimiter.tryAcquire(guestId)) {
+            throw new CustomException(ErrorCode.MATCH_RATE_LIMITED);
+        }
+        return searchWith(guest, query, openAiMatchParser.parse(query));
+    }
 
+    // ✅ 이미 정리된 조건으로 매칭 — /matching/search 와 /ai-pick/matches 가 같은 점수 계산을 공유
+    @Transactional
+    public MatchSearchResponse searchWith(User guest, String query, ParsedCriteria criteria) {
         MatchRequest saved = matchRequestRepository.save(MatchRequest.builder()
                 .guest(guest)
                 .query(query)
@@ -71,6 +80,7 @@ public class MatchService {
         List<HostService> candidates = hostServiceRepository.findAll().stream()
                 .filter(hs -> !hs.getOptions().isEmpty())
                 .filter(hs -> criteria.matchesCategory(hs.getCategory()))
+                .filter(hs -> regionAllowed(hs, criteria))
                 .toList();
         Map<Long, List<Reservation>> activeByOption = findActiveReservationsByOption(candidates, criteria);
 
@@ -117,11 +127,9 @@ public class MatchService {
         // 카테고리/그룹을 지정했다면 search()에서 조건에 맞는 서비스만 통과시킨 상태 — 지정 안 한 경우보다 가산
         score += criteria.hasCategoryFilter() ? 40 : 10;
 
-        if (criteria.region() != null && hs.getRegion() != null) {
-            String r = criteria.region().replace("도", "").replace("특별시", "").replace("광역시", "");
-            if (!r.isBlank() && (hs.getRegion().contains(r) || r.contains(hs.getRegion()))) {
-                score += 30;
-            }
+        boolean regionMatched = criteria.region() != null && RegionMatcher.matches(criteria.region(), hs.getRegion());
+        if (regionMatched) {
+            score += 30;
         }
 
         ServiceOption best = pickBestOption(hs, options, criteria);
@@ -150,10 +158,10 @@ public class MatchService {
         }
 
         if (criteria.amenities() != null && !criteria.amenities().isEmpty()) {
-            String haystack = ((hs.getTitle() == null ? "" : hs.getTitle()) + " "
-                    + (hs.getDescription() == null ? "" : hs.getDescription())).toLowerCase();
+            // 서비스 소개뿐 아니라 옵션 이름/설명까지, "바비큐"와 "바베큐장"처럼 같은 뜻의 표기도 일치로 본다
+            String text = KeywordEvaluator.searchableText(hs);
             for (String amenity : criteria.amenities()) {
-                if (amenity != null && !amenity.isBlank() && haystack.contains(amenity.toLowerCase())) {
+                if (AmenityMatcher.matches(amenity, text)) {
                     score += 8;
                 }
             }
@@ -164,7 +172,16 @@ public class MatchService {
             score += (int) Math.round(avgRating * 4);
         }
 
-        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount());
+        KeywordEvaluator.Result keywords = KeywordEvaluator.evaluate(hs, best, criteria, estimatedTotal, regionMatched);
+        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount(), keywords);
+    }
+
+    // ✅ 지역을 말했다면 그 지역의 서비스만 후보로 남긴다 — 카테고리, 날짜(이용 가능 여부)와 같이 만족하지 못하면 무조건 제외
+    // ("대전 근처"처럼 말해도 대전이라는 지역 이름으로만 비교하고, 서비스 지역이 비어 있으면 확인할 수 없으니 제외)
+    private boolean regionAllowed(HostService hs, ParsedCriteria criteria) {
+        String region = criteria.region();
+        if (region == null || region.isBlank()) return true;
+        return RegionMatcher.matches(region, hs.getRegion());
     }
 
     // ✅ 요청 기간과 겹치는 진행 중(대기/확정) 예약이 있는 옵션은 이용 불가 — 옵션 1개를 1단위로 보며, 같은 옵션이 여러 개인 경우(재고)는 아직 고려하지 않음
@@ -222,9 +239,10 @@ public class MatchService {
     }
 
     private record Scored(HostService hostService, ServiceOption bestOption, Double avgRating, int score,
-                          Integer estimatedTotal, Integer headcount) {
+                          Integer estimatedTotal, Integer headcount, KeywordEvaluator.Result keywords) {
         MatchResultItem toItem() {
-            return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount);
+            return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount,
+                    keywords.percent(), keywords.matched(), keywords.missed());
         }
     }
 }

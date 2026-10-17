@@ -1,5 +1,5 @@
-name: mthub
-description: "A new Flutter project."
+name: space_hub
+description: "SPACE HUB - 펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -39,6 +39,7 @@ dependencies:
   shared_preferences: ^2.3.2
   web_socket_channel: ^3.0.1
   image_picker: ^1.1.2
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:

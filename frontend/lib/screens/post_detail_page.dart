@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 
@@ -245,7 +246,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       // ── 입찰 견적 섹션 ─────────────
                       Row(
                         children: [
-                          const Text('호스트 견적', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                          const Text('사장님 제안', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -255,6 +256,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (post.bids.isNotEmpty) _buildBudgetBar(post),
                       if (post.bids.isEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(vertical: 32),
@@ -266,9 +268,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 child: const Icon(Icons.hourglass_empty_rounded, size: 26, color: AppColors.light),
                               ),
                               const SizedBox(height: 12),
-                              const Text('아직 견적이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                              const Text('아직 제안이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                               const SizedBox(height: 4),
-                              const Text('호스트들이 검토 중이에요. 조금만 기다려주세요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                              const Text('사장님들이 내 조건을 보고 있어요. 곧 가격이 도착해요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         )
@@ -394,6 +396,53 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
+  // 내 예산 대비 절약률
+  int _savedPct(BidItem bid) {
+    final budget = parseWon(widget.post.budget);
+    final price = parseWon(bid.price);
+    if (budget <= 0 || price <= 0 || price >= budget) return 0;
+    return ((budget - price) * 100 / budget).round();
+  }
+
+  // "내 예산 vs 최저 제안" 한 줄 요약
+  Widget _buildBudgetBar(PostData post) {
+    final budget = parseWon(post.budget);
+    final low = lowestBidOf(post);
+    if (budget <= 0 || low <= 0) return const SizedBox.shrink();
+    final ratio = (low / budget).clamp(0.0, 1.0).toDouble();
+    final saved = low < budget ? ((budget - low) * 100 / budget).round() : 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('최저 ${wonShort(low)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              const Spacer(),
+              Text('내 예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Stack(
+            children: [
+              Container(height: 8, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4))),
+              FractionallySizedBox(
+                widthFactor: ratio,
+                child: Container(height: 8, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(saved > 0 ? '예산보다 $saved% 아낄 수 있어요' : '예산 수준의 제안이에요',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.successGreen : AppColors.mid)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBidCard(int index, BidItem bid) {
     final isTop = index == 0;
     return Container(
@@ -454,8 +503,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('견적 금액', style: TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                        Text(bid.price, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: bid.color)),
+                        const Text('제안가', style: TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                        Row(
+                          children: [
+                            Text(bid.price, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: bid.color)),
+                            if (_savedPct(bid) > 0) ...[
+                              const SizedBox(width: 6),
+                              Text('-${_savedPct(bid)}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.successGreen)),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                     const Spacer(),

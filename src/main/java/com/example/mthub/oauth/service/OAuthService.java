@@ -1,6 +1,6 @@
 package com.example.mthub.oauth.service;
 
-import com.example.mthub.auth.JwtProvider;
+import com.example.mthub.auth.AuthService;
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
 import com.example.mthub.oauth.client.OAuthClient;
@@ -26,7 +26,7 @@ public class OAuthService {
     private final List<OAuthClient> oAuthClients;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtProvider jwtProvider;
+    private final AuthService authService;
 
     private Map<String, OAuthClient> clientsByProvider;
 
@@ -43,8 +43,7 @@ public class OAuthService {
         User user = userRepository.findByProviderAndProviderId(providerKey, info.providerId())
                 .orElseGet(() -> createUser(providerKey, info));
 
-        String token = jwtProvider.generate(user.getUserId());
-        return new LoginResponse(user, token);
+        return new LoginResponse(user, authService.issue(user));
     }
 
     private User createUser(String providerKey, OAuthUserInfo info) {
