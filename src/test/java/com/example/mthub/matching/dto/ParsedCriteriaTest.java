@@ -36,7 +36,7 @@ class ParsedCriteriaTest {
 
     @Test
     void 정의되지_않은_카테고리는_null로_처리된다() throws Exception {
-        ParsedCriteria criteria = parse("{\"category\":\"ACCOMMODATION\",\"amenities\":[]}");
+        ParsedCriteria criteria = parse("{\"category\":\"NO_SUCH_CATEGORY\",\"amenities\":[]}");
 
         assertThat(criteria.category()).isNull();
     }
