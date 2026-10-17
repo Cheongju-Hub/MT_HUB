@@ -15,6 +15,7 @@ public class ReservationResponse {
     private final String guestName;
     private final Long optionId;
     private final Long quoteId;
+    private final Long postId; // 견적 수락으로 생긴 예약이면 원래 요청 글 ID, 즉시 예약이면 null
     private final String optionName;
     private final String serviceTitle;
     private final Integer price;
@@ -34,6 +35,7 @@ public class ReservationResponse {
         this.guestName = reservation.getGuest().getName();
         this.optionId = reservation.getServiceOption() != null ? reservation.getServiceOption().getOptionId() : null;
         this.quoteId = reservation.getQuote() != null ? reservation.getQuote().getQuoteId() : null;
+        this.postId = reservation.getQuote() != null ? reservation.getQuote().getPost().getPostId() : null;
         this.optionName = reservation.getItemTitle();
         this.serviceTitle = reservation.getServiceTitle();
         this.price = reservation.getPrice();

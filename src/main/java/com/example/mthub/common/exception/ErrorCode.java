@@ -59,7 +59,12 @@ public enum ErrorCode {
     // Matching
     MATCH_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "매칭 요청을 찾을 수 없습니다."),
     MATCH_REQUEST_NOT_OWNER(HttpStatus.FORBIDDEN, "본인이 요청한 매칭만 사용할 수 있습니다."),
-    MATCH_PARSE_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "조건 분석에 실패했습니다. 잠시 후 다시 시도해주세요.");
+    MATCH_PARSE_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "조건 분석에 실패했습니다. 잠시 후 다시 시도해주세요."),
+
+    // 결제
+    PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "결제 정보를 찾을 수 없어요."),
+    PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "결제 금액이 달라졌어요. 예약 내역을 다시 확인해 주세요."),
+    PAYMENT_RESERVATION_CANCELLED(HttpStatus.BAD_REQUEST, "취소된 예약은 결제할 수 없어요.");
 
     private final HttpStatus status;
     private final String message;

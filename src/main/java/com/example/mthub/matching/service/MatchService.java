@@ -52,8 +52,12 @@ public class MatchService {
         User guest = userRepository.findById(guestId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        ParsedCriteria criteria = openAiMatchParser.parse(query);
+        return searchWith(guest, query, openAiMatchParser.parse(query));
+    }
 
+    // ✅ 이미 정리된 조건으로 매칭 — /matching/search 와 /ai-pick/matches 가 같은 점수 계산을 공유
+    @Transactional
+    public MatchSearchResponse searchWith(User guest, String query, ParsedCriteria criteria) {
         MatchRequest saved = matchRequestRepository.save(MatchRequest.builder()
                 .guest(guest)
                 .query(query)
@@ -117,11 +121,8 @@ public class MatchService {
         // 카테고리/그룹을 지정했다면 search()에서 조건에 맞는 서비스만 통과시킨 상태 — 지정 안 한 경우보다 가산
         score += criteria.hasCategoryFilter() ? 40 : 10;
 
-        if (criteria.region() != null && hs.getRegion() != null) {
-            String r = criteria.region().replace("도", "").replace("특별시", "").replace("광역시", "");
-            if (!r.isBlank() && (hs.getRegion().contains(r) || r.contains(hs.getRegion()))) {
-                score += 30;
-            }
+        if (criteria.region() != null && hs.getRegion() != null && regionMatches(criteria.region(), hs.getRegion())) {
+            score += 30;
         }
 
         ServiceOption best = pickBestOption(hs, options, criteria);
@@ -192,6 +193,17 @@ public class MatchService {
                         .noneMatch(r -> DateAvailability.overlaps(basis, criteria.startDate(), criteria.endDate(),
                                 r.getStartDate(), r.getEndDate())))
                 .toList();
+    }
+
+    // ✅ 지역은 "충북", "청주·충북 근교"처럼 후보가 여러 개일 수 있어 ·|,/ 로 나눈 토큰 중 하나라도 맞으면 일치로 본다
+    private boolean regionMatches(String wanted, String actual) {
+        for (String token : wanted.replace("근교", "").split("[·|,/]")) {
+            String r = token.trim().replace("도", "").replace("특별시", "").replace("광역시", "");
+            if (!r.isBlank() && (actual.contains(r) || r.contains(actual))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private int estimateTotal(HostService hs, ServiceOption option, ParsedCriteria criteria) {

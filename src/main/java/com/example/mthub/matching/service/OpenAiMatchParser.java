@@ -31,6 +31,11 @@ public class OpenAiMatchParser {
     @Value("${openai.model}")
     private String model;
 
+    // 키가 설정되지 않은 환경(로컬, 아직 키를 못 받은 배포)에서는 호출하지 않고 호출부가 대체 경로를 쓰게 한다
+    public boolean isAvailable() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
     private static final String SYSTEM_PROMPT_TEMPLATE = """
             너는 MT(모임 여행) 예약 플랫폼의 자연어 조건 분석기야. 사용자가 자유롭게 적은 요청 문장에서
             아래 JSON 스키마에 맞는 값만 추출해서 JSON으로만 답해. 스키마에 없는 필드는 절대 추가하지 마.

@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -44,6 +46,28 @@ public class GlobalExceptionHandler {
             message = field + "올바르지 않은 값입니다: " + cause.getValue() + " (사용 가능한 값: " + allowed + ")";
         }
         log.warn("HttpMessageNotReadableException: {}", e.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.fail(message));
+    }
+
+    // 필수 쿼리 파라미터가 빠졌을 때도 500 이 아니라 어떤 파라미터가 필요한지 알려주는 400
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingParam(MissingServletRequestParameterException e) {
+        log.warn("MissingServletRequestParameterException: {}", e.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.fail(e.getParameterName() + ": 필수 입력값입니다."));
+    }
+
+    // 쿼리 파라미터/경로 변수의 enum 값이 틀렸을 때도 500 이 아니라 허용 값을 알려주는 400 으로 응답
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String message = "잘못된 입력입니다.";
+        Class<?> type = e.getRequiredType();
+        if (type != null && type.isEnum()) {
+            String allowed = java.util.Arrays.stream(type.getEnumConstants())
+                    .map(c -> ((Enum<?>) c).name())
+                    .collect(java.util.stream.Collectors.joining(", "));
+            message = e.getName() + ": 올바르지 않은 값입니다: " + e.getValue() + " (사용 가능한 값: " + allowed + ")";
+        }
+        log.warn("MethodArgumentTypeMismatchException: {}", e.getMessage());
         return ResponseEntity.badRequest().body(ApiResponse.fail(message));
     }
 
