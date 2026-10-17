@@ -22,7 +22,8 @@ createdb -U postgres mt_hub
 환경변수를 하나도 설정하지 않으면 `localhost:5432/mt_hub`(계정 `postgres`/`1234`)에 접속하고 포트 `8080`으로 뜹니다.
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- 테스트: `./gradlew test` (유닛 테스트와 앱 기동 검증이 함께 실행되므로 로컬 DB가 필요합니다)
+- 테스트: `./gradlew test` (유닛 테스트, HTTP부터 DB까지 통과시키는 통합 테스트, 앱 기동 검증이 함께 실행되므로 로컬 DB가 필요합니다. 통합 테스트는 끝나면 롤백됩니다)
+- 프론트 연동 테스트: 백엔드를 띄운 뒤 `cd frontend && flutter test test/backend_e2e_test.dart --dart-define=E2E=true`. 앱이 쓰는 API 코드와 소켓 코드를 그대로 실행해서 요청/응답 형식이 맞는지 확인합니다. 개발 DB에 `e2e-*` 계정이 남으므로 끝나면 `frontend/test/cleanup_e2e.sql`로 지우세요.
 
 ## 패키지 구조
 

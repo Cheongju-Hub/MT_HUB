@@ -309,6 +309,62 @@ class FrontendIntegrationTest {
         assertThat(JsonPath.<List<Object>>read(again, "$.data[?(@.reservationId==" + instant + ")].postId")).containsNull();
     }
 
+    // 화면에서 "상세 내용"은 선택 입력인데 서버가 필수로 막아, 상세 내용을 안 쓴 요청 글이 저장되지 않던 문제의 회귀 테스트
+    @Test
+    void 상세_내용_없이도_견적_요청_글을_등록하고_수정할_수_있다() throws Exception {
+        String created = mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "내용 없는 요청", "content", "", "region", "충북", "headcount", 10,
+                                "budget", 0, "category", "PENSION"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long postId = ((Number) JsonPath.read(created, "$.data.postId")).longValue();
+
+        // 내용 필드를 아예 보내지 않아도 된다
+        mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "내용 필드 없음", "category", "WORKSHOP"))))
+                .andExpect(status().isCreated());
+        mockMvc.perform(auth(patch("/api/posts/" + postId), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "수정한 요청", "content", ""))))
+                .andExpect(status().isOk());
+        // 제목은 여전히 필수
+        mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "", "content", "내용"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    // 호스트 예약 목록 쿼리가 option/quote 를 INNER JOIN 해서 항상 빈 목록이던 버그의 회귀 테스트
+    @Test
+    void 호스트_예약_목록에는_즉시_예약과_견적_수락_예약이_모두_보이고_다른_호스트에게는_안_보인다() throws Exception {
+        long instant = reserve(guestToken);
+
+        String postBody = mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "FE 호스트 예약", "content", "내용", "category", "PENSION"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long postId = ((Number) JsonPath.read(postBody, "$.data.postId")).longValue();
+        String quoteBody = mockMvc.perform(auth(post("/api/quotes?postId=" + postId), hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("price", 400_000, "description", "제안"))))
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString();
+        long quoteId = ((Number) JsonPath.read(quoteBody, "$.data.quoteId")).longValue();
+        mockMvc.perform(auth(patch("/api/quotes/" + quoteId + "/accept"), guestToken)).andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+
+        String hostList = mockMvc.perform(auth(get("/api/reservations/host/me"), hostToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Integer>>read(hostList, "$.data[*].reservationId")).contains((int) instant);
+        assertThat(JsonPath.<List<Integer>>read(hostList, "$.data[*].quoteId")).contains((int) quoteId);
+
+        // 게스트(호스트가 아님)에게는 호스트 예약 목록이 비어 있다
+        String guestList = mockMvc.perform(auth(get("/api/reservations/host/me"), guestToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(guestList, "$.data")).isEmpty();
+    }
+
     @Test
     void 시세_API는_카테고리별_최저_평균_최고와_기준_문구를_돌려준다() throws Exception {
         long party = createService(hostToken, "FE 파티룸", "PARTY_ROOM", "충북 청주");

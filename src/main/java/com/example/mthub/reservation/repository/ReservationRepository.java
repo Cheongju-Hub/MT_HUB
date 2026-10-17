@@ -16,9 +16,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     boolean existsByServiceOption_HostService_ServiceId(Long serviceId);
 
     // ✅ 즉시예약(ServiceOption)과 견적수락(Quote) 두 경로 모두에서 호스트인 예약을 조회
-    @Query("SELECT r FROM Reservation r WHERE "
-            + "(r.serviceOption IS NOT NULL AND r.serviceOption.hostService.host.userId = :hostId) OR "
-            + "(r.quote IS NOT NULL AND r.quote.host.userId = :hostId)")
+    // ⚠ 경로 표현식(r.serviceOption.hostService...)은 INNER JOIN 이 되어 option 과 quote 가 둘 다 있는 행만 남는다.
+    //    예약은 둘 중 하나만 가지므로(XOR) 항상 빈 목록이 되었다 — 명시적 LEFT JOIN 으로 각 경로를 따로 본다
+    @Query("SELECT r FROM Reservation r "
+            + "LEFT JOIN r.serviceOption o LEFT JOIN o.hostService hs LEFT JOIN hs.host optionHost "
+            + "LEFT JOIN r.quote q LEFT JOIN q.host quoteHost "
+            + "WHERE optionHost.userId = :hostId OR quoteHost.userId = :hostId")
     List<Reservation> findAllByHostUserId(@Param("hostId") Long hostId);
 
     // ✅ 주어진 옵션들 중 [from, to] 날짜와 겹칠 수 있는 진행 중(대기/확정) 예약 후보 — 정확한 겹침 판정은 카테고리별 규칙으로 호출부에서 다시 함
