@@ -36,7 +36,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleHttpMessageNotReadable(HttpMessageNotReadableException e) {
         String message = "잘못된 입력입니다.";
         if (e.getCause() instanceof InvalidFormatException cause && cause.getTargetType().isEnum()) {
-            message = "올바르지 않은 값입니다: " + cause.getValue();
+            // 어느 필드에 어떤 값이 들어왔고 무엇이 허용되는지 알려준다 (클라이언트가 옛 enum 값을 보내는 계약 불일치를 바로 알아챌 수 있게)
+            String field = cause.getPath().isEmpty() ? "" : cause.getPath().get(cause.getPath().size() - 1).getFieldName() + ": ";
+            String allowed = java.util.Arrays.stream(cause.getTargetType().getEnumConstants())
+                    .map(c -> ((Enum<?>) c).name())
+                    .collect(java.util.stream.Collectors.joining(", "));
+            message = field + "올바르지 않은 값입니다: " + cause.getValue() + " (사용 가능한 값: " + allowed + ")";
         }
         log.warn("HttpMessageNotReadableException: {}", e.getMessage());
         return ResponseEntity.badRequest().body(ApiResponse.fail(message));
