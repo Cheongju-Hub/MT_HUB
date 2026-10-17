@@ -42,15 +42,27 @@ class OpenAiMatchParserLiveTest {
         assertThat(c.startDate()).isAfterOrEqualTo(LocalDate.now()); // 연도가 없으면 오늘 이후로 해석
         assertThat(c.endDate()).isEqualTo(c.startDate().plusDays(1));
         assertThat(String.join(",", c.amenities())).contains("바베큐");
+        // 유형을 가리키는 말이 없고(1박, 바베큐장뿐) 숙박 문맥이므로 펜션으로 단정하지 않고 숙박 그룹으로 본다
+        assertThat(c.category()).isNull();
+        assertThat(c.categoryGroup()).isEqualTo(CategoryGroup.LODGING);
     }
 
     @Test
     void 구체적인_카테고리는_그_카테고리로_분류한다() {
-        assertThat(parser.parse("가평 풀빌라 펜션 30명").category()).isEqualTo(PostCategory.PENSION);
-        assertThat(parser.parse("대전에서 출발하는 전세버스 45인승 왕복").category()).isEqualTo(PostCategory.CHARTER_BUS);
-        assertThat(parser.parse("단체 식사할 식당 50명").category()).isEqualTo(PostCategory.RESTAURANT);
-        assertThat(parser.parse("워크숍 할 수 있는 공간 20명").category()).isEqualTo(PostCategory.WORKSHOP);
-        assertThat(parser.parse("생일 파티룸 8명 대관").category()).isEqualTo(PostCategory.PARTY_ROOM);
+        String[][] cases = {
+                {"가평 풀빌라 펜션 30명", "PENSION"},
+                {"대전에서 출발하는 전세버스 45인승 왕복", "CHARTER_BUS"},
+                {"단체 식사할 식당 50명", "RESTAURANT"},
+                {"워크숍 할 수 있는 공간 20명", "WORKSHOP"},
+                {"생일 파티룸 8명 대관", "PARTY_ROOM"},
+        };
+        org.assertj.core.api.SoftAssertions soft = new org.assertj.core.api.SoftAssertions();
+        for (String[] c : cases) {
+            ParsedCriteria parsed = parser.parse(c[0]);
+            System.out.println("[live] " + c[0] + " -> category=" + parsed.category() + " group=" + parsed.categoryGroup());
+            soft.assertThat(parsed.category()).as(c[0]).isEqualTo(PostCategory.valueOf(c[1]));
+        }
+        soft.assertAll();
     }
 
     @Test

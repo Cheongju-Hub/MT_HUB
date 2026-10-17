@@ -132,6 +132,7 @@ createdb -U postgres mt_hub
 - **OpenAI 키 (AI 픽, 추천 매칭)**: 로컬에서는 `backend/config/application.yaml`에 `openai.api-key`를 넣으면 됩니다(틀이 들어 있고, `config/` 폴더는 git에 올라가지 않습니다). 배포에서는 `OPENAI_API_KEY` 환경변수(시크릿)로 넣습니다. 키는 코드, 커밋, 채팅에 남기지 마세요.
   - 키가 없거나 호출이 실패하면 AI 픽은 요청서 입력값(날짜, 인원, 예산 등)만으로 추천하고, `/api/matching/search`는 오류를 돌려줍니다.
   - 비용 보호: 사용자 1명당 분당 호출 한도(`OPENAI_RATE_LIMIT_PER_MINUTE`, 기본 10회)를 넘으면 AI 픽은 GPT 없이 추천하고 `/api/matching/search`는 429를 돌려줍니다. 응답 길이와 대기 시간(연결 5초, 응답 20초)에도 상한이 있습니다.
+  - 분석 결과 보정: 연도 없는 날짜가 이미 지났으면 다음 해로 옮기고, 원문에 유형을 가리키는 말(펜션, 버스, 식당 등)이 없는데 모델이 카테고리를 추측했으면 숙박 그룹 또는 필터 없음으로 낮춰서 더 넓게 찾습니다.
   - 실제 분석 품질 확인: `./gradlew test --tests "*OpenAiMatchParserLiveTest" --console=plain` (키가 없으면 건너뜁니다. 호출마다 소액의 토큰이 듭니다)
 - 배포 도메인이 정해지면 카카오/네이버/구글 개발자 콘솔에도 redirect URI를 등록해야 합니다. 코드로는 할 수 없습니다.
 - `s3` 저장소는 AWS SDK 기본 자격증명 체인을 사용합니다(App Runner에서는 인스턴스 역할). `local`은 컨테이너 재시작 시 파일이 사라지므로 장기 운영에는 `s3`를 쓰세요.
