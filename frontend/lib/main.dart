@@ -12,18 +12,7 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
   _hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
-  final savedName  = prefs.getString('session_name');
-  final savedEmail = prefs.getString('session_email');
-  final savedToken = prefs.getString('session_token');
-  final savedUserId = prefs.getInt('session_user_id');
-  if (savedToken != null && savedEmail != null) {
-    UserSession.instance.setUser(
-      name:  savedName ?? '',
-      email: savedEmail,
-      token: savedToken,
-      userId: savedUserId,
-    );
-  }
+  UserSession.instance.restore(prefs);
 
   // ✅ 토큰 만료(401) 감지 시 어디서든 로그인 화면으로 강제 이동
   ApiService.onSessionExpired = () {

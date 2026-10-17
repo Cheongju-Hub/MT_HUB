@@ -677,9 +677,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
                 TextButton(
-                  onPressed: () {
+                  onPressed: () async {
                     Navigator.pop(ctx);
-                    UserSession.instance.clear(); // ✅ 세션 + 찜 전역 초기화
+                    await ApiService.logout(); // ✅ 서버에서 토큰 폐기 + 세션 + 찜 전역 초기화 (서버 호출이 실패해도 로컬 로그아웃은 끝낸다)
+                    if (!context.mounted) return;
                     Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(builder: (_) => const LoginScreen()),
                       (_) => false,

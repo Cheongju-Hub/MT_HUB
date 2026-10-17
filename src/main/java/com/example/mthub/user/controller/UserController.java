@@ -1,5 +1,6 @@
 package com.example.mthub.user.controller;
 
+import com.example.mthub.auth.dto.TokenResponse;
 import com.example.mthub.common.ApiResponse;
 import com.example.mthub.user.dto.*;
 import com.example.mthub.user.service.UserService;
@@ -44,11 +45,10 @@ public class UserController {
     }
 
     @PatchMapping("/me/password")
-    public ResponseEntity<ApiResponse<Void>> changePassword(
+    public ResponseEntity<ApiResponse<TokenResponse>> changePassword(
             @AuthenticationPrincipal Long userId,
             @Valid @RequestBody PasswordChangeRequest request) {
-        userService.changePassword(userId, request);
-        return ResponseEntity.ok(ApiResponse.ok(null));
+        return ResponseEntity.ok(ApiResponse.ok(userService.changePassword(userId, request)));
     }
 
     @PatchMapping("/me/notification-setting")

@@ -17,6 +17,9 @@ import 'oauth/oauth_popup.dart';
 //            찜, 채팅방+메시지, 예약, 리뷰, 비밀번호 변경, 알림 설정, 사진 업로드
 // ════════════════════════════════════════════════
 
+// 토큰 갱신 결과 — rejected: 서버가 리프레시 토큰을 거부(다시 로그인 필요), failed: 네트워크/서버 문제(로그인은 유지)
+enum _RefreshResult { ok, rejected, failed }
+
 class ApiException implements Exception {
   final String message;
   ApiException(this.message);
@@ -178,7 +181,95 @@ class ApiService {
     onSessionExpired?.call();
   }
 
-  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body}) async {
+  // ── 토큰 갱신 ─────────────────────────────────
+  // 액세스 토큰은 짧게(기본 30분) 쓰고, 만료되면 리프레시 토큰으로 새로 받는다. 로그인/가입/갱신 요청 자체는 이 처리를 건너뛴다
+  static bool _isAuthExempt(String path) =>
+      path.startsWith('/users/login') || path.startsWith('/users/signup') || path.startsWith('/auth/');
+
+  /// 로그인/가입이 실패한 이유(서버 메시지) — 잠금(너무 많은 시도) 같은 안내를 화면에 보여줄 때 쓴다
+  static String? lastAuthError;
+
+  // 같은 순간에 여러 요청이 만료돼도 갱신은 한 번만 하고 결과를 함께 쓴다 (리프레시 토큰은 한 번 쓰면 교체되기 때문)
+  static Future<_RefreshResult>? _refreshing;
+
+  static Future<_RefreshResult> _refreshSession() {
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  static Future<_RefreshResult> _doRefresh() async {
+    final refreshToken = UserSession.instance.refreshToken;
+    if (refreshToken == null || refreshToken.isEmpty) return _RefreshResult.rejected;
+    try {
+      final res = await http.post(
+        Uri.parse('$_base/auth/refresh'),
+        headers: {'Content-Type': 'application/json; charset=utf-8'},
+        body: jsonEncode({'refreshToken': refreshToken}),
+      );
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      if (decoded['success'] == true) {
+        _applyTokens(decoded['data'] as Map<String, dynamic>);
+        return _RefreshResult.ok;
+      }
+      return (res.statusCode == 401 || res.statusCode == 400) ? _RefreshResult.rejected : _RefreshResult.failed;
+    } catch (_) {
+      return _RefreshResult.failed;
+    }
+  }
+
+  static void _applyTokens(Map<String, dynamic> data) {
+    UserSession.instance.setTokens(
+      token: data['token'] as String,
+      refreshToken: data['refreshToken'] as String?,
+      expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
+    );
+    UserSession.instance.persist(); // 새로고침해도 새 토큰을 쓰도록 저장 (실패해도 무시)
+  }
+
+  // 만료 1분 전이면 요청 전에 미리 갱신한다 — 요청이 401 로 한 번 실패했다가 다시 가는 일을 줄인다
+  static Future<void> _ensureFreshToken() async {
+    final s = UserSession.instance;
+    if (s.token == null || s.refreshToken == null || s.accessExpiresAt == null) return;
+    if (DateTime.now().isBefore(s.accessExpiresAt!.subtract(const Duration(seconds: 60)))) return;
+
+    final result = await _refreshSession();
+    if (result == _RefreshResult.rejected) {
+      _handleSessionExpired();
+      throw ApiException('세션이 만료됐어요. 다시 로그인해주세요.');
+    }
+    // failed(네트워크 문제)면 일단 요청을 보내 보고, 서버가 401 을 주면 그때 다시 처리한다
+  }
+
+  /// 소켓처럼 요청 밖에서 토큰을 쓰기 전에 호출 — 만료됐거나 곧 만료되면 새로 받아 둔다
+  static Future<void> ensureFreshToken() async {
+    if (isMockMode) return;
+    try {
+      await _ensureFreshToken();
+    } catch (_) {}
+  }
+
+  /// 로그아웃 — 서버에서 리프레시 토큰을 폐기하고(쓰던 액세스 토큰도 바로 막힘) 로컬 세션을 지운다.
+  /// 서버 호출이 실패해도 로컬 로그아웃은 반드시 끝낸다.
+  static Future<void> logout() async {
+    final token = UserSession.instance.token;
+    final refreshToken = UserSession.instance.refreshToken;
+    if (!isMockMode && (token != null || refreshToken != null)) {
+      try {
+        await http.post(
+          Uri.parse('$_base/auth/logout'),
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            if (token != null) 'Authorization': 'Bearer $token',
+          },
+          body: jsonEncode({'refreshToken': refreshToken}),
+        ).timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
+    UserSession.instance.clear();
+  }
+
+  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body, bool retried = false}) async {
+    final exempt = _isAuthExempt(path);
+    if (!exempt) await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
     final headers = _headers();
     late http.Response res;
@@ -196,7 +287,17 @@ class ApiService {
       default:
         throw ApiException('지원하지 않는 요청이에요');
     }
-    if (res.statusCode == 401 && UserSession.instance.token != null) {
+    if (res.statusCode == 401 && UserSession.instance.token != null && !exempt) {
+      // 액세스 토큰이 만료됐다면 리프레시 토큰으로 새로 받아서 같은 요청을 한 번 더 보낸다
+      if (!retried && UserSession.instance.refreshToken != null) {
+        final result = await _refreshSession();
+        if (result == _RefreshResult.ok) {
+          return _request(method, path, body: body, retried: true);
+        }
+        if (result == _RefreshResult.failed) {
+          throw ApiException('로그인 상태를 확인하지 못했어요. 네트워크 상태를 확인해주세요.');
+        }
+      }
       _handleSessionExpired();
       throw ApiException('세션이 만료됐어요. 다시 로그인해주세요.');
     }
@@ -297,16 +398,20 @@ class ApiService {
       return true;
     }
     try {
+      lastAuthError = null;
       final data = await _request('POST', '/users/login', body: {'email': email, 'password': password}) as Map<String, dynamic>;
       UserSession.instance.setUser(
         name: data['name'] as String,
         email: data['email'] as String,
         token: data['token'] as String,
         userId: data['userId'] as int,
+        refreshToken: data['refreshToken'] as String?,
+        expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
       );
       _sessionExpiredHandled = false; // ✅ 새로 로그인 성공 시 다음 만료 감지를 위해 초기화
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastAuthError = e is ApiException ? e.message : null;
       return false;
     }
   }
@@ -331,10 +436,12 @@ class ApiService {
       return true;
     }
     try {
+      lastAuthError = null;
       await _request('POST', '/users/signup', body: {'name': name, 'email': email, 'password': password});
       // 회원가입 API는 토큰을 내려주지 않으므로 가입 직후 로그인해서 토큰 발급
       return await login(email, password);
-    } catch (_) {
+    } catch (e) {
+      lastAuthError = e is ApiException ? e.message : null;
       return false;
     }
   }
@@ -353,6 +460,8 @@ class ApiService {
       email: data['email'] as String,
       token: data['token'] as String,
       userId: data['userId'] as int,
+      refreshToken: data['refreshToken'] as String?,
+      expiresInSeconds: (data['expiresIn'] as num?)?.toInt(),
     );
     _sessionExpiredHandled = false; // ✅ 새로 로그인 성공 시 다음 만료 감지를 위해 초기화
     return true;
@@ -888,7 +997,8 @@ class ApiService {
   }
 
   /// 멀티파트 이미지 업로드 공통 헬퍼 — 실패 시 예외를 던져 호출부가 메시지를 보여줄 수 있게 함
-  static Future<void> _uploadImage(String path, XFile file) async {
+  static Future<void> _uploadImage(String path, XFile file, {bool retried = false}) async {
+    await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
     final request = http.MultipartRequest('POST', uri);
     final token = UserSession.instance.token;
@@ -898,6 +1008,11 @@ class ApiService {
 
     final streamed = await request.send();
     final res = await http.Response.fromStream(streamed);
+    if (res.statusCode == 401 && !retried && UserSession.instance.refreshToken != null) {
+      if (await _refreshSession() == _RefreshResult.ok) {
+        return _uploadImage(path, file, retried: true);
+      }
+    }
     final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     if (decoded['success'] != true) {
       throw ApiException(decoded['message'] as String? ?? '이미지 업로드에 실패했어요');
@@ -1267,10 +1382,14 @@ class ApiService {
 
   // ── 계정 설정 ──────────────────────────────────
   static Future<void> changePassword({required String currentPassword, required String newPassword}) async {
-    await _request('PATCH', '/users/me/password', body: {
+    final data = await _request('PATCH', '/users/me/password', body: {
       'currentPassword': currentPassword,
       'newPassword': newPassword,
     });
+    // 비밀번호를 바꾸면 이전 토큰이 모두 폐기되므로, 응답으로 받은 새 토큰으로 바꿔 둔다
+    if (data is Map<String, dynamic> && data['token'] != null) {
+      _applyTokens(data);
+    }
   }
 
   // ── 알림 세부 설정 (로컬 저장) — 서버는 전체 on/off 하나만 지원 ──

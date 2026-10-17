@@ -43,4 +43,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // 통합 테스트는 같은 IP(127.0.0.1)로 가입/로그인을 대량으로 하므로 IP별 호출 한도는 끈다 (한도 동작은 전용 테스트에서 켜고 확인)
+    systemProperty 'auth.rate-limit.enabled', 'false'
 }

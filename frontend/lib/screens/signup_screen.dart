@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
@@ -109,13 +108,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
     // ✅ ApiService.signUp이 가입 후 자동 로그인까지 처리해 UserSession에 JWT를 세팅함
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('session_name', UserSession.instance.name);
-    await prefs.setString('session_email', UserSession.instance.email);
-    await prefs.setString('session_token', UserSession.instance.token ?? '');
-    if (UserSession.instance.userId != null) {
-      await prefs.setInt('session_user_id', UserSession.instance.userId!);
-    }
+    await UserSession.instance.persist();
     if (!mounted) return;
     setState(() {
       _loading = false;

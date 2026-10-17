@@ -23,7 +23,7 @@ createdb -U postgres mt_hub
 
 - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
 - 테스트: `./gradlew test` (유닛 테스트, HTTP부터 DB까지 통과시키는 통합 테스트, 앱 기동 검증이 함께 실행되므로 로컬 DB가 필요합니다. 통합 테스트는 끝나면 롤백됩니다)
-- 프론트 연동 테스트: 백엔드를 띄운 뒤 `cd frontend && flutter test test/backend_e2e_test.dart --dart-define=E2E=true`. 앱이 쓰는 API 코드와 소켓 코드를 그대로 실행해서 요청/응답 형식이 맞는지 확인합니다. 개발 DB에 `e2e-*` 계정이 남으므로 끝나면 `frontend/test/cleanup_e2e.sql`로 지우세요.
+- 프론트 연동 테스트: 백엔드를 `AUTH_RATE_LIMIT_ENABLED=false`로 띄운 뒤 (테스트가 같은 IP에서 로그인을 대량으로 하므로 IP별 한도를 꺼야 합니다) `cd frontend && flutter test test/backend_e2e_test.dart --dart-define=E2E=true`. 앱이 쓰는 API 코드와 소켓 코드를 그대로 실행해서 요청/응답 형식이 맞는지 확인합니다. 개발 DB에 `e2e-*` 계정이 남으므로 끝나면 `frontend/test/cleanup_e2e.sql`로 지우세요.
 
 ## 패키지 구조
 
@@ -52,6 +52,7 @@ createdb -U postgres mt_hub
 | 경로 | 설명 |
 |---|---|
 | `/users` | 회원가입, 로그인, 내 정보 조회/수정, 비밀번호 변경, 알림 설정 |
+| `/auth` | 액세스 토큰 갱신(`/refresh`), 로그아웃(`/logout`) |
 | `/oauth` | 카카오/네이버/구글 로그인 콜백 |
 | `/services` | 서비스 CRUD, 옵션 추가, 이미지 업로드 |
 | `/posts`, `/post-drafts` | 견적 요청 게시글, 임시저장 |
@@ -60,6 +61,18 @@ createdb -U postgres mt_hub
 | `/chatrooms` | 채팅방 목록, 메시지 조회/전송 (실시간은 WebSocket `/ws-chat`) |
 | `/reviews`, `/wishes`, `/notifications` | 리뷰, 찜, 알림 |
 | `/matching` | 추천 매칭 검색 (`POST /search`), 호스트에게 관심 알림 (`POST /{id}/notify`) |
+
+## 인증과 보안
+
+- **토큰**: 로그인(`POST /api/users/login`, 소셜 로그인 포함)하면 짧게 쓰는 **액세스 토큰**(`token`, 30분)과 **리프레시 토큰**(`refreshToken`, 14일), 액세스 토큰의 유효 시간(`expiresIn`, 초)을 줍니다.
+- **갱신**: 액세스 토큰이 만료되면 `POST /api/auth/refresh`(`{"refreshToken": "..."}`)로 새 토큰 묶음을 받습니다. 리프레시 토큰은 한 번 쓰면 새 것으로 교체되고, 이미 교체된 토큰이 시간이 지난 뒤 다시 쓰이면 탈취로 보고 그 로그인 전체를 폐기합니다. 서버에는 토큰 원문이 아니라 SHA-256 해시만 저장합니다(`refresh_tokens` 테이블).
+- **로그아웃**: `POST /api/auth/logout`(`{"refreshToken": "..."}` + `Authorization` 헤더). 리프레시 토큰을 폐기하고, 쓰던 액세스 토큰도 만료 전에 바로 쓸 수 없게 합니다. 서버가 여러 대면 액세스 토큰 차단은 서버마다 따로 기억하므로 최대 30분 안에 풀립니다(리프레시 토큰은 DB에서 폐기되어 새 토큰은 받을 수 없습니다).
+- **비밀번호 변경**(`PATCH /api/users/me/password`): 다른 기기의 로그인은 모두 끊고, 응답으로 새 토큰을 줘서 지금 기기는 계속 씁니다.
+- **무차별 대입 방어**: 한 계정(이메일)에서 10분 안에 로그인에 5번 실패하면 맞는 비밀번호도 10분간 막습니다(성공하면 초기화). 이메일이 없는 경우와 비밀번호가 틀린 경우는 같은 응답(401, "이메일 또는 비밀번호가 올바르지 않아요")이고 응답 시간도 같게 맞춰서, 응답으로 가입 여부를 알 수 없습니다. 추가로 IP별 호출 한도(로그인 분당 30, 가입 시간당 60, 토큰 갱신 분당 60)를 넘으면 429를 줍니다. 클라이언트 IP는 프록시(인그레스) 뒤에서 `X-Forwarded-For`를 읽어 계산하며 내부 프록시가 보낸 값만 믿습니다.
+- **실시간 채팅 권한**: 소켓은 연결할 때 JWT를 검증하고, 구독할 때도 권한을 확인합니다. 채팅방(`/topic/chatrooms/{id}`)은 그 방의 참여자만 구독할 수 있고, 내 개인 큐(`/user/queue/messages`, `/user/queue/notifications`) 외의 주소는 구독할 수 없습니다. 보내기는 채팅 전송 주소(`/app/chatrooms/{id}/messages`)만 허용합니다. 소켓 연결은 한 번 인증하면 이어지므로, 로그아웃할 때 프론트가 연결을 끊습니다.
+- **소셜 로그인 결과 전달**: 콜백 페이지가 토큰을 `FRONTEND_ORIGINS`에 적은 주소로만 `postMessage`합니다. 설정하지 않으면 예전처럼 모든 주소로 보내므로(다른 사이트가 로그인 팝업을 열어 토큰을 가로챌 수 있음) 배포에서는 반드시 프론트 주소를 설정하세요. 소셜 계정의 이름 등 외부에서 온 값은 스크립트나 HTML로 해석되지 않게 이스케이프합니다.
+- **`JWT_SECRET`**: 32바이트 이상이어야 서버가 시작됩니다. 저장소에 공개된 기본값을 쓰면 시작할 때 경고하니, 배포에서는 새 값으로 설정하세요.
+- 아직 없는 것: 역할(Role) 기반 인가(관리자 등), 비밀번호 재설정, 로그인 알림/기기 목록.
 
 ## 카테고리와 가격 기준
 
@@ -117,7 +130,12 @@ createdb -U postgres mt_hub
 | `PORT` | HTTP 포트 (PaaS가 주입) | `8080` |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL 접속 정보 | `jdbc:postgresql://localhost:5432/mt_hub` / `postgres` / `1234` |
 | `JWT_SECRET` | JWT 서명 키. **배포 시 반드시 새 값으로 설정** (기본값은 GitHub에 공개돼 있음) | 개발용 값 |
-| `JWT_EXPIRATION_MS` | 토큰 유효 시간(ms) | `86400000` (24시간) |
+| `JWT_ACCESS_EXPIRATION_MS` | 액세스 토큰 유효 시간(ms) | `1800000` (30분) |
+| `JWT_REFRESH_EXPIRATION_DAYS` | 리프레시 토큰 유효 기간(일) | `14` |
+| `FRONTEND_ORIGINS` | 소셜 로그인 결과(토큰)를 받을 프론트 주소, 쉼표로 여러 개. **배포에서는 반드시 설정** (비우면 모든 주소로 보내 위험) | (없음) |
+| `AUTH_RATE_LIMIT_ENABLED` | IP별 로그인/가입/토큰 갱신 호출 한도 사용 여부 | `true` |
+| `AUTH_RATE_LIMIT_LOGIN_PER_MINUTE` / `_SIGNUP_PER_HOUR` / `_REFRESH_PER_MINUTE` | IP별 한도 (로그인 분당, 가입 시간당, 갱신 분당) | `30` / `60` / `60` |
+| `AUTH_LOGIN_MAX_FAILURES` / `AUTH_LOGIN_LOCK_MINUTES` | 계정 하나의 로그인 실패 허용 횟수와 잠금 시간 | `5` / `10` |
 | `FILE_STORAGE_TYPE` | 업로드 이미지 저장소: `local` 또는 `s3` | `local` |
 | `FILE_UPLOAD_DIR` | `local`일 때 저장 경로 | `uploads/services` |
 | `FILE_BASE_URL` | `local`일 때 클라이언트에 내려줄 URL 접두사 | `http://localhost:8080/files/services` |

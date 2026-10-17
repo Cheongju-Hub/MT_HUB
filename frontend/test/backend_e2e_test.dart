@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
-import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/payment.dart';
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
@@ -411,6 +410,104 @@ void main() {
       expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
+    test('채팅 구독 권한: 채팅방 참여자가 아닌 사용자는 그 방의 실시간 메시지를 받지 못한다', () async {
+      // 보고된 문제: 제3의 사용자가 남의 채팅방 주소(/topic/chatrooms/{번호})를 구독하면 메시지가 그대로 도착했다
+      expect(await ApiService.signUp('외부인', 'e2e-outsider-$stamp@test.com', password), isTrue);
+      final socket = ChatSocketService();
+      addTearDown(socket.dispose);
+      expect(await socket.connect(), isTrue, reason: '로그인한 사용자는 연결 자체는 된다');
+      final got = Completer<String>();
+      socket.subscribe('/topic/chatrooms/$chatRoomId', (m) {
+        if (!got.isCompleted) got.complete('${m['content']}');
+      });
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      await asGuest();
+      await ApiService.sendMessage(chatRoomId, '비밀 대화 $stamp');
+
+      final result = await got.future.timeout(const Duration(seconds: 4), onTimeout: () => 'NOT_RECEIVED');
+      expect(result, 'NOT_RECEIVED', reason: '참여자가 아닌 사용자에게 메시지가 새면 안 된다');
+    });
+
+    test('로그인하면 리프레시 토큰과 만료 시각을 받고, 만료가 가까우면 요청 전에 미리 갱신한다', () async {
+      await asGuest();
+      final session = UserSession.instance;
+      expect(session.refreshToken, isNotEmpty);
+      expect(session.accessExpiresAt!.isAfter(DateTime.now().add(const Duration(minutes: 20))), isTrue,
+          reason: '액세스 토큰은 약 30분');
+
+      final oldToken = session.token;
+      final oldRefresh = session.refreshToken;
+      session.accessExpiresAt = DateTime.now().subtract(const Duration(seconds: 1)); // 만료된 것처럼
+
+      expect((await ApiService.fetchMe())['email'], guestEmail); // 요청은 그대로 성공한다
+      expect(session.token, isNot(oldToken), reason: '미리 갱신했다');
+      expect(session.refreshToken, isNot(oldRefresh), reason: '리프레시 토큰은 쓸 때마다 새 것으로 교체된다');
+    });
+
+    test('액세스 토큰이 만료돼 401이 와도 자동으로 갱신하고 같은 요청을 다시 보낸다', () async {
+      await asGuest();
+      final session = UserSession.instance;
+      final oldRefresh = session.refreshToken;
+      session.token = 'expired-or-invalid-token'; // 서버가 401을 줄 토큰 (만료 시각은 모르는 상태)
+      session.accessExpiresAt = null;
+
+      expect((await ApiService.fetchMe())['email'], guestEmail);
+      expect(session.token, isNot('expired-or-invalid-token'));
+      expect(session.refreshToken, isNot(oldRefresh));
+    });
+
+    test('리프레시 토큰까지 거부되면 세션을 지우고 로그인 화면으로 보낸다', () async {
+      await asGuest();
+      var expiredCallbackCalled = false;
+      ApiService.onSessionExpired = () => expiredCallbackCalled = true;
+      addTearDown(() => ApiService.onSessionExpired = null);
+      UserSession.instance.token = 'expired-or-invalid-token';
+      UserSession.instance.accessExpiresAt = null;
+      UserSession.instance.refreshToken = 'bogus-refresh-token';
+
+      await expectLater(ApiService.fetchMe(), throwsA(isA<ApiException>()));
+
+      expect(expiredCallbackCalled, isTrue);
+      expect(UserSession.instance.token, isNull);
+      expect(UserSession.instance.refreshToken, isNull);
+    });
+
+    test('로그아웃하면 세션이 지워지고 서버에서도 토큰이 폐기된다', () async {
+      await asGuest();
+      final refreshToken = UserSession.instance.refreshToken!;
+      final accessToken = UserSession.instance.token!;
+
+      await ApiService.logout();
+
+      expect(UserSession.instance.token, isNull);
+      Future<int> serverStatus(String path, Map<String, String> headers, [Object? body]) async =>
+          (await http.post(Uri.parse('http://localhost:8080/api$path'),
+                  headers: {'Content-Type': 'application/json', ...headers}, body: body))
+              .statusCode;
+      expect(await serverStatus('/auth/refresh', {}, jsonEncode({'refreshToken': refreshToken})), 401,
+          reason: '폐기된 리프레시 토큰은 쓸 수 없다');
+      final me = await http.get(Uri.parse('http://localhost:8080/api/users/me'), headers: {'Authorization': 'Bearer $accessToken'});
+      expect(me.statusCode, 401, reason: '로그아웃한 액세스 토큰도 만료 전에 바로 막힌다');
+    });
+
+    test('로그인에 계속 실패하면 잠시 잠기고, 없는 이메일과 틀린 비밀번호는 같은 안내를 준다', () async {
+      final lockEmail = 'e2e-lock-$stamp@test.com';
+      expect(await ApiService.signUp('잠금테스트', lockEmail, password), isTrue);
+
+      expect(await ApiService.login(lockEmail, 'wrong-password'), isFalse);
+      final wrongPasswordMessage = ApiService.lastAuthError;
+      expect(await ApiService.login('e2e-nobody-$stamp@test.com', 'wrong-password'), isFalse);
+      expect(ApiService.lastAuthError, wrongPasswordMessage, reason: '가입 여부가 드러나면 안 된다');
+      expect(wrongPasswordMessage, contains('이메일 또는 비밀번호'));
+
+      for (var i = 0; i < 4; i++) {
+        await ApiService.login(lockEmail, 'wrong-password');
+      }
+      expect(await ApiService.login(lockEmail, password), isFalse, reason: '실패가 쌓이면 맞는 비밀번호도 잠시 막힌다');
+      expect(ApiService.lastAuthError, contains('너무 많아요'));
+    });
+
     test('내 정보 수정, 알림 설정, 비밀번호 변경', () async {
       await asGuest();
       expect(await ApiService.updateProfile(name: '게스트2', phone: '010-0000-0000'), isTrue);
@@ -418,7 +515,11 @@ void main() {
       await ApiService.updateNotificationsEnabled(false);
       expect(await ApiService.fetchNotificationsEnabled(), isFalse);
       await ApiService.updateNotificationsEnabled(true);
+      final tokenBefore = UserSession.instance.refreshToken;
       await ApiService.changePassword(currentPassword: password, newPassword: 'password456');
+      // 비밀번호를 바꾸면 이전 토큰은 모두 폐기되고, 이 기기는 응답으로 받은 새 토큰으로 계속 쓴다
+      expect(UserSession.instance.refreshToken, isNot(tokenBefore));
+      expect((await ApiService.fetchMe())['email'], guestEmail);
       expect(await ApiService.login(guestEmail, 'password456'), isTrue);
     });
   });

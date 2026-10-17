@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
@@ -47,13 +46,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   /// 로그인 성공 후 — ApiService가 UserSession에 이름/이메일/JWT를 세팅해 둔 상태
   Future<void> _enterApp() async {
     final navigator = Navigator.of(context);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('session_name', UserSession.instance.name);
-    await prefs.setString('session_email', UserSession.instance.email);
-    await prefs.setString('session_token', UserSession.instance.token ?? '');
-    if (UserSession.instance.userId != null) {
-      await prefs.setInt('session_user_id', UserSession.instance.userId!);
-    }
+    await UserSession.instance.persist(); // 이름, 이메일, 액세스/리프레시 토큰을 저장해 새로고침해도 로그인 유지
     navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const MainNavigationScreen()), (_) => false);
   }
 
@@ -475,7 +468,8 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
     } else {
       setState(() {
         _loading = false;
-        _error = '이메일 또는 비밀번호가 올바르지 않아요';
+        // 서버가 준 이유(잘못된 정보, 시도가 너무 많아 잠시 잠김 등)를 그대로 보여준다
+        _error = ApiService.lastAuthError ?? '이메일 또는 비밀번호가 올바르지 않아요';
       });
     }
   }

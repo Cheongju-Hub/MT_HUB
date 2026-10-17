@@ -18,6 +18,7 @@ DELETE FROM reservations WHERE reservation_id IN (SELECT reservation_id FROM t_r
 DELETE FROM quotes WHERE quote_id IN (SELECT quote_id FROM t_quotes);
 DELETE FROM wishes WHERE user_id IN (SELECT user_id FROM t_users) OR service_id IN (SELECT service_id FROM t_services) OR post_id IN (SELECT post_id FROM t_posts);
 DELETE FROM notifications WHERE user_id IN (SELECT user_id FROM t_users);
+DELETE FROM refresh_tokens WHERE user_id IN (SELECT user_id FROM t_users);
 DELETE FROM post_drafts WHERE user_id IN (SELECT user_id FROM t_users);
 DELETE FROM match_requests WHERE guest_id IN (SELECT user_id FROM t_users);
 DELETE FROM posts WHERE post_id IN (SELECT post_id FROM t_posts);
