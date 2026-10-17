@@ -12,6 +12,8 @@
 
 ## 한눈에 보기
 
+> **백엔드 구현 현황**: 1~5번과 7번은 구현됐어요(결제 prepare/confirm, 예약 응답 `postId`, AI 픽 매칭·알림, `AI_PICK_REQUEST`, 실시간 알림 큐, 시세 API). 6번(비밀번호 재설정)과 8번(FCM)은 아직이에요. 예약 응답의 `quoteId`는 원래 있었고 `postId`를 추가했어요.
+
 | # | 할 일 | 종류 | 우선순위 | 명세 |
 |---|---|---|---|---|
 | 1 | 결제 준비·승인 API | 새 API 2개 | **필수** | `docs/payment_api.md` |
@@ -38,18 +40,19 @@
 
 ### 카테고리 이름 매핑 (주의)
 
-화면의 카테고리 5개는 백엔드의 기존 enum으로 이렇게 보내요. **"워크숍"과 "파티룸"은 enum 이름과 뜻이 달라요.**
+화면의 카테고리 5개는 백엔드의 새 enum으로 이렇게 보내요. 백엔드 enum이 `PENSION`/`CHARTER_BUS`/`RESTAURANT`/`WORKSHOP`/`PARTY_ROOM`으로 바뀌었어요. 옛 값(`ACCOMMODATION` 등)을 보내면 서버가 400으로 거부하고, 메시지에 사용 가능한 값을 알려줘요.
 
 | 화면 | 백엔드 enum |
 |---|---|
-| 펜션 | `ACCOMMODATION` |
-| 식당 | `CATERING` |
-| 전세버스 | `BUS` |
-| 워크숍 | `EQUIPMENT` |
-| 파티룸 | `ETC` |
+| 펜션 | `PENSION` |
+| 식당 | `RESTAURANT` |
+| 전세버스 | `CHARTER_BUS` |
+| 워크숍 | `WORKSHOP` |
+| 파티룸 | `PARTY_ROOM` |
 
-- 서버에서 데이터를 볼 때 `EQUIPMENT`는 워크숍, `ETC`는 파티룸으로 읽어 주세요.
-- enum을 새로 만들거나 바꾸면 프론트 `lib/services/api_service.dart`의 `_categoryToBackend`, `_catLabels`도 함께 바꿔야 해요. 미리 알려 주세요.
+- 서버 응답(`GET /services`, `GET /posts` 등)의 `category`도 같은 새 값으로 내려와요.
+- 화면 이름과 enum 이름의 뜻이 같아서 읽을 때 따로 해석할 필요가 없어요.
+- enum을 새로 만들거나 바꾸면 프론트 `lib/services/api_service.dart`의 `_categoryToBackend`, `_catLabels`도 함께 바꿔야 해요.
 
 ---
 
@@ -133,7 +136,7 @@ null
 실제 숫자를 쓰려면 아래 같은 API가 필요해요. 필드는 협의해서 정하면 돼요.
 
 ```
-GET /api/stats/prices?category=ACCOMMODATION
+GET /api/stats/prices?category=PENSION
 → { "min": 190000, "avg": 413000, "max": 690000, "unitLabel": "1박 · 단체 기준", "count": 6 }
 ```
 

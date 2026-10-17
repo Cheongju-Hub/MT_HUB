@@ -34,7 +34,7 @@ Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 아래 API를 호출
 ```json
 {
   "query": "10월 15일~16일 1박, 대전 근처, 20명, 1인당 3~5만원, 바베큐장 있었으면",
-  "category": "ACCOMMODATION",
+  "category": "PENSION",
   "conditions": {
     "date": "2026-10-15",
     "nights": "1박",
@@ -49,7 +49,7 @@ Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 아래 API를 호출
 | 필드 | 필수 | 설명 |
 |---|---|---|
 | `query` | O | 사용자가 적은 원문(최대 300자). 실제 AI 매칭에 쓰면 돼요. |
-| `category` | X | 기존 enum(`ACCOMMODATION`/`CATERING`/`BUS`/`EQUIPMENT`/`ETC`) 중 하나. 프론트가 카테고리를 못 읽으면 필드 자체가 빠져요. |
+| `category` | X | enum(`PENSION`/`CHARTER_BUS`/`RESTAURANT`/`WORKSHOP`/`PARTY_ROOM`) 중 하나. 다른 값은 400이에요. 프론트가 카테고리를 못 읽으면 필드 자체가 빠져요. |
 | `conditions` | O | 프론트 규칙 파서가 정리한 값. 키는 요청서(`NeedsFormPage`)의 항목 key와 같아요. 비어 있을 수 있어요. 참고용으로만 쓰세요. |
 
 **응답 `data`**: 배열, 최대 12개를 권장해요.
@@ -58,7 +58,7 @@ Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 아래 API를 호출
 [
   {
     "serviceId": 12,
-    "category": "ACCOMMODATION",
+    "category": "PENSION",
     "title": "청평 힐사이드펜션",
     "region": "경기 가평",
     "minPrice": 40000,
@@ -87,7 +87,7 @@ Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 아래 API를 호출
 ```json
 {
   "query": "10월 15일~16일 1박, 대전 근처 ...",
-  "category": "ACCOMMODATION",
+  "category": "PENSION",
   "conditions": { "people": 20, "date": "2026-10-15" },
   "serviceIds": [12, 31, 47]
 }

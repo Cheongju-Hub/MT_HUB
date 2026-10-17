@@ -31,7 +31,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dar
 6. **AI 픽**: 매칭 화면에서 `POST /ai-pick/matches`, 알림 보내기에서 `POST /ai-pick/notifications`가 호출되는지 확인해요.
 7. **알림**: 호스트 계정으로 로그인해 두고 알림을 보냈을 때 상단 배너가 뜨는지 확인해요. 소켓 큐가 없으면 최대 30초 걸려요.
 8. **오류**: Chrome 개발자 도구 Network 탭에서 CORS, 401, 404, 500 오류가 없는지 확인해요.
-9. **카테고리**: 백엔드 enum이 `ACCOMMODATION`, `BUS`, `EQUIPMENT`, `CATERING`, `ETC`와 맞는지 확인해요. 바뀌었다면 `lib/services/api_service.dart`의 `_categoryToBackend`, `_catLabels`를 함께 고쳐야 해요.
+9. **카테고리**: 백엔드 enum이 `PENSION`, `CHARTER_BUS`, `RESTAURANT`, `WORKSHOP`, `PARTY_ROOM`과 맞는지 확인해요. 바뀌었다면 `lib/services/api_service.dart`의 `_categoryToBackend`, `_catLabels`를 함께 고쳐야 해요.
 
 ## 아직 프론트 샘플 데이터를 쓰는 부분
 

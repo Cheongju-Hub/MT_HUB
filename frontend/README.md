@@ -32,7 +32,7 @@ API 주소는 빌드 시 지정합니다. 배포 환경에서는 HTTPS API와 WS
 - 서비스/게시글 응답 필드와 카테고리 enum이 일치하는지
 - 카테고리 표시명(펜션·식당·전세버스·워크숍·파티룸)이 백엔드 enum에 올바르게 매핑되는지
 
-현재 카테고리 매핑은 기존 백엔드 enum(`ACCOMMODATION`, `BUS`, `EQUIPMENT`, `CATERING`, `ETC`)을 기준으로 합니다. 백엔드 enum이 변경됐다면 `lib/services/api_service.dart`의 `_categoryToBackend`와 `_catLabels`를 함께 수정해야 합니다.
+현재 카테고리 매핑은 백엔드 enum(`PENSION`, `CHARTER_BUS`, `RESTAURANT`, `WORKSHOP`, `PARTY_ROOM`)을 기준으로 합니다. 백엔드 enum이 변경됐다면 `lib/services/api_service.dart`의 `_categoryToBackend`와 `_catLabels`를 함께 수정해야 합니다.
 
 Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨터**를 가리킵니다. Android 에뮬레이터나 실제 휴대폰에서는 해당 환경에서 접근 가능한 백엔드 주소로 `API_BASE_URL`을 지정해야 합니다.
 

@@ -254,7 +254,7 @@ class ApiService {
     // 이전 화면에서 전달될 수 있는 값도 호환
     '숙소': 'PENSION', '버스': 'CHARTER_BUS', '케이터링': 'RESTAURANT',
   };
-  // 백엔드의 현재 enum은 기존 5종(ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC)을 유지.
+  // 백엔드 enum은 PENSION/CHARTER_BUS/RESTAURANT/WORKSHOP/PARTY_ROOM. 옛 값(ACCOMMODATION 등)은 예전 데이터를 읽을 때만 대비해 남겨 둔다.
   // 사용자에게는 SPACE HUB의 5개 서비스 카테고리로 노출한다.
   static const _catLabels = {
     'ACCOMMODATION': '펜션', 'BUS': '전세버스', 'EQUIPMENT': '워크숍', 'CATERING': '식당', 'ETC': '파티룸',
