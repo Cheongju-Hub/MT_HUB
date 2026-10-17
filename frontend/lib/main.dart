@@ -41,7 +41,7 @@ void main() async {
     ));
   };
 
-  runApp(const MtHubApp());
+  runApp(const CheongjuHubApp());
 }
 
 bool _hasSeenOnboarding = false;
@@ -49,14 +49,14 @@ bool _hasSeenOnboarding = false;
 // ✅ 세션 만료(401) 시 어디서든 로그인 화면으로 강제 이동시키기 위한 전역 키
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-class MtHubApp extends StatelessWidget {
-  const MtHubApp({super.key});
+class CheongjuHubApp extends StatelessWidget {
+  const CheongjuHubApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
-      title: 'MT Hub',
+      title: '청주 HUB',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: 'Noto Sans KR',

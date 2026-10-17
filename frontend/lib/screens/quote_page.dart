@@ -13,7 +13,7 @@ class QuotePage extends StatefulWidget {
 
 class _QuotePageState extends State<QuotePage> {
   int currentStep = 0;
-  String selectedGridCat = '숙소';
+  String selectedGridCat = '펜션';
   double budgetValue = 5000000;
   bool isSubmitted = false;
   bool _showValidation = false; // ✅ 유효성 실패 시 필드 강조
@@ -84,7 +84,7 @@ class _QuotePageState extends State<QuotePage> {
 
   String get _formattedStart => _startDate == null ? '날짜 선택' : '${_startDate!.year}.${_startDate!.month.toString().padLeft(2,'0')}.${_startDate!.day.toString().padLeft(2,'0')}';
   String _catEmoji(String cat) {
-    const map = {'숙소': '🏠 숙소', '버스': '🚌 버스', '장비': '🎤 장비', '케이터링': '🍖 케이터링', '액티비티': '🎮 액티비티', '포토': '📸 포토'};
+    const map = {'펜션': '🏡 펜션', '식당': '🍽️ 식당', '전세버스': '🚌 전세버스', '워크숍': '🧩 워크숍', '파티룸': '🎉 파티룸'};
     return map[cat] ?? '📋 $cat';
   }
   String get _formattedEnd => _endDate == null ? '날짜 선택' : '${_endDate!.year}.${_endDate!.month.toString().padLeft(2,'0')}.${_endDate!.day.toString().padLeft(2,'0')}';
@@ -195,7 +195,7 @@ class _QuotePageState extends State<QuotePage> {
                           if (_titleCtrl.text.trim().isEmpty || _startDate == null || _endDate == null) {
                             setState(() => _showValidation = true);
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text(_titleCtrl.text.trim().isEmpty ? '게시글 제목을 입력해주세요!' : 'MT 일정을 선택해주세요!'),
+                              content: Text(_titleCtrl.text.trim().isEmpty ? '게시글 제목을 입력해주세요!' : '모임 일정을 선택해주세요!'),
                               behavior: SnackBarBehavior.floating,
                               backgroundColor: AppColors.orange,
                               duration: const Duration(seconds: 2),
@@ -299,7 +299,7 @@ class _QuotePageState extends State<QuotePage> {
 
         // 제목 — 실제 TextField
         _buildFormLabel('게시글 제목'),
-        _buildRealTextField(_titleCtrl, '예) 강원도 숙소 구합니다 — 30명, 2박 3일',
+        _buildRealTextField(_titleCtrl, '예) 강원도 펜션 구합니다 — 30명, 2박 3일',
             isError: _showValidation && _titleCtrl.text.trim().isEmpty, autofocus: true),
 
         // 지역 — 칩 그리드 (이모지 없이 깔끔하게)
@@ -337,7 +337,7 @@ class _QuotePageState extends State<QuotePage> {
         ),
 
         // 일정 — 날짜 범위 선택
-        _buildFormLabel('MT 일정'),
+        _buildFormLabel('모임 일정'),
         GestureDetector(
           onTap: () async {
             final range = await showDateRangePicker(
@@ -347,7 +347,7 @@ class _QuotePageState extends State<QuotePage> {
               initialDateRange: (_startDate != null && _endDate != null)
                   ? DateTimeRange(start: _startDate!, end: _endDate!)
                   : null,
-              helpText: 'MT 일정 선택',
+              helpText: '모임 일정 선택',
               saveText: '선택',
               builder: (ctx, child) => Theme(
                 data: Theme.of(ctx).copyWith(
@@ -681,7 +681,7 @@ class _QuotePageState extends State<QuotePage> {
               SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '게시글이 등록되면 조건에 맞는 호스트들이 견적을 보내드립니다. 평균 2시간 이내에 첫 견적을 받을 수 있어요.',
+                  '게시글이 등록되면 조건에 맞는 호스트들이 견적을 제안합니다. 도착한 견적을 비교하고 원하는 업체를 선택해 보세요.',
                   style: TextStyle(color: AppColors.blueDeep, fontSize: 11, fontWeight: FontWeight.w600, height: 1.6),
                 ),
               ),
@@ -722,7 +722,7 @@ class _QuotePageState extends State<QuotePage> {
           const SizedBox(height: 20),
           const Text('게시글 등록 완료!', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark)),
           const SizedBox(height: 8),
-          const Text('호스트들이 견적을 검토 중이에요.\n평균 2시간 이내에 첫 견적이 도착해요!', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.7)),
+          const Text('요청이 등록됐어요.\n이제 호스트들의 견적 제안을 기다려 보세요!', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.7)),
           const SizedBox(height: 22),
           Container(
             padding: const EdgeInsets.all(16),
@@ -831,12 +831,11 @@ class _QuotePageState extends State<QuotePage> {
 
   Widget _buildCategoryGrid() {
     final cats = [
-      {'e': '🏠', 't': '숙소'},
-      {'e': '🚌', 't': '버스'},
-      {'e': '🎤', 't': '장비'},
-      {'e': '🍖', 't': '케이터링'},
-      {'e': '🎮', 't': '액티비티'},
-      {'e': '📸', 't': '포토'},
+      {'e': '🏡', 't': '펜션'},
+      {'e': '🍽️', 't': '식당'},
+      {'e': '🚌', 't': '전세버스'},
+      {'e': '🧩', 't': '워크숍'},
+      {'e': '🎉', 't': '파티룸'},
     ];
     return GridView.count(
       crossAxisCount: 3,

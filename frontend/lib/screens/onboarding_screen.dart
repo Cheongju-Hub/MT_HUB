@@ -17,22 +17,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final _pages = const [
     _OnboardPage(
-      emoji: '🏕️',
-      title: 'MT, 이제 조건 먼저\n올리세요',
-      subtitle: '숙소·버스·장비까지\n호스트가 직접 견적을 보내드려요',
+      emoji: '📝',
+      title: '조건만 올리세요\n찾아다닐 필요 없어요',
+      subtitle: '인원·날짜·예산만 적으면 끝\n펜션, 식당, 전세버스, 워크숍, 파티룸',
       gradient: [AppColors.primary, AppColors.purple2],
     ),
     _OnboardPage(
-      emoji: '⚡',
-      title: '평균 2시간 이내\n첫 견적 도착',
-      subtitle: '조건에 맞는 호스트들이\n경쟁적으로 최적 가격을 제안해요',
-      gradient: [Color(0xFF00B894), AppColors.green2],
+      emoji: '💸',
+      title: '사장님이 먼저\n가격을 제안해요',
+      subtitle: '여러 사장님이 내 조건에 맞춰\n가격을 불러줘요',
+      gradient: [AppColors.primary, AppColors.purple2],
     ),
     _OnboardPage(
-      emoji: '✨',
-      title: 'AI가 딱 맞는\n서비스를 추천해요',
-      subtitle: '인원·지역·예산을 입력하면\nAI가 최적 서비스를 골라드려요',
-      gradient: [Color(0xFF0984E3), AppColors.blue2],
+      emoji: '🤝',
+      title: '가장 좋은 제안만\n골라서 수락하세요',
+      subtitle: '최저가부터 비교하고\n채팅으로 바로 조율해요',
+      gradient: [AppColors.primary, AppColors.purple2],
     ),
   ];
 

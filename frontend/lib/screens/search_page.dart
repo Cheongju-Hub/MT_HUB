@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
-import 'dart:async';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart';
 import '../models/user_session.dart';
-import '../services/api_service.dart';
-import '../widgets/common.dart';
-import 'service_detail_page.dart';
-import 'main_page.dart';
 import 'post_detail_page.dart';
 
+// ════════════════════════════════════════════════
+// 탐색 — 요청 보드 (홈과 같은 톤: 흰 상단바 → 그라디언트 요약 → 필터 → 카드)
+//  · 내 요청: 내가 올린 조건에 사장님 제안이 쌓이는 모습
+//  · 다른 요청: 지금 청주에서 올라온 요청들 (시장 분위기 파악)
+// ════════════════════════════════════════════════
 class SearchPage extends StatefulWidget {
   final VoidCallback onNavigateToQuote;
-  final void Function(String hostName)? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
+  final void Function(String hostName)? onNavigateToChat;
   final String initialCategory;
   final String initialQuery;
   const SearchPage({
@@ -27,818 +28,652 @@ class SearchPage extends StatefulWidget {
 }
 
 class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMixin {
-  late String _selectedCat;
-  String _mode = 'services'; // ✅ 'services' 즉시예약 / 'posts' 견적요청
-  String _selectedSort = '인기순';
-  final _searchController = TextEditingController();
-  bool _isSearchFocused = false;
-  ServiceItem? _selectedDetail;
+  bool? _mineSel; // null = 자동 (내 요청이 있으면 내 요청부터)
+  late String _cat = widget.initialCategory;
+  late final _searchCtrl = TextEditingController(text: widget.initialQuery);
+  String _sort = '최신순';
   PostData? _selectedPost;
-  bool _isLoading = false;
-  String? _errorMsg;
-  Timer? _debounce;
-  List<ServiceItem> _cachedFiltered = [];
-  int _visibleCount = 10;
-  final ScrollController _listScrollController = ScrollController();
 
-  // ✅ 최근 검색어 히스토리 (세션 내 유지)
-  final List<String> _searchHistory = [];
-  static const int _maxHistory = 8;
+  static const _sorts = ['최신순', '제안 많은순', '마감 임박순'];
 
-  void _addToHistory(String query) {
-    if (query.trim().isEmpty) return;
-    _searchHistory.remove(query); // 중복 제거
-    _searchHistory.insert(0, query); // 최신 순
-    if (_searchHistory.length > _maxHistory) _searchHistory.removeLast();
-  }
-
-  void _submitSearch(String query) {
-    final q = query.trim();
-    if (q.isEmpty) return;
-    _addToHistory(q);
-    setState(() {
-      _cachedFiltered = _computeFiltered();
-      _visibleCount = 10;
-      _isSearchFocused = false;
-    });
-    FocusScope.of(context).unfocus();
-  }
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     super.initState();
-    _selectedCat = widget.initialCategory;
-    if (widget.initialQuery.isNotEmpty) {
-      _searchController.text = widget.initialQuery;
-    }
-    _cachedFiltered = _computeFiltered();
-    // ✅ 무한스크롤 — 스크롤 끝 도달 시 추가 로드
-    _listScrollController.addListener(() {
-      if (_listScrollController.position.pixels >=
-          _listScrollController.position.maxScrollExtent - 200) {
-        if (_visibleCount < _cachedFiltered.length) {
-          setState(() => _visibleCount = (_visibleCount + 10).clamp(0, _cachedFiltered.length));
-        }
-      }
-    });
-    // 🔄 실제 연동 시 주석 해제:
-    // _fetchData(); // ← 이 한 줄만 활성화하면 로딩→fetch→에러 전체 동작
-    _searchController.addListener(_onSearchChanged); // ✅ 디바운스 리스너
-      _fetchData(); 
-  }
-
-  void _onSearchChanged() {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) setState(() { _cachedFiltered = _computeFiltered(); _visibleCount = 10; });
-    });
+    postsRevision.addListener(_onRevision);
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
-    _searchController.removeListener(_onSearchChanged);
-    _searchController.dispose();
-    _listScrollController.dispose();
+    postsRevision.removeListener(_onRevision);
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  @override
-  void didUpdateWidget(SearchPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final catChanged = oldWidget.initialCategory != widget.initialCategory;
-    final queryChanged = oldWidget.initialQuery != widget.initialQuery && widget.initialQuery.isNotEmpty;
-    if (catChanged || queryChanged) {
-      // ✅ setState 한 번만 — rebuild 2회 → 1회
-      setState(() {
-        if (catChanged) _selectedCat = widget.initialCategory;
-        if (queryChanged) _searchController.text = widget.initialQuery;
-        _cachedFiltered = _computeFiltered();
-      });
-    }
+  void _onRevision() {
+    if (mounted) setState(() {});
   }
 
-  // ✅ GlobalKey로 외부에서 직접 호출 가능한 public 메서드
-  // _MainNavigationScreenState._navigateToSearchWithCategory → 이 메서드 경유
-  // → _pages getter setState 없이 SearchPage State만 업데이트
+  /// 외부(네비게이션)에서 카테고리를 지정해 열 때 사용
   void updateCategory(String category, {String query = '', String? mode}) {
     setState(() {
-      _selectedCat = category;
-      if (query.isNotEmpty) _searchController.text = query;
-      if (mode != null) _mode = mode;
-      _cachedFiltered = _computeFiltered();
-      _visibleCount = 10;
+      _cat = category;
+      _searchCtrl.text = query;
+      _mineSel = false;
     });
   }
 
-  static const List<String> _categories = ['전체', '숙소', '버스', '장비', '케이터링', '액티비티', '포토'];
-  static const List<String> _sortOptions = ['인기순', '최신순', '평점순', '낮은가격순'];
-
-  // ✅ getter → 메서드로 변환 (캐시 활용)
-  // ✅ 백엔드 연동 포인트 — 실제 데이터 fetch
-  Future<void> _fetchData() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-    try {
-      final results = await Future.wait([ApiService.fetchServices(), ApiService.fetchPosts()]);
-      if (!mounted) return;
-      setState(() {
-        kServices
-          ..clear()
-          ..addAll(results[0] as List<ServiceItem>);
-        kPosts
-          ..clear()
-          ..addAll(results[1] as List<PostData>);
-        _isLoading = false;
-        _cachedFiltered = _computeFiltered();
-      });
-    } catch (e) {
-      if (mounted) setState(() { _isLoading = false; _errorMsg = '서비스를 불러오지 못했어요'; });
-    }
+  /// 요청을 올린 직후 "내 요청" 탭으로 전환
+  void showMine() {
+    setState(() {
+      _mineSel = true;
+      _cat = '전체';
+      _searchCtrl.clear();
+      _selectedPost = null;
+    });
   }
 
-  List<PostData> get _filteredPosts {
-    final q = _searchController.text.trim().toLowerCase();
-    return kPosts.where((p) {
-      final catMatch = _selectedCat == '전체' || p.cat == _selectedCat;
-      final queryMatch = q.isEmpty ||
-        p.title.toLowerCase().contains(q) ||
-        p.cat.toLowerCase().contains(q) ||
-        p.loc.toLowerCase().contains(q);
-      return catMatch && queryMatch;
-    }).toList();
+  bool _isMine(PostData p) {
+    final me = UserSession.instance;
+    if (p.userId != null && p.userId == me.userId) return true;
+    return me.name.isNotEmpty && p.authorName == me.name;
   }
 
-  List<ServiceItem> _computeFiltered() {
-    final q = _searchController.text.trim().toLowerCase();
-    var list = kServices.where((s) {
-      final catMatch = _selectedCat == '전체' || s.category == _selectedCat;
-      final queryMatch = q.isEmpty || s.title.toLowerCase().contains(q) || s.location.toLowerCase().contains(q);
-      return catMatch && queryMatch;
-    }).toList();
-    switch (_selectedSort) {
-      case '평점순':
-        list.sort((a, b) => (double.tryParse(b.score) ?? 0).compareTo(double.tryParse(a.score) ?? 0));
-      case '낮은가격순':
-        list.sort((a, b) {
-          final pa = int.tryParse(a.price.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
-          final pb = int.tryParse(b.price.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
-          return pa.compareTo(pb);
-        });
-      case '최신순':
-        // 🔄 실제: 등록일 기준 정렬 (list.sort((a,b) => b.createdAt.compareTo(a.createdAt)))
-        list = list.reversed.toList();
-      default:
-        list.sort((a, b) => (int.tryParse(b.reviewCount) ?? 0).compareTo(int.tryParse(a.reviewCount) ?? 0));
+  bool get _mine => _mineSel ?? kPosts.any(_isMine);
+
+  bool _matchesQuery(PostData p) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return [p.title, p.loc, p.cat, p.detail, ...p.tags].any((s) => s.toLowerCase().contains(q));
+  }
+
+  List<PostData> get _visible {
+    final list = kPosts
+        .where((p) => (_mine ? _isMine(p) : !_isMine(p)) && (_cat == '전체' || p.cat == _cat) && _matchesQuery(p))
+        .toList();
+    if (_sort == '제안 많은순') {
+      list.sort((a, b) => bidCountOf(b).compareTo(bidCountOf(a)));
+    } else if (_sort == '마감 임박순') {
+      list.sort((a, b) => (daysLeftOf(a) ?? 9999).compareTo(daysLeftOf(b) ?? 9999));
     }
     return list;
   }
 
   @override
-  bool get wantKeepAlive => true; // ✅ 탭 전환 시 상태 유지
-  @override
   Widget build(BuildContext context) {
     super.build(context);
-    // ✅ 상세 페이지 진입 분기
-    if (_selectedDetail != null) {
-      return ServiceDetailPage(
-        item: _selectedDetail!,
-        onBack: () => setState(() => _selectedDetail = null),
-        onRequestQuote: () {
-          setState(() => _selectedDetail = null);
-          widget.onNavigateToQuote(); // ✅ _pushQuotePage 사용 — onSuccess 포함
-        },
-        onNavigateToChat: widget.onNavigateToChat,
-      );
-    }
-    // ✅ 탐색 게시글 상세 분기
     if (_selectedPost != null) {
       return PostDetailPage(
         post: _selectedPost!,
         onBack: () => setState(() => _selectedPost = null),
         onNavigateToQuote: () {
           setState(() => _selectedPost = null);
-          widget.onNavigateToQuote(); // ✅ _pushQuotePage — onSuccess 포함
+          widget.onNavigateToQuote();
         },
-        onNavigateToChat: widget.onNavigateToChat,
+        onNavigateToChat: (hostName) {
+          setState(() => _selectedPost = null);
+          widget.onNavigateToChat?.call(hostName);
+        },
       );
     }
-    final items = _cachedFiltered;
-    final posts = _filteredPosts;
-    // ✅ 로딩 중 스켈레톤 표시
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: AppColors.bg,
-        body: SafeArea(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(18),
-            itemCount: 5,
-            itemBuilder: (_, _) => const ServiceCardSkeleton(),
+
+    final mine = kPosts.where(_isMine).toList();
+    final openCount = kPosts.length - mine.length;
+    final items = _visible;
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      children: [
+        _buildTopBar(),
+        Container(height: 1, color: AppColors.border),
+        _Hero(mine: mine, openCount: openCount, onNewRequest: widget.onNavigateToQuote),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+          child: Row(
+            children: [
+              _SegTab(label: '내 요청', count: mine.length, on: _mine, onTap: () => setState(() => _mineSel = true)),
+              const SizedBox(width: 8),
+              _SegTab(label: '다른 요청', count: openCount, on: !_mine, onTap: () => setState(() => _mineSel = false)),
+            ],
           ),
         ),
-      );
-    }
-    // ✅ 에러 상태
-    if (_errorMsg != null) {
-      return Scaffold(
-        backgroundColor: AppColors.bg,
-        body: ErrorView(
-          message: _errorMsg!,
-          onRetry: () => setState(() { _errorMsg = null; _cachedFiltered = _computeFiltered(); }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+          child: _buildSearchBox(),
         ),
-      );
-    }
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      floatingActionButton: (_selectedDetail != null || _selectedPost != null) ? null
-        : FloatingActionButton.extended(
-          onPressed: widget.onNavigateToQuote,
-          backgroundColor: AppColors.primary,
-          elevation: 3,
-          icon: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 20),
-          label: const Text('견적 요청', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 34,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            physics: const BouncingScrollPhysics(),
+            children: [
+              _FilterChip(label: '전체', on: _cat == '전체', onTap: () => setState(() => _cat = '전체')),
+              ...kCategories.map((c) => _FilterChip(
+                    label: '${c.emoji} ${c.name}',
+                    on: _cat == c.name,
+                    onTap: () => setState(() => _cat = c.name),
+                  )),
+            ],
+          ),
         ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // ── 상단 검색바 ──────────────────────────
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('탐색', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.tune_rounded, size: 14, color: AppColors.primary),
-                            const SizedBox(width: 4),
-                            DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                value: _selectedSort,
-                                isDense: true,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary, fontFamily: 'Nunito'),
-                                icon: const Icon(Icons.keyboard_arrow_down, size: 14, color: AppColors.primary),
-                                items: _sortOptions.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (v) => setState(() { _selectedSort = v!; _cachedFiltered = _computeFiltered(); _visibleCount = 10; }),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // 검색 입력창
-                  Focus(
-                    onFocusChange: (v) => setState(() => _isSearchFocused = v),
-                    child: Container(
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: AppColors.bg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _isSearchFocused ? AppColors.primary : AppColors.border,
-                          width: _isSearchFocused ? 2 : 1.5,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 13),
-                            child: Icon(Icons.search_rounded, color: AppColors.light, size: 20),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              style: const TextStyle(fontSize: 13, color: AppColors.dark, fontWeight: FontWeight.w600),
-                              decoration: const InputDecoration(
-                                hintText: '숙소, 지역, 서비스명 검색',
-                                hintStyle: TextStyle(fontSize: 13, color: AppColors.light, fontWeight: FontWeight.w500),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                              onSubmitted: _submitSearch, // ✅ 히스토리 저장
-                              textInputAction: TextInputAction.search,
-                            ),
-                          ),
-                          if (_searchController.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: () { _searchController.clear(); setState(() { _cachedFiltered = _computeFiltered(); _visibleCount = 10; }); },
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 12),
-                                child: Icon(Icons.cancel, color: AppColors.light, size: 18),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // ✅ 최근 검색어 — 포커스 중이고 입력 없을 때만 표시
-                  if (_isSearchFocused && _searchController.text.isEmpty && _searchHistory.isNotEmpty)
-                    Container(
-                      color: AppColors.surface,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('최근 검색어', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.mid, letterSpacing: 0.2)),
-                                GestureDetector(
-                                  onTap: () => setState(() => _searchHistory.clear()),
-                                  child: const Text('전체 삭제', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w700)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: _searchHistory.map((h) => GestureDetector(
-                              onTap: () {
-                                _searchController.text = h;
-                                _submitSearch(h);
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.bg,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: AppColors.border, width: 1.5),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.history_rounded, size: 12, color: AppColors.light),
-                                    const SizedBox(width: 5),
-                                    Text(h, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.dark)),
-                                    const SizedBox(width: 6),
-                                    GestureDetector(
-                                      onTap: () => setState(() => _searchHistory.remove(h)),
-                                      child: const Icon(Icons.close, size: 12, color: AppColors.light),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )).toList(),
-                            ), // Wrap
-                          ), // Padding
-                          const SizedBox(height: 8),
-                          Container(height: 1, color: AppColors.border),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // ── 즉시예약 / 견적요청 모드 전환 ──────────
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+          child: Row(
+            children: [
+              Text(_mine ? '내 요청' : '다른 요청', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
+              const SizedBox(width: 6),
+              Text('${items.length}건', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              const Spacer(),
+              PopupMenuButton<String>(
+                initialValue: _sort,
+                onSelected: (s) => setState(() => _sort = s),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                itemBuilder: (_) => _sorts
+                    .map((s) => PopupMenuItem<String>(
+                          value: s,
+                          child: Text(s, style: TextStyle(fontSize: 13, fontWeight: s == _sort ? FontWeight.w900 : FontWeight.w600)),
+                        ))
+                    .toList(),
                 child: Row(
                   children: [
-                    Expanded(child: _buildModeTab('services', '즉시예약', Icons.bolt_rounded)),
-                    Expanded(child: _buildModeTab('posts', '견적요청', Icons.edit_note_rounded)),
+                    const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
+                    const SizedBox(width: 2),
+                    Text(_sort, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
                   ],
                 ),
               ),
-            ),
-            Container(height: 1, color: AppColors.border),
-
-            // ── 카테고리 탭 ──────────────────────────
-            Container(
-              color: AppColors.surface,
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 44,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      itemCount: _categories.length,
-                      itemBuilder: (ctx, i) {
-                        final cat = _categories[i];
-                        final isSelected = _selectedCat == cat;
-                        return GestureDetector(
-                          onTap: () => setState(() { _selectedCat = cat; _cachedFiltered = _computeFiltered(); _visibleCount = 10; }),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            margin: const EdgeInsets.only(right: 6, top: 6, bottom: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: isSelected ? AppColors.primary : AppColors.bg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isSelected ? AppColors.primary : AppColors.border,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                cat,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: isSelected ? Colors.white : AppColors.mid,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Container(height: 1, color: AppColors.border),
-                ],
-              ),
-            ),
-
-            // ── 결과 카운트 ──────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  RichText(
-                    text: TextSpan(
-                      style: const TextStyle(fontFamily: 'Nunito'),
-                      children: [
-                        TextSpan(
-                          text: '${_mode == 'services' ? items.length : posts.length}',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary),
-                        ),
-                        TextSpan(
-                          text: '${_mode == 'services' ? '개의 서비스' : '개의 게시글'}${_selectedCat != '전체' ? ' · $_selectedCat' : ''}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_searchController.text.isNotEmpty)
-                    GestureDetector(
-                      onTap: () { _searchController.clear(); setState(() { _cachedFiltered = _computeFiltered(); _visibleCount = 10; }); },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.primary.withAlpha(51))),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.search_rounded, size: 12, color: AppColors.primary),
-                            const SizedBox(width: 4),
-                            Text('"${_searchController.text}"', style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.close, size: 12, color: AppColors.primary),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // ── 즉시예약(서비스) 또는 견적요청(게시글) 리스트 ──
-            Expanded(
-              child: GestureDetector(
-                onTap: () => FocusScope.of(context).unfocus(),
-                behavior: HitTestBehavior.translucent,
-                child: RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: () async {
-                    await _fetchData();
-                    if (mounted) setState(() => _visibleCount = 10);
-                  },
-                  child: _mode == 'services'
-                    ? (items.isEmpty
-                      ? CustomScrollView( // ✅ RefreshIndicator 동작하려면 스크롤 가능해야 함
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          slivers: [SliverFillRemaining(child: _buildEmpty())],
-                        )
-                      : CustomScrollView(
-                          controller: _listScrollController, // ✅ 무한스크롤
-                          physics: const BouncingScrollPhysics(),
-                          slivers: [
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-                              sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (ctx, i) => _buildServiceCard(items[i]),
-                                  childCount: _visibleCount.clamp(0, items.length),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ))
-                    : (posts.isEmpty
-                      ? CustomScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          slivers: [SliverFillRemaining(child: _buildEmpty())],
-                        )
-                      : CustomScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          slivers: [
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
-                              sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (ctx, i) => PostItem(
-                                    postId: posts[i].id,
-                                    title: posts[i].title,
-                                    cat: '${posts[i].catEmoji} ${posts[i].cat}',
-                                    loc: '📍 ${posts[i].loc}',
-                                    count: '👥 ${posts[i].count}',
-                                    budget: '💰 ${posts[i].budget}',
-                                    bidCount: posts[i].bidCount,
-                                    onTap: () => setState(() => _selectedPost = posts[i]),
-                                  ),
-                                  childCount: posts.length,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )),
-                ), // RefreshIndicator
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
-  Widget _buildModeTab(String mode, String label, IconData icon) {
-    final isSelected = _mode == mode;
-    return GestureDetector(
-      onTap: () => setState(() { _mode = mode; _visibleCount = 10; }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected ? [BoxShadow(color: AppColors.border.withAlpha(150), blurRadius: 4, offset: const Offset(0, 1))] : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 15, color: isSelected ? AppColors.primary : AppColors.light),
-            const SizedBox(width: 6),
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isSelected ? AppColors.primary : AppColors.mid)),
-          ],
-        ),
-      ),
+        if (items.isEmpty)
+          _EmptyState(
+            mine: _mine,
+            searching: _searchCtrl.text.trim().isNotEmpty,
+            onTap: widget.onNavigateToQuote,
+          )
+        else
+          ...items.map((p) => _RequestCard(post: p, mine: _isMine(p), onTap: () => setState(() => _selectedPost = p))),
+        const SizedBox(height: 24),
+      ],
     );
   }
 
-  Widget _buildServiceCard(ServiceItem item) {
+  // ── 상단바 ─────────────────────────────────────
+  Widget _buildTopBar() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border, width: 1.5),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() => _selectedDetail = item),
-        borderRadius: BorderRadius.circular(18),
-        child: Row(
-          children: [
-            // 좌측 컬러 썸네일
-            Hero(
-              tag: 'service_thumb_${item.id}',
-              child: Container(
-              width: 88,
-              height: 88,
-              decoration: BoxDecoration(
-                color: item.cardColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                ),
-                image: item.imageUrl != null
-                  ? DecorationImage(image: NetworkImage(item.imageUrl!), fit: BoxFit.cover)
-                  : null,
-              ),
-              child: Stack(
-              children: [
-                if (item.imageUrl == null) Center(child: Icon(item.icon, size: 34, color: item.tagColor.withAlpha(153))),
-                Positioned(
-                  top: 8, left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: item.tagColor, borderRadius: BorderRadius.circular(6)),
-                    child: Text(item.tag, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ],
-            ),
-          ), // Container
-          ), // Hero
-          // 우측 콘텐츠
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      color: AppColors.surface,
+      child: Row(
+        children: [
+          const Text('요청 보드', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -1)),
+          const Spacer(),
+          GestureDetector(
+            onTap: widget.onNavigateToQuote,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
+              child: const Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(item.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      _WishButton(itemId: item.id), // ✅ 찜 토글 시 카드 전체 rebuild 방지
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded, size: 11, color: AppColors.light),
-                      const SizedBox(width: 2),
-                      Text(item.location, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Wrap(
-                    spacing: 4, runSpacing: 4,
-                    children: item.chips.map((c) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.border)),
-                      child: Text(c, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.mid)),
-                    )).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(item.price, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, size: 13, color: AppColors.yellow),
-                          const SizedBox(width: 2),
-                          Text(item.score, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                          Text(' (${item.reviewCount})', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ],
-                  ),
+                  Icon(Icons.add_rounded, size: 16, color: AppColors.primary),
+                  SizedBox(width: 3),
+                  Text('조건 올리기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
                 ],
               ),
             ),
           ),
-        ], // Row children
-      ), // Row
-      ), // InkWell
-    ); // Container
-  }
-
-  Widget _buildEmpty() {
-    final hasQuery = _searchController.text.trim().isNotEmpty;
-    final isCatFiltered = _selectedCat != '전체';
-    final icon = hasQuery ? Icons.search_off_rounded : Icons.explore_outlined;
-    final title = hasQuery
-        ? '검색 결과가 없어요'
-        : isCatFiltered ? '$_selectedCat 서비스가 없어요' : '서비스를 탐색해보세요';
-    final sub = hasQuery
-        ? "'${_searchController.text.trim()}' 결과가 없어요\n다른 검색어나 카테고리를 시도해보세요"
-        : isCatFiltered
-            ? '$_selectedCat 카테고리 서비스를 준비 중이에요\n다른 카테고리를 탐색해보세요'
-            : '위 검색창에서 숙소, 버스, 장비 등\n원하는 서비스를 검색해보세요';
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 72, height: 72,
-            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.border, width: 1.5)),
-            child: Icon(icon, size: 32, color: AppColors.light),
-          ),
-          const SizedBox(height: 16),
-          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
-          const SizedBox(height: 6),
-          Text(sub, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
         ],
       ),
     );
   }
-} // _SearchPageState
 
-
-
-// 홈 스켈레톤 — 추천 숙소 카드
-class HomeStayCardSkeleton extends StatelessWidget {
-  const HomeStayCardSkeleton({super.key});
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 152,
-    margin: const EdgeInsets.only(left: 8, right: 4),
-    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border, width: 1.5)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SkeletonBox(width: 152, height: 90, radius: 0),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SkeletonBox(width: 100, height: 12),
-              const SizedBox(height: 6),
-              SkeletonBox(width: 70, height: 10),
-              const SizedBox(height: 6),
-              SkeletonBox(width: 60, height: 14),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-// 홈 게시글 카드 스켈레톤
-class HomePostCardSkeleton extends StatelessWidget {
-  const HomePostCardSkeleton({super.key});
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border, width: 1.5)),
-    child: Row(
-      children: [
-        Expanded(child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SkeletonBox(width: double.infinity, height: 13),
-            const SizedBox(height: 8),
-            Row(children: [SkeletonBox(width: 60, height: 10), const SizedBox(width: 8), SkeletonBox(width: 60, height: 10)]),
-            const SizedBox(height: 8),
-            SkeletonBox(width: 80, height: 22, radius: 8),
-          ],
-        )),
-        const SizedBox(width: 12),
-        SkeletonBox(width: 36, height: 50, radius: 10),
-      ],
-    ),
-  );
-}
-
-
-
-// ── 찜 버튼 (서비스 카드용) — 찜 토글 시 카드 전체 rebuild 방지
-class _WishButton extends StatelessWidget {
-  final String itemId;
-  const _WishButton({required this.itemId});
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: wishedServiceIds,
-      builder: (_, wished, _) {
-        final isWished = wished.contains(itemId);
-        return GestureDetector(
-          onTap: () {
-            final next = Set<String>.from(wishedServiceIds.value);
-            if (isWished) {
-              next.remove(itemId);
-              ApiService.removeWish(itemId);
-            } else {
-              next.add(itemId);
-              ApiService.addWish(itemId);
-            }
-            wishedServiceIds.value = next;
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                isWished ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                key: ValueKey(isWished),
-                size: 20,
-                color: isWished ? AppColors.pink : AppColors.light,
+  Widget _buildSearchBox() {
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 14),
+          const Icon(Icons.search_rounded, color: AppColors.light, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(fontSize: 13, color: AppColors.dark, fontWeight: FontWeight.w600),
+              decoration: const InputDecoration(
+                hintText: '제목, 지역, 태그로 찾기',
+                hintStyle: TextStyle(color: AppColors.light, fontSize: 13, fontWeight: FontWeight.w400),
+                border: InputBorder.none,
+                isDense: true,
               ),
             ),
           ),
-        );
-      },
+          if (_searchCtrl.text.isNotEmpty)
+            GestureDetector(
+              onTap: () => setState(() => _searchCtrl.clear()),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Icon(Icons.cancel_rounded, size: 18, color: AppColors.light),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
 
+// ════════════════════════════════════════════════
+// 상단 요약 — 홈 히어로와 같은 그라디언트
+// ════════════════════════════════════════════════
+class _Hero extends StatelessWidget {
+  final List<PostData> mine;
+  final int openCount;
+  final VoidCallback onNewRequest;
+  const _Hero({required this.mine, required this.openCount, required this.onNewRequest});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = mine.fold<int>(0, (a, p) => a + bidCountOf(p));
+    int bestSaved = 0;
+    int lowest = 0;
+    for (final p in mine) {
+      final b = parseWon(p.budget);
+      final l = lowestBidOf(p);
+      if (l > 0 && (lowest == 0 || l < lowest)) lowest = l;
+      if (b > 0 && l > 0 && l < b) {
+        final sv = ((b - l) * 100 / b).round();
+        if (sv > bestSaved) bestSaved = sv;
+      }
+    }
+    final empty = mine.isEmpty;
+    final title = empty
+        ? '조건만 올리면\n사장님이 가격을 불러요'
+        : (total == 0 ? '요청 ${mine.length}건,\n제안을 기다리는 중이에요' : '내 요청 ${mine.length}건에\n제안 $total개가 도착했어요');
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.primary, AppColors.purple2, AppColors.primary2],
+        ),
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(top: -50, right: -40, child: _circle(170, Colors.white.withAlpha(26))),
+          Positioned(bottom: -36, left: -26, child: _circle(110, AppColors.teal.withAlpha(46))),
+          Positioned(top: 30, right: 110, child: _circle(30, Colors.white.withAlpha(38))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white.withAlpha(38), borderRadius: BorderRadius.circular(30)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.campaign_rounded, color: Colors.white, size: 14),
+                      const SizedBox(width: 6),
+                      Text(empty ? '지금 모집 중인 요청 $openCount건' : '내 요청 현황',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(title,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white, height: 1.25, letterSpacing: -0.8)),
+                const SizedBox(height: 16),
+                if (!empty && total > 0)
+                  Row(
+                    children: [
+                      _HeroStat(label: '최저 제안가', value: wonShort(lowest)),
+                      const SizedBox(width: 8),
+                      _HeroStat(label: '예산 대비', value: bestSaved > 0 ? '-$bestSaved%' : '-'),
+                      const SizedBox(width: 8),
+                      _HeroStat(label: '받은 제안', value: '$total개'),
+                    ],
+                  )
+                else
+                  GestureDetector(
+                    onTap: onNewRequest,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                      child: Text(empty ? '조건 올리기 →' : '새 요청 올리기 →',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _circle(double size, Color color) =>
+      Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+}
+
+class _HeroStat extends StatelessWidget {
+  final String label;
+  final String value;
+  const _HeroStat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(color: Colors.white.withAlpha(38), borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withAlpha(217))),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 // ════════════════════════════════════════════════
-// AI픽 매칭 페이지 (AiPickPage)
+// 필터
 // ════════════════════════════════════════════════
+class _SegTab extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool on;
+  final VoidCallback onTap;
+  const _SegTab({required this.label, required this.count, required this.on, required this.onTap});
 
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? AppColors.primary3 : AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? AppColors.primary : AppColors.border, width: 1.5),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: on ? AppColors.primary : AppColors.mid)),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                decoration: BoxDecoration(
+                  color: on ? AppColors.primary : AppColors.bg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('$count',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: on ? Colors.white : AppColors.light)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+  const _FilterChip({required this.label, required this.on, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? AppColors.primary : AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: on ? AppColors.primary : AppColors.border, width: 1.5),
+          ),
+          child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: on ? Colors.white : AppColors.mid)),
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════
+// 요청 카드 — 내 예산 대비 가장 낮은 제안을 게이지로 보여준다
+// ════════════════════════════════════════════════
+class _RequestCard extends StatelessWidget {
+  final PostData post;
+  final bool mine;
+  final VoidCallback onTap;
+  const _RequestCard({required this.post, required this.mine, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = catMeta(post.cat);
+    final bids = bidCountOf(post);
+    final budget = parseWon(post.budget);
+    final low = lowestBidOf(post);
+    final left = daysLeftOf(post);
+    final closed = post.status == 'CLOSED' || (left != null && left < 0);
+    final dday = closed ? '마감' : (left == null ? '' : (left == 0 ? 'D-DAY' : 'D-$left'));
+    final highlight = mine && bids > 0;
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: highlight ? AppColors.primary : AppColors.border, width: highlight ? 2 : 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: meta.tint, borderRadius: BorderRadius.circular(20)),
+                  child: Text('${meta.emoji} ${meta.name}',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: meta.color)),
+                ),
+                if (mine) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(20)),
+                    child: const Text('내 요청', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                  ),
+                ],
+                const Spacer(),
+                if (dday.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: closed ? AppColors.bg : (left != null && left <= 3 ? AppColors.orangeBg : AppColors.green3),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(dday,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: closed ? AppColors.light : (left != null && left <= 3 ? AppColors.orange : AppColors.successGreen),
+                        )),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(post.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark, height: 1.35)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                '📍 ${post.loc}',
+                '👥 ${post.count}',
+                '💰 ${post.budget}',
+                if (post.schedule != null) '📅 ${post.schedule!.split(' ').first}',
+              ]
+                  .map((m) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8)),
+                        child: Text(m, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                      ))
+                  .toList(),
+            ),
+            const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: AppColors.border)),
+            _OfferGauge(budget: budget, low: low, bids: bids),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OfferGauge extends StatelessWidget {
+  final int budget;
+  final int low;
+  final int bids;
+  const _OfferGauge({required this.budget, required this.low, required this.bids});
+
+  @override
+  Widget build(BuildContext context) {
+    if (bids == 0) {
+      return const Row(
+        children: [
+          SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light)),
+          SizedBox(width: 8),
+          Text('사장님들의 제안을 기다리는 중', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
+        ],
+      );
+    }
+    final hasBudget = budget > 0 && low > 0;
+    final ratio = hasBudget ? (low / budget).clamp(0.0, 1.0).toDouble() : 0.0;
+    final saved = hasBudget && low < budget ? ((budget - low) * 100 / budget).round() : 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('제안 $bids개', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            const Spacer(),
+            if (low > 0) ...[
+              const Text('최저 ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
+              Text(wonShort(low), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            ],
+          ],
+        ),
+        if (hasBudget) ...[
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: Stack(
+              children: [
+                Container(height: 6, color: AppColors.bg),
+                FractionallySizedBox(
+                  widthFactor: ratio,
+                  child: Container(
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(colors: [AppColors.primary, AppColors.purple2]),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(saved > 0 ? '예산보다 $saved% 낮아요' : '예산 수준이에요',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.green : AppColors.mid)),
+              const Spacer(),
+              Text('예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.light)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  final bool mine;
+  final bool searching;
+  final VoidCallback onTap;
+  const _EmptyState({required this.mine, required this.searching, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final title = searching ? '검색 결과가 없어요' : (mine ? '아직 올린 요청이 없어요' : '조건에 맞는 요청이 없어요');
+    final sub = searching ? '다른 단어로 찾아보세요' : (mine ? '조건을 올리면 사장님들이 가격을 제안해요' : '다른 카테고리를 골라보세요');
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 18),
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(18)),
+            child: Icon(searching ? Icons.search_off_rounded : Icons.inbox_rounded, size: 28, color: AppColors.primary),
+          ),
+          const SizedBox(height: 14),
+          Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+          const SizedBox(height: 4),
+          Text(sub, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid)),
+          if (mine && !searching) ...[
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: onTap,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('조건 올리기 →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 // ✅ 천 단위 콤마 포맷 — 여러 화면에서 중복 구현되던 걸 공통화
 String formatWon(int v) {
@@ -10,47 +11,6 @@ String formatWon(int v) {
     buf.write(s[i]);
   }
   return buf.toString();
-}
-
-// ✅ 간이 결제 확인 다이얼로그 — 🔄 실제 PG 연동 시 결제 위젯으로 교체
-// 여러 화면(서비스 예약, 예약 내역)에서 동일하게 사용되던 다이얼로그를 공통화
-Future<bool?> showPaymentConfirmDialog(BuildContext context, {required String summary, required int price}) {
-  return showDialog<bool>(
-    context: context,
-    builder: (dialogCtx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: const Text('결제 확인', style: TextStyle(fontWeight: FontWeight.w900)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(summary, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('결제 금액', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-              Text('₩${formatWon(price)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.primary)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(10)),
-            child: const Text('실제 결제가 이루어지지 않는 테스트용 간편결제예요.', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogCtx, false), child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(dialogCtx, true),
-          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-          child: const Text('결제하기', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-        ),
-      ],
-    ),
-  );
 }
 
 class ErrorView extends StatelessWidget {
@@ -180,82 +140,108 @@ class SlideRoute<T> extends PageRouteBuilder<T> {
         );
 }
 
+// ════════════════════════════════════════════════
+// 소셜 로그인 원형 버튼 — 각 사 브랜드 가이드의 공식 심볼을 SVG로 그린다
+//  · 카카오: #FEE500 배경 + 검정 말풍선 심볼
+//  · 네이버: #03C75A 배경 + 흰색 N 심볼
+//  · 구글  : 흰 배경 + 4색 G 로고
+//  (이미지 파일이 없어도 깨지지 않도록 PNG 대신 벡터로 내장)
+// ════════════════════════════════════════════════
+enum SocialBrand { kakao, naver, google }
+
+class _BrandSpec {
+  final Color bg;
+  final Color shadow;
+  final String svg;
+  final double logoScale; // 버튼 지름 대비 로고 크기
+  final bool border;
+  const _BrandSpec(this.bg, this.shadow, this.svg, this.logoScale, {this.border = false});
+}
+
+const _kakaoSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18">
+  <path fill="#000000" fill-opacity="0.9" d="M9 1.5C4.58 1.5 1 4.32 1 7.8c0 2.24 1.49 4.21 3.74 5.32-.16.6-.6 2.2-.69 2.54-.11.42.15.42.32.3.13-.09 2.1-1.43 2.95-2.01.55.08 1.11.12 1.68.12 4.42 0 8-2.82 8-6.3S13.42 1.5 9 1.5z"/>
+</svg>''';
+
+const _naverSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+  <path fill="#FFFFFF" d="M13.56 10.7 6.15 0H0v20h6.44V9.3L13.85 20H20V0h-6.44v10.7z"/>
+</svg>''';
+
+const _googleSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+  <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+</svg>''';
+
+const _brandSpecs = {
+  SocialBrand.kakao: _BrandSpec(Color(0xFFFEE500), Color(0xFFFEE500), _kakaoSvg, 0.46),
+  SocialBrand.naver: _BrandSpec(Color(0xFF03C75A), Color(0xFF03C75A), _naverSvg, 0.32),
+  SocialBrand.google: _BrandSpec(Colors.white, Colors.black, _googleSvg, 0.40, border: true),
+};
+
 class SocialIconBtn extends StatefulWidget {
-  final String assetPath;
-  final Color shadowColor;
+  final SocialBrand brand;
   final String label;
   final VoidCallback? onTap;
-  // iconScale: 1.0 = PNG가 원형 꽉 채움 (네이버), 0.72 = 패딩 있게 (카카오)
-  // bgColor: 구글처럼 투명/검정 배경 PNG일 때 흰 배경 지정
-  final double iconScale;
-  final Color? bgColor;
-  const SocialIconBtn({
-    required this.assetPath,
-    required this.shadowColor,
-    required this.label,
-    super.key,
-    this.onTap,
-    this.iconScale = 1.0,
-    this.bgColor,
-  });
+  final double size;
+  const SocialIconBtn({super.key, required this.brand, required this.label, this.onTap, this.size = 64});
+
   @override
   State<SocialIconBtn> createState() => SocialIconBtnState();
 }
 
 class SocialIconBtnState extends State<SocialIconBtn> {
   bool _pressed = false;
+
   @override
   Widget build(BuildContext context) {
-    final double size = 64;
-    final double imgSize = size * widget.iconScale;
+    final spec = _brandSpecs[widget.brand]!;
+    final size = widget.size;
+    final logo = size * spec.logoScale;
 
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) { setState(() => _pressed = false); widget.onTap?.call(); },
-      onTapCancel: () => setState(() => _pressed = false),
-      child: Column(
-        children: [
-          AnimatedScale(
-            scale: _pressed ? 0.90 : 1.0,
-            duration: const Duration(milliseconds: 100),
-            curve: Curves.easeOut,
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                color: widget.bgColor,
-                shape: BoxShape.circle,
-                border: widget.bgColor == Colors.white
-                    ? Border.all(color: AppColors.border, width: 1.5)
-                    : null,
-                boxShadow: [
-                  BoxShadow(
-                    color: widget.shadowColor.withAlpha(_pressed ? 50 : 90),
-                    blurRadius: _pressed ? 6 : 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: widget.iconScale == 1.0
-                  // 네이버: ClipOval로 꽉 채움
-                  ? ClipOval(
-                      child: Image.asset(
-                        widget.assetPath, width: size, height: size, fit: BoxFit.cover,
-                        errorBuilder: (ctx, err, stack) => Icon(Icons.login_rounded, size: size * 0.5, color: widget.shadowColor),
-                      ),
-                    )
-                  // 카카오/구글: 중앙 배치, 패딩으로 여백
-                  : Center(
-                      child: Image.asset(
-                        widget.assetPath, width: imgSize, height: imgSize, fit: BoxFit.contain,
-                        errorBuilder: (ctx, err, stack) => Icon(Icons.login_rounded, size: imgSize * 0.7, color: widget.shadowColor),
-                      ),
+    return Semantics(
+      button: true,
+      label: '${widget.label} 로그인',
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          widget.onTap?.call();
+        },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: Column(
+          children: [
+            AnimatedScale(
+              scale: _pressed ? 0.90 : 1.0,
+              duration: const Duration(milliseconds: 100),
+              curve: Curves.easeOut,
+              child: Container(
+                width: size,
+                height: size,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: spec.bg,
+                  shape: BoxShape.circle,
+                  border: spec.border ? Border.all(color: AppColors.border, width: 1.5) : null,
+                  boxShadow: [
+                    BoxShadow(
+                      color: spec.shadow.withAlpha(_pressed ? 20 : 38),
+                      blurRadius: _pressed ? 4 : 10,
+                      offset: const Offset(0, 3),
                     ),
+                  ],
+                ),
+                child: SvgPicture.string(spec.svg, width: logo, height: logo),
+              ),
             ),
-          ),
-          const SizedBox(height: 9),
-          Text(widget.label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid, letterSpacing: -0.2)),
-        ],
+            const SizedBox(height: 9),
+            Text(widget.label,
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid, letterSpacing: -0.2)),
+          ],
+        ),
       ),
     );
   }

@@ -6,7 +6,7 @@ import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 
-const _kCategoryLabels = ['숙소', '버스', '장비', '케이터링', '기타'];
+const _kCategoryLabels = ['펜션', '식당', '전세버스', '워크숍', '파티룸'];
 
 class HostServicesPage extends StatefulWidget {
   final VoidCallback onBack;

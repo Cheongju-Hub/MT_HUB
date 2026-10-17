@@ -1,33 +1,38 @@
-# MT_HUB Frontend
+# 청주 HUB 프론트엔드
 
-Flutter web client for MT_HUB.
+펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스의 Flutter 웹 프론트엔드입니다. 이용자가 조건을 등록하면 업체가 먼저 견적을 제안하는 흐름을 핵심으로 합니다.
 
-## Local dev
+## 로컬 실행
 
-```bash
+```powershell
 flutter pub get
-flutter run -d web-server --web-port=5173
+flutter run -d chrome --dart-define=MOCK_MODE=true
 ```
 
-No configuration needed — the API base URL and WebSocket URL default to `http://localhost:8080`.
+위 명령은 서버 없이 화면과 사용자 흐름을 확인하는 개발용 Mock 모드예요. 자세한 내용은 `MOCK_MODE_GUIDE.md`에 있어요. **옵션 없이 실행하거나 빌드하면 실제 백엔드에 연결돼요.** 백엔드 서버를 띄운 뒤 아래 명령으로 실행해요.
 
-## Cloud deployment
+## 실제 백엔드 연결
 
-The backend URL is baked in at **build time** via `--dart-define`, not read at runtime, since this is a static web build:
+백엔드 서버가 `localhost:8080`에서 실행 중일 때: 
 
-```bash
-flutter build web --release \
-  --dart-define=API_BASE_URL=https://<backend 도메인>/api \
-  --dart-define=WS_BASE_URL=wss://<backend 도메인>/ws-chat
+```powershell
+flutter run -d chrome --dart-define=MOCK_MODE=false --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
 ```
 
-`WS_BASE_URL` must use `wss://` (not `ws://`) once the page itself is served over `https://` — browsers block insecure WebSocket connections from a secure page as mixed content, so the chat feature will silently fail to connect if this is missed.
+API 주소는 빌드 시 지정합니다. 배포 환경에서는 HTTPS API와 WSS 주소를 사용하세요. 서버의 CORS 설정에서 웹 프론트엔드 origin을 허용해야 합니다.
 
-A `Dockerfile` is included (Flutter build → nginx static serve):
-```bash
-docker build \
-  --build-arg API_BASE_URL=https://<backend 도메인>/api \
-  --build-arg WS_BASE_URL=wss://<backend 도메인>/ws-chat \
-  -t mthub-frontend .
-docker run -p 80:80 mthub-frontend
-```
+현재 프론트엔드 API 서비스는 인증, 게시글/견적, 서비스 탐색, 찜, 알림 등 기존 엔드포인트를 호출합니다. 실제 연동 여부는 실행 중인 백엔드와 API 응답 구조에 따라 달라집니다. 아래 항목을 확인해야 실제 연동 완료로 볼 수 있습니다.
+
+- 백엔드 서버가 실행 중이고 웹 CORS에서 프론트엔드 origin을 허용하는지
+- 로그인/회원가입 응답 필드가 프론트엔드에서 기대하는 `name`, `email`, `token`, `userId`와 일치하는지
+- 서비스/게시글 응답 필드와 카테고리 enum이 일치하는지
+- 카테고리 표시명(펜션·식당·전세버스·워크숍·파티룸)이 백엔드 enum에 올바르게 매핑되는지
+
+현재 카테고리 매핑은 기존 백엔드 enum(`ACCOMMODATION`, `BUS`, `EQUIPMENT`, `CATERING`, `ETC`)을 기준으로 합니다. 백엔드 enum이 변경됐다면 `lib/services/api_service.dart`의 `_categoryToBackend`와 `_catLabels`를 함께 수정해야 합니다.
+
+Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨터**를 가리킵니다. Android 에뮬레이터나 실제 휴대폰에서는 해당 환경에서 접근 가능한 백엔드 주소로 `API_BASE_URL`을 지정해야 합니다.
+
+새로 추가된 기능의 API 명세는 아래 문서에 있어요.
+
+- `docs/ai_pick_api.md`: AI 픽 매칭(`POST /ai-pick/matches`), 호스트 알림(`POST /ai-pick/notifications`), 실시간 알림 큐
+- `docs/payment_api.md`: 결제 준비(`POST /payments/prepare`)와 승인(`POST /payments/confirm`). 기존 `PATCH /reservations/{id}/pay`는 더 이상 쓰지 않아요.

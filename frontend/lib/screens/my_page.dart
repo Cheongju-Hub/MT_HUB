@@ -4,6 +4,8 @@ import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
+import '../models/payment.dart';
+import 'checkout_page.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
 import 'login_screen.dart';
@@ -193,19 +195,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     }
   }
 
-  // ── 결제하기 — 🔄 실제 PG 연동 시 ApiService.payReservation 내부만 교체 ──
+  // ── 결제하기 — 결제 화면(CheckoutPage)에서 수단 선택·결제·영수증까지 처리 ──
   Future<void> _payReservation(Map<String, dynamic> r) async {
-    final confirmed = await showPaymentConfirmDialog(context, summary: '${r['title']}', price: r['priceRaw'] as int);
-    if (confirmed != true || !mounted) return;
-    final ok = await ApiService.payReservation(r['reservationId'] as String);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(ok ? '결제 완료! 🎉' : '결제에 실패했어요. 다시 시도해주세요'),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: ok ? AppColors.successGreen : AppColors.orange,
-      duration: const Duration(seconds: 2),
+    final receipt = await openCheckout(context, CheckoutOrder(
+      reservationId: r['reservationId'] as String,
+      title: r['title'] as String,
+      schedule: r['date'] as String?,
+      headcount: int.tryParse('${r['people']}'.replaceAll(RegExp(r'[^\d]'), '')),
+      amount: r['priceRaw'] as int,
     ));
-    if (ok) await _fetchReservations();
+    if (receipt == null || !mounted) return;
+    await _fetchReservations();
   }
 
   void _showCancelReservationDialog(Map<String, dynamic> r) {
@@ -447,11 +447,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                               const SizedBox(height: 20),
                               const Align(alignment: Alignment.centerLeft, child: Text('설정', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark))),
                               const SizedBox(height: 12),
-                              _buildSettingsTile(ctx, Icons.dark_mode_outlined, '다크 모드', '준비 중'),
-                              _buildSettingsTile(ctx, Icons.language_outlined, '언어 설정', '한국어'),
-                              _buildSettingsTile(ctx, Icons.notifications_outlined, '알림 설정', '켜짐'),
-                              _buildSettingsTile(ctx, Icons.lock_outline_rounded, '개인정보 처리방침', ''),
-                              _buildSettingsTile(ctx, Icons.info_outline_rounded, '앱 버전', 'v1.0.0'),
+                                                            _buildSettingsTile(ctx, Icons.language_outlined, '언어 설정', '한국어', onTap: _showLanguage),
+                              _buildSettingsTile(ctx, Icons.notifications_outlined, '알림 설정', '', onTap: () => setState(() => _subPage = 'alarmSettings')),
+                              _buildSettingsTile(ctx, Icons.lock_outline_rounded, '개인정보 처리방침', '', onTap: () => _showTextSheet('개인정보 처리방침', _privacyText)),
+                              _buildSettingsTile(ctx, Icons.info_outline_rounded, '앱 버전', 'v1.0.0', onTap: () => _toast('청주 HUB v1.0.0 · 최신 버전이에요')),
                             ],
                           ),
                         ),
@@ -659,9 +658,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             icon: Icons.support_agent_outlined,
             iconColor: AppColors.mid,
             children: [
-              _buildMenuItem(icon: Icons.help_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '자주 묻는 질문'),
-              _buildMenuItem(icon: Icons.chat_outlined, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '1:1 문의'),
-              _buildMenuItem(icon: Icons.info_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '서비스 이용약관'),
+              _buildMenuItem(icon: Icons.help_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '자주 묻는 질문', onTap: _showFaq),
+              _buildMenuItem(icon: Icons.chat_outlined, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '1:1 문의', onTap: _showInquiry),
+              _buildMenuItem(icon: Icons.info_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '서비스 이용약관', onTap: () => _showTextSheet('서비스 이용약관', _termsText)),
             ],
           ),
 
@@ -740,6 +739,137 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     );
   }
 
+  // ── 고객지원 · 설정 시트 ─────────────────────────────
+  static const _termsText =
+      '제1조 (목적)\n이 약관은 청주 HUB가 제공하는 역매칭 서비스(이용자가 조건을 올리면 사업자가 가격을 제안하는 서비스)의 이용 조건과 절차를 정합니다.\n\n'
+      '제2조 (서비스)\n이용자는 펜션, 식당, 전세버스, 워크숍, 파티룸 조건을 올리고 사업자의 제안을 비교해 수락할 수 있습니다.\n\n'
+      '제3조 (예약과 결제)\n제안을 수락하면 예약이 생성되며, 결제는 앱에서 진행합니다. 취소와 환불은 각 사업자의 정책에 따릅니다.\n\n'
+      '제4조 (이용자의 의무)\n이용자는 정확한 조건을 입력해야 하며, 타인의 정보를 도용해서는 안 됩니다.';
+  static const _privacyText =
+      '수집 항목\n이름, 이메일, 연락처, 서비스 이용 기록\n\n'
+      '이용 목적\n회원 식별, 요청과 제안 중개, 예약과 결제 처리, 알림 발송\n\n'
+      '보유 기간\n회원 탈퇴 시까지 보관하며, 관계 법령에 따라 필요한 정보는 해당 기간 동안 보관합니다.\n\n'
+      '문의\n마이페이지 > 1:1 문의로 연락해주세요.';
+  static const _faqs = [
+    ['역매칭 서비스가 뭐예요?', '내 조건(인원, 날짜, 예산)을 올리면 사장님들이 가격을 먼저 제안하는 서비스예요. 마음에 드는 제안만 골라 수락하면 돼요.'],
+    ['제안은 얼마나 걸려 도착하나요?', '요청을 올리면 사장님들에게 바로 알림이 가요. 제안이 오면 알림과 탐색 > 내 요청에서 확인할 수 있어요.'],
+    ['제안을 수락하면 어떻게 되나요?', '예약이 만들어지고 사장님과의 채팅방이 열려요. 세부 일정은 채팅으로 조율하고, 결제는 마이페이지 > 예약 내역에서 할 수 있어요.'],
+    ['요청을 수정하거나 취소할 수 있나요?', '제안을 수락하기 전에는 내 요청에서 언제든 확인하고 정리할 수 있어요.'],
+    ['결제는 어떻게 하나요?', '마이페이지 > 예약 내역에서 결제하기를 누르면 돼요. 결제가 끝나면 결제완료 표시가 붙어요.'],
+  ];
+
+  void _toast(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating, backgroundColor: AppColors.primary, duration: const Duration(seconds: 2)),
+    );
+  }
+
+  void _showSheet({required String title, required Widget child, bool keyboard = false}) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: keyboard ? MediaQuery.of(ctx).viewInsets.bottom : 0),
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+          decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 18),
+              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              const SizedBox(height: 14),
+              Flexible(child: SingleChildScrollView(child: child)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showTextSheet(String title, String body) {
+    _showSheet(
+      title: title,
+      child: Text(body, style: const TextStyle(fontSize: 13, height: 1.7, color: AppColors.mid, fontWeight: FontWeight.w400)),
+    );
+  }
+
+  void _showFaq() {
+    _showSheet(
+      title: '자주 묻는 질문',
+      child: Column(
+        children: _faqs.map((f) => Theme(
+              data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 14),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                title: Text(f[0], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dark)),
+                children: [Text(f[1], style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.mid, fontWeight: FontWeight.w400))],
+              ),
+            )).toList(),
+      ),
+    );
+  }
+
+  void _showInquiry() {
+    final ctrl = TextEditingController();
+    _showSheet(
+      title: '1:1 문의',
+      keyboard: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('궁금한 점을 남겨주세요. 확인 후 알림으로 답변드려요.', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w400)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: ctrl,
+            maxLines: 5,
+            decoration: InputDecoration(
+              hintText: '문의 내용을 입력해주세요',
+              filled: true,
+              fillColor: AppColors.bg,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                if (ctrl.text.trim().isEmpty) return;
+                Navigator.pop(context);
+                _toast('문의가 접수됐어요. 곧 답변드릴게요');
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Text('보내기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showLanguage() {
+    _showSheet(
+      title: '언어 설정',
+      child: Column(
+        children: const [
+          ListTile(contentPadding: EdgeInsets.zero, title: Text('한국어', style: TextStyle(fontWeight: FontWeight.w700)), trailing: Icon(Icons.check_rounded, color: AppColors.primary)),
+          ListTile(contentPadding: EdgeInsets.zero, enabled: false, title: Text('English'), subtitle: Text('지원 예정')),
+        ],
+      ),
+    );
+  }
+
   Widget _buildMenuItem({
     required IconData icon,
     required Color iconBg,
@@ -787,13 +917,15 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
       ),
     );
   }
-  Widget _buildSettingsTile(BuildContext ctx, IconData icon, String label, String value) {
+  Widget _buildSettingsTile(BuildContext ctx, IconData icon, String label, String value, {VoidCallback? onTap}) {
     return GestureDetector(
       onTap: () {
         Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label 기능은 곧 추가될 예정이에요 🔜'), behavior: SnackBarBehavior.floating, backgroundColor: AppColors.primary, duration: const Duration(seconds: 2)),
-        );
+        if (onTap != null) {
+          onTap();
+        } else {
+          _toast('$label 기능은 곧 추가될 예정이에요');
+        }
       },
       behavior: HitTestBehavior.opaque,
       child: Padding(
@@ -1420,7 +1552,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                           const SizedBox(height: 14),
                           const Text('예약 내역이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                           const SizedBox(height: 4),
-                          const Text('첫 MT를 계획해보세요!', style: TextStyle(fontSize: 12, color: AppColors.mid)),
+                          const Text('첫 단체 모임을 계획해보세요!', style: TextStyle(fontSize: 12, color: AppColors.mid)),
                         ],
                       ),
                     )

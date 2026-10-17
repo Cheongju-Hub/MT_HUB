@@ -21,6 +21,7 @@ class _NotificationPageState extends State<NotificationPage> {
   void initState() {
     super.initState();
     _readState = kNotifs.map((n) => n.isRead).toList();
+    ApiService.loadNotiPrefs().then((_) { if (mounted) setState(() {}); });
     _fetchNotifications();
   }
 
@@ -71,7 +72,10 @@ void _markAllRead() {
 
   // ✅ 필터 적용
   List<(int, NotifItem)> get _filteredNotifs {
-    final indexed = kNotifs.asMap().entries.map((e) => (e.key, e.value)).toList();
+    final indexed = kNotifs.asMap().entries
+        .where((e) => !mutedNotiTypes.contains(e.value.type))
+        .map((e) => (e.key, e.value))
+        .toList();
     if (_filterType == '전체') return indexed;
     final typeMap = {'견적': 'quote', '채팅': 'chat', '리뷰': 'review', '공지': 'system'};
     return indexed.where((e) => e.$2.type == typeMap[_filterType]).toList();

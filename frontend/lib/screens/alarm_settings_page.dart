@@ -26,11 +26,23 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Future<void> _loadSetting() async {
+    // 세부 설정은 기기에 저장된 값을 사용
+    final saved = await ApiService.loadNotiPrefs();
+    if (!mounted) return;
+    setState(() {
+      _notiQuote = saved['quote']!;
+      _notiChat = saved['chat']!;
+      _notiReview = saved['review']!;
+      _notiMarketing = saved['marketing']!;
+      _notiSystem = saved['system']!;
+    });
+    _syncAll();
     try {
       final enabled = await ApiService.fetchNotificationsEnabled();
-      if (mounted) _toggleAll(enabled);
+      // 서버에서 전체 꺼짐이면 그대로 반영 (켜짐이면 로컬 세부 설정 유지)
+      if (mounted && !enabled) _toggleAll(false);
     } catch (_) {
-      // 조회 실패 시 기본값(전체 켜짐) 유지
+      // 조회 실패 시 로컬 값 유지
     }
   }
 
@@ -90,6 +102,10 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     onPressed: _isSaving ? null : () async {
                       setState(() => _isSaving = true);
                       try {
+                        await ApiService.saveNotiPrefs({
+                          'quote': _notiQuote, 'chat': _notiChat, 'review': _notiReview,
+                          'marketing': _notiMarketing, 'system': _notiSystem,
+                        });
                         await ApiService.updateNotificationsEnabled(_notiAll);
                       } catch (e) {
                         if (!mounted) return;

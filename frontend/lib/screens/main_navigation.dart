@@ -4,13 +4,16 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../widgets/common.dart';
+import '../widgets/notif_banner.dart';
 import 'main_page.dart';
 import 'search_page.dart';
 import 'ai_pick_page.dart';
 import 'chat_page.dart';
 import 'my_page.dart';
-import 'quote_page.dart';
+import 'needs_form_page.dart';
+import '../models/reverse_data.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -56,17 +59,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  void _navigateToSearchWithCategory(String category, {String query = '', String? mode}) {
-    // ✅ GlobalKey로 _SearchPageState에 직접 접근 — _pages 전체 재생성 없이 카테고리 업데이트
-    // IndexedStack은 그대로 유지 → MainPage/ChatPage 등 불필요한 didUpdateWidget 호출 없음
-    _searchPageKey.currentState?.updateCategory(category, query: query, mode: mode);
-    setState(() {
-      _searchCategory = category; // _pages 재생성 시 초기값으로 사용 (앱 재시작 등 대비)
-      _searchQuery = query;
-      _currentIndex = 1;
-    });
-  }
-
   // ✅ 채팅 탭 이동 — 실제 채팅방은 호스트가 게시글에 견적을 제출하는 순간 백엔드가 자동 생성하므로
   // 여기서 로컬로 채팅방을 만들지 않는다. 없으면 안내만 하고 이동하지 않음.
   Future<void> _navigateToChat(String hostName) async {
@@ -105,83 +97,154 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Map<String, dynamic>? _pendingNewReservation; // ✅ 채팅 견적 수락 → 예약 내역 동기화
   String? _pendingMyPageSubPage; // ✅ 마이페이지 특정 서브페이지로 이동 요청
 
-  void _pushQuotePage() {
+  // ✅ 조건 올리기 — 카테고리를 먼저 정하고(없으면 선택 시트), 카테고리별 조건 화면으로 이동
+  Future<void> _openNeeds(String? category, {Map<String, dynamic>? prefill}) async {
+    final cat = category ?? await showCategoryPickerSheet(context);
+    if (cat == null || !mounted) return;
     Navigator.of(context).push(
       SlideRoute(
-        page: QuotePage(
-          onBack: () => Navigator.pop(context),
-          onSuccess: (newQuote) {
-            // ✅ onBack에서 이미 Navigator.pop 처리됨
-            // ✅ 게시글 목록에 실시간 추가
-            kNotifs.insert(0, NotifItem(
-              id: 'notif_new_${DateTime.now().millisecondsSinceEpoch}',
-              type: 'quote',
-              title: '견적 요청이 등록됐어요!',
-              body: '${newQuote['title'] ?? '새 견적'}이 등록됐어요. 호스트들의 연락을 기다려보세요!',
-              time: '방금',
-              isRead: false,
-            ));
-            kPosts.insert(0, PostData(
-              id: 'post_new_${DateTime.now().millisecondsSinceEpoch}',
-              title: newQuote['title'] ?? '새 견적 요청',
-              cat: newQuote['cat']?.replaceAll(RegExp(r'[^ -~]'), '').trim() ?? '기타',
-              catEmoji: newQuote['cat']?.split(' ').first ?? '📋',
-              loc: newQuote['region'] ?? '전국',
-              count: '${newQuote['headcount'] ?? '-'}명',
-              budget: newQuote['budget'] != null && newQuote['budget'] != '0'
-                  ? '${(int.tryParse(newQuote['budget']!) ?? 0) ~/ 10000}만원 이하'
-                  : '제한 없음',
-              bidCount: 0,
-              authorName: UserSession.instance.name,
-              authorBadge: '일반',
-              deadline: DateTime.now().add(const Duration(days: 7))
-                  .toString().substring(0, 10).replaceAll('-', '.'),
-              schedule: newQuote['schedule'] != '미정' ? newQuote['schedule'] : null,
-              detail: newQuote['detail'] ?? '',
-              tags: newQuote['tags'] != null && newQuote['tags']!.isNotEmpty
-                  ? newQuote['tags']!.split(',').where((t) => t.isNotEmpty).toList()
-                  : [],
-              bids: [],
-              userId: UserSession.instance.userId, // ✅ 없으면 내 글인데도 "견적 보내기" 버튼이 떠서 오류 발생
-            ));
-            // ✅ 마이페이지 내 견적에 실시간 추가 (전역 kMyQuotes)
-            kMyQuotes.insert(0, {
-              'title': newQuote['title'] ?? '새 견적 요청',
-              'cat': newQuote['cat'] ?? '📋 기타',
-              'date': DateTime.now().toString().substring(0, 10).replaceAll('-', '.'),
-              'status': '모집중',
-              'bids': '0',
-              'budget': newQuote['budget'] ?? '-',
-            });
-            _pendingNewQuote = newQuote;
-            _pendingMyPageSubPage = 'quotes'; // ✅ 마이페이지 > 내 견적 서브페이지 지정
-            // ✅ 마이페이지(탭 4)로 이동 — 방금 등록한 견적 바로 확인
-            _onTabTapped(4);
-            // ✅ 성공 메시지 + pending 초기화
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) {
-                setState(() { _pendingNewQuote = null; _pendingMyPageSubPage = null; });
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Row(children: [
-                    const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text('견적 요청이 등록됐어요! 호스트 견적을 기다려보세요', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-                  ]),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.green,
-                  duration: const Duration(seconds: 3),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ));
-              }
-            });
-          },
+        page: NeedsFormPage(
+          category: cat,
+          prefill: prefill,
+          onSuccess: _onRequestCreated,
         ),
       ),
     );
   }
 
+  void _pushQuotePage() => _openNeeds(null);
+
+  // ✅ 요청이 올라간 직후 — 게시글/내 견적/알림에 반영하고 탐색 > 내 요청으로 이동
+  void _onRequestCreated(Map<String, String> q) {
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final catName = q['catName'] ?? '펜션';
+    final meta = catMeta(catName);
+    final budgetWon = int.tryParse(q['budget'] ?? '') ?? 0;
+    final today = DateTime.now().toString().substring(0, 10).replaceAll('-', '.');
+    final post = PostData(
+      id: 'post_new_$stamp',
+      title: q['title'] ?? '$catName 제안 요청',
+      cat: catName,
+      catEmoji: meta.emoji,
+      loc: q['region'] ?? '청주',
+      count: '${q['headcount'] ?? '-'}명',
+      budget: budgetWon > 0 ? '${budgetWon ~/ 10000}만원' : '제한 없음',
+      bidCount: 0,
+      authorName: UserSession.instance.name,
+      authorBadge: '일반',
+      detail: q['detail'] ?? '',
+      deadline: DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
+      schedule: q['schedule'],
+      tags: (q['tags'] ?? '').split(',').where((t) => t.isNotEmpty).toList(),
+      bids: <BidItem>[],
+      userId: UserSession.instance.userId,
+    );
+    kPosts.insert(0, post);
+    kMyQuotes.insert(0, {
+      'title': post.title,
+      'cat': '${meta.emoji} $catName',
+      'date': today,
+      'status': '모집중',
+      'bids': '0',
+      'budget': q['budget'] ?? '-',
+    });
+    kNotifs.insert(0, NotifItem(
+      id: 'notif_new_$stamp',
+      type: 'quote',
+      title: '요청이 올라갔어요!',
+      body: '${post.title} — 사장님들께 알림을 보냈어요. 제안이 오면 알려드릴게요.',
+      time: '방금',
+      isRead: false,
+    ));
+    postsRevision.value++;
+    _onTabTapped(1);
+    _searchPageKey.currentState?.showMine();
+    if (ApiService.isMockMode) _simulateBids(post);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Row(children: [
+          Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+          SizedBox(width: 8),
+          Expanded(child: Text('요청이 올라갔어요. 사장님 제안을 기다려보세요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+        ]),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.dark,
+        duration: const Duration(seconds: 3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ));
+    });
+  }
+
+  // 🔄 Mock 모드 전용 — 실제 서버가 붙으면 호스트가 보내는 견적이 이 역할을 한다
+  void _simulateBids(PostData post) {
+    const hosts = <String, List<String>>{
+      '펜션': ['대청호 숲속 독채', '미동산 스테이', '속리산 풀빌라'],
+      '식당': ['가경동 숯불 단체룸', '문의 장작구이', '율량동 한상'],
+      '전세버스': ['청주관광', '청원관광', '충북고속'],
+      '워크숍': ['플레이그라운드', '세미나룸 청주', '대청호 체험'],
+      '파티룸': ['율량 무드', '성안길 루프탑', '가경 노래방룸'],
+    };
+    const factors = [0.92, 0.84, 0.97];
+    const delays = [4, 9, 16];
+    final names = hosts[post.cat] ?? hosts['펜션']!;
+    final budget = parseWon(post.budget);
+    final base = budget > 0 ? budget : 500000;
+    for (var i = 0; i < 3; i++) {
+      Timer(Duration(seconds: delays[i]), () {
+        if (!mounted) return;
+        final price = ((base * factors[i]) / 1000).round() * 1000;
+        post.bids.insert(0, BidItem(
+          id: '${post.id}_bid$i',
+          hostName: names[i],
+          badge: '호스트',
+          price: won(price),
+          message: '조건 확인했어요. 인원·일정 기준으로 맞춘 견적이에요.',
+          time: '방금',
+          color: catMeta(post.cat).color,
+        ));
+        kNotifs.insert(0, NotifItem(
+          id: 'notif_${post.id}_$i',
+          type: 'quote',
+          title: '${names[i]}님이 제안을 보냈어요',
+          body: '${wonShort(price)}에 가능해요. 제안을 확인해보세요!',
+          time: '방금',
+          isRead: false,
+        ));
+        postsRevision.value++;
+      });
+    }
+  }
+
+  // ✅ 실시간 알림 — 들어오면 알림 목록에 넣고 위에서 배너를 띄운다
+  StreamSubscription<NotifItem>? _notifSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _notifSub = ApiService.incomingNotifs.stream.listen(_onIncomingNotif);
+    NotificationService.instance.start();
+  }
+
+  void _onIncomingNotif(NotifItem n) {
+    if (!mounted) return;
+    if (!kNotifs.any((e) => e.id == n.id)) {
+      setState(() => kNotifs.insert(0, n));
+    }
+    if (mutedNotiTypes.contains(n.type)) return;
+    showNotifBanner(
+      context,
+      title: n.title,
+      body: n.body,
+      onTap: () => _onTabTapped(0), // 홈 상단 종 아이콘에서 알림 목록 확인
+    );
+  }
+
   @override
   void dispose() {
+    _notifSub?.cancel();
+    NotificationService.instance.stop();
     for (final c in _scrollControllers.values) {
       c.dispose();
     }
@@ -199,18 +262,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   List<Widget> get _pages => [
     MainPage(
       key: _mainPageKey,
-      onNavigateToQuote: () {
-        if (_currentIndex == 0) {
-          _pushQuotePage(); // 이미 홈 탭 — 바로 push
-        } else {
-          _onTabTapped(0);
-          Future.microtask(() => _pushQuotePage()); // 탭 이동 후 push
-        }
-      },
+      onRequestQuote: (cat) => _openNeeds(cat),
       onNavigateToSearch: () => _onTabTapped(1),
       onNavigateToAiPick: () => _onTabTapped(2),
-      onNavigateToSearchWithCategory: _navigateToSearchWithCategory,
-      onNavigateToChat: _navigateToChat, // ✅ 홈 서비스 상세에서 채팅 연결
+      onNavigateToMyPage: () => _onTabTapped(4),
+      onNavigateToChat: _navigateToChat,
     ),
     SearchPage(
       key: _searchPageKey,
@@ -219,7 +275,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onNavigateToQuote: _pushQuotePage,
       onNavigateToChat: _navigateToChat,
     ),
-    AiPickPage(key: _aiPickPageKey, onNavigateToQuote: _pushQuotePage, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat),
+    AiPickPage(key: _aiPickPageKey, onOpenNeeds: (cat, pre) => _openNeeds(cat, prefill: pre), onBack: () => _onTabTapped(0)),
     ChatPage(
       key: _chatPageKey,
       onUnreadChanged: (count) => setState(() => _chatUnread = count),
@@ -254,7 +310,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           builder: (ctx) => AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             title: const Text('앱 종료', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            content: const Text('MT Hub를 종료할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+            content: const Text('청주 HUB를 종료할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -282,30 +338,23 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           children: _pages,
         ),
       ),
-      bottomNavigationBar: Container(
-        margin: const EdgeInsets.only(left: 16, right: 16, bottom: 24),
-        height: 72,
-        decoration: BoxDecoration(
-          color: AppColors.surface.withAlpha(240),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.border.withAlpha(153), width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primary.withAlpha(26),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _buildCustomTab(icon: Icons.roofing_rounded, label: '홈', index: 0),
-            _buildCustomTab(icon: Icons.search_rounded, label: '탐색', index: 1),
-            _buildCentralPrimaryTab(index: 2),
-            _buildCustomTab(icon: Icons.chat_bubble_outline_rounded, label: '채팅', index: 3, badgeCount: _chatUnread), // ✅ 실제 연동
-            _buildCustomTab(icon: Icons.person_outline_rounded, label: '마이', index: 4),
-          ],
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 64,
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: AppColors.border, width: 1.5)),
+          ),
+          child: Row(
+            children: [
+              _buildCustomTab(icon: Icons.home_rounded, label: '홈', index: 0),
+              _buildCustomTab(icon: Icons.receipt_long_rounded, label: '탐색', index: 1),
+              _buildCustomTab(icon: Icons.auto_awesome_rounded, label: 'AI픽', index: 2),
+              _buildCustomTab(icon: Icons.chat_bubble_rounded, label: '채팅', index: 3, badgeCount: _chatUnread),
+              _buildCustomTab(icon: Icons.person_rounded, label: '마이', index: 4),
+            ],
+          ),
         ),
       ),
       ), // Scaffold
@@ -364,51 +413,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  Widget _buildCentralPrimaryTab({required int index}) {
-    final isSelected = _currentIndex == index;
-    return GestureDetector(
-      onTap: () => _onTabTapped(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
-        padding: EdgeInsets.symmetric(horizontal: isSelected ? 20 : 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.primary3,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppColors.primary.withAlpha(76),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  )
-                ]
-              : [],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.auto_awesome, color: isSelected ? Colors.white : AppColors.primary, size: 18),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: isSelected ? 42 : 0,
-              child: ClipRRect(
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 6),
-                  child: Text(
-                    'AI픽',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // ════════════════════════════════════════════════

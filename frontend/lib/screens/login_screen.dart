@@ -139,13 +139,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 // 로고
                 RichText(
                   text: const TextSpan(
-                    text: 'MT',
+                    text: '청주',
                     style: TextStyle(fontFamily: 'Nunito', fontSize: 36, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -1),
-                    children: [TextSpan(text: 'Hub', style: TextStyle(color: AppColors.dark))],
+                    children: [TextSpan(text: ' HUB', style: TextStyle(color: AppColors.dark))],
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text('MT의 모든 것을 한 곳에서', style: TextStyle(fontSize: 15, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                const Text('조건만 올리면, 사장님이 가격을 제안해요', style: TextStyle(fontSize: 15, color: AppColors.mid, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 48),
                 const Text('로그인', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.dark)),
                 const SizedBox(height: 24),
@@ -273,30 +273,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // 카카오 — 다른 버튼들과 높이를 맞춰 축소 (원본 183x45 비율 유지)
-                    GestureDetector(
-                      onTap: () => _handleSocialLogin('kakao'),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.asset('assets/icons/kakao.png', height: 40, fit: BoxFit.fitHeight),
-                      ),
-                    ),
-                    const SizedBox(width: 20),
-                    // 네이버
+                    // 공식 심볼은 common.dart SocialIconBtn에 SVG로 내장
                     SocialIconBtn(
-                      assetPath: 'assets/icons/naver.png',
-                      shadowColor: const Color(0xFF03C75A),
+                      brand: SocialBrand.kakao,
+                      label: '카카오',
+                      onTap: () => _handleSocialLogin('kakao'),
+                    ),
+                    const SizedBox(width: 28),
+                    SocialIconBtn(
+                      brand: SocialBrand.naver,
                       label: '네이버',
                       onTap: () => _handleSocialLogin('naver'),
                     ),
                     const SizedBox(width: 28),
-                    // 구글
                     SocialIconBtn(
-                      assetPath: 'assets/icons/google.png',
-                      shadowColor: Colors.black,
+                      brand: SocialBrand.google,
                       label: 'Google',
-                      iconScale: 0.58, // 투명 배경 PNG → 흰 원 위에 로고만
-                      bgColor: Colors.white,
                       onTap: () => _handleSocialLogin('google'),
                     ),
                   ],

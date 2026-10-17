@@ -497,7 +497,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             const SizedBox(height: 16),
             const Text('예약이 확정됐어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 8),
-            const Text('호스트에게 확정 알림이 전송됐어요.\n즐거운 MT 되세요 🏕️', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            const Text('호스트에게 확정 알림이 전송됐어요.\n즐거운 모임 되세요 🏕️', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],
         ),
         actions: [
@@ -521,7 +521,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   id: 'notif_reserve_${DateTime.now().millisecondsSinceEpoch}',
                   type: 'quote',
                   title: '예약이 확정됐어요! 🎉',
-                  body: '${widget.room.hostName}과의 예약이 확정됐어요. 즐거운 MT 되세요!',
+                  body: '${widget.room.hostName}과의 예약이 확정됐어요. 즐거운 모임 되세요!',
                   time: '방금',
                   isRead: false,
                 ));

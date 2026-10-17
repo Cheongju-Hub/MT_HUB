@@ -1,0 +1,613 @@
+import 'package:flutter/material.dart';
+import '../core/theme.dart';
+import '../models/reverse_data.dart';
+import '../services/api_service.dart';
+
+// ════════════════════════════════════════════════
+// 카테고리 선택 시트 — 요청을 어느 카테고리로 올릴지 하나만 고른다
+// ════════════════════════════════════════════════
+Future<String?> showCategoryPickerSheet(BuildContext context) {
+  return showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36, height: 4,
+                decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text('어떤 제안을 받아볼까요?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
+            const SizedBox(height: 4),
+            const Text('한 번에 한 가지 카테고리만 요청할 수 있어요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid)),
+            const SizedBox(height: 14),
+            ...kCategories.map((c) => _CatPickRow(meta: c, onTap: () => Navigator.pop(ctx, c.name))),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _CatPickRow extends StatelessWidget {
+  final CatMeta meta;
+  final VoidCallback onTap;
+  const _CatPickRow({required this.meta, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Container(
+              width: 44, height: 44,
+              decoration: BoxDecoration(color: meta.tint, borderRadius: BorderRadius.circular(14)),
+              child: Icon(meta.icon, color: meta.color, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(meta.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                  const SizedBox(height: 2),
+                  Text(meta.tagline, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.light),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════
+// 조건 올리기 — 카테고리마다 다른 항목을 보여준다
+// ════════════════════════════════════════════════
+class NeedsFormPage extends StatefulWidget {
+  final String category;
+  final Map<String, dynamic>? prefill; // AI픽에서 넘어온 조건
+  final void Function(Map<String, String> newQuote) onSuccess;
+  const NeedsFormPage({super.key, required this.category, required this.onSuccess, this.prefill});
+
+  @override
+  State<NeedsFormPage> createState() => _NeedsFormPageState();
+}
+
+class _NeedsFormPageState extends State<NeedsFormPage> {
+  late final CatMeta _meta = catMeta(widget.category);
+  late final List<NeedField> _fields = needSpec(widget.category);
+  final Map<String, dynamic> _v = {};
+  final Map<String, TextEditingController> _tc = {};
+  final _noteCtrl = TextEditingController();
+  bool _showValidation = false;
+  bool _submitting = false;
+
+  static const _toggleTag = {'bbq': '바베큐', 'room': '단독 룸', 'alcohol': '주류 가능'};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final f in _fields) {
+      switch (f.type) {
+        case NeedType.date:
+          _v[f.key] = null;
+          break;
+        case NeedType.text:
+          _tc[f.key] = TextEditingController();
+          break;
+        case NeedType.slider:
+          _v[f.key] = f.initial;
+          break;
+        case NeedType.single:
+          _v[f.key] = f.options[_clampInt(f.initial, 0, f.options.length - 1)];
+          break;
+        case NeedType.multi:
+          _v[f.key] = <String>[];
+          break;
+        case NeedType.toggle:
+          _v[f.key] = false;
+          break;
+      }
+    }
+    final pre = widget.prefill;
+    if (pre != null) {
+      for (final f in _fields) {
+        if (!pre.containsKey(f.key)) continue;
+        final val = pre[f.key];
+        switch (f.type) {
+          case NeedType.date:
+            if (val is DateTime) _v[f.key] = val;
+            break;
+          case NeedType.text:
+            if (val is String) _tc[f.key]!.text = val;
+            break;
+          case NeedType.slider:
+            if (val is int) _v[f.key] = _snap(f, val);
+            break;
+          case NeedType.single:
+            if (val is String && f.options.contains(val)) _v[f.key] = val;
+            break;
+          case NeedType.multi:
+            if (val is List) {
+              _v[f.key] = val.whereType<String>().where((o) => f.options.contains(o)).toList();
+            }
+            break;
+          case NeedType.toggle:
+            if (val is bool) _v[f.key] = val;
+            break;
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _tc.values) {
+      c.dispose();
+    }
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  int _clampInt(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
+
+  int _snap(NeedField f, int v) {
+    final c = _clampInt(v, f.min, f.max);
+    final steps = ((c - f.min) / f.step).round();
+    return _clampInt(f.min + steps * f.step, f.min, f.max);
+  }
+
+  String _fmtDate(DateTime d) {
+    const w = ['월', '화', '수', '목', '금', '토', '일'];
+    final m = d.month.toString().padLeft(2, '0');
+    final day = d.day.toString().padLeft(2, '0');
+    return '${d.year}.$m.$day (${w[d.weekday - 1]})';
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: (_v['date'] as DateTime?) ?? now.add(const Duration(days: 7)),
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (picked != null && mounted) setState(() => _v['date'] = picked);
+  }
+
+  void _warn(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg, style: const TextStyle(fontWeight: FontWeight.w700)),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.orange,
+      duration: const Duration(seconds: 2),
+    ));
+  }
+
+  int get _people => (_v['people'] as int?) ?? 1;
+
+  NeedField get _budgetField => _fields.firstWhere((f) => f.key == 'budget');
+
+  /// 예산 총액(만원) — 1인 기준이면 인원수를 곱한다
+  int get _budgetTotalMan {
+    final b = (_v['budget'] as int?) ?? 0;
+    return _budgetField.perPerson ? b * _people : b;
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    for (final f in _fields) {
+      if (f.type == NeedType.date && _v[f.key] == null) {
+        setState(() => _showValidation = true);
+        _warn('${f.label}을(를) 선택해주세요');
+        return;
+      }
+      if (f.type == NeedType.text && _tc[f.key]!.text.trim().isEmpty) {
+        setState(() => _showValidation = true);
+        _warn('${f.label}을(를) 입력해주세요');
+        return;
+      }
+    }
+
+    final date = _v['date'] as DateTime;
+    final tags = <String>['$_people명'];
+    final lines = <String>[];
+
+    for (final f in _fields) {
+      switch (f.type) {
+        case NeedType.date:
+          lines.add('${f.label}: ${_fmtDate(date)}');
+          break;
+        case NeedType.text:
+          lines.add('${f.label}: ${_tc[f.key]!.text.trim()}');
+          break;
+        case NeedType.slider:
+          if (f.key == 'budget') {
+            final suffix = f.perPerson ? ' (1인 ${_v[f.key]}만원, 총 $_budgetTotalMan만원)' : '';
+            lines.add('${f.label}: ${f.hint ?? ''} ${_v[f.key]}만원 이하$suffix'.replaceAll('  ', ' '));
+          } else {
+            lines.add('${f.label}: ${_v[f.key]}${f.unit}');
+          }
+          break;
+        case NeedType.single:
+          final s = _v[f.key] as String;
+          lines.add('${f.label}: $s');
+          if (f.key != 'region' && f.key != 'time' && f.key != 'start') tags.add(s);
+          break;
+        case NeedType.multi:
+          final picked = (_v[f.key] as List).cast<String>();
+          if (picked.isNotEmpty) {
+            lines.add('${f.label}: ${picked.join(', ')}');
+            tags.addAll(picked);
+          }
+          break;
+        case NeedType.toggle:
+          if (_v[f.key] == true) {
+            lines.add(f.label);
+            final t = _toggleTag[f.key];
+            if (t != null) tags.insert(1, t);
+          }
+          break;
+      }
+    }
+    final note = _noteCtrl.text.trim();
+    if (note.isNotEmpty) lines.add('추가 요청: $note');
+
+    // 지역 — 버스는 출발지 → 도착지
+    String region = '청주';
+    if (widget.category == '전세버스') {
+      region = '${_tc['from']!.text.trim()} → ${_tc['to']!.text.trim()}';
+    } else if (_v['region'] is String) {
+      region = _v['region'] as String;
+    }
+
+    final title = widget.category == '전세버스'
+        ? '$region $_people명 전세버스'
+        : '$_people명 ${widget.category} 찾아요';
+    final budgetWon = (_budgetTotalMan * 10000).toString();
+    final iso = date.toIso8601String().split('T').first;
+    final detail = lines.join('\n');
+
+    setState(() => _submitting = true);
+    try {
+      await ApiService.createPost({
+        'title': title,
+        'cat': widget.category,
+        'region': region,
+        'headcount': '$_people',
+        'budget': budgetWon,
+        'startDateIso': iso,
+        'endDateIso': iso,
+        'detail': detail,
+      });
+    } catch (_) {
+      // 등록 실패해도 로컬 목록에는 추가한다 (기존 견적 요청 화면과 동일한 동작)
+    }
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    widget.onSuccess({
+      'title': title,
+      'catName': widget.category,
+      'region': region,
+      'headcount': '$_people',
+      'budget': budgetWon,
+      'schedule': _fmtDate(date),
+      'detail': detail,
+      'tags': tags.take(8).join(','),
+    });
+  }
+
+  // ── 위젯 조각 ───────────────────────────────
+  Widget _section({required String label, String? hint, Widget? trailing, required Widget child}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              if (hint != null) ...[
+                const SizedBox(width: 8),
+                Text(hint, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.light)),
+              ],
+              const Spacer(),
+              ?trailing,
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, bool on, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? _meta.color : AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? _meta.color : AppColors.border, width: 1.5),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(fontSize: 13, fontWeight: on ? FontWeight.w900 : FontWeight.w700, color: on ? Colors.white : AppColors.dark),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildField(NeedField f) {
+    switch (f.type) {
+      case NeedType.date:
+        final d = _v[f.key] as DateTime?;
+        final error = _showValidation && d == null;
+        return _section(
+          label: f.label,
+          child: GestureDetector(
+            onTap: _pickDate,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: error ? AppColors.orange : AppColors.border, width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.event_rounded, size: 20, color: d == null ? AppColors.light : _meta.color),
+                  const SizedBox(width: 10),
+                  Text(
+                    d == null ? '날짜를 선택해주세요' : _fmtDate(d),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: d == null ? AppColors.light : AppColors.dark),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+      case NeedType.text:
+        final empty = _showValidation && _tc[f.key]!.text.trim().isEmpty;
+        return _section(
+          label: f.label,
+          child: TextField(
+            controller: _tc[f.key],
+            onChanged: (_) {
+              if (_showValidation) setState(() {});
+            },
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dark),
+            decoration: InputDecoration(
+              hintText: f.hint,
+              hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.light),
+              filled: true,
+              fillColor: AppColors.surface,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: empty ? AppColors.orange : AppColors.border, width: 1.5),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _meta.color, width: 2),
+              ),
+            ),
+          ),
+        );
+
+      case NeedType.slider:
+        final val = (_v[f.key] as int?) ?? f.initial;
+        final isBudget = f.key == 'budget';
+        final valueText = isBudget ? '$val${f.unit} 이하' : '$val${f.unit}';
+        return _section(
+          label: f.label,
+          hint: f.hint,
+          trailing: Text(valueText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _meta.color, letterSpacing: -0.5)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: _meta.color,
+                  thumbColor: _meta.color,
+                  overlayColor: _meta.color.a12,
+                  inactiveTrackColor: AppColors.border,
+                ),
+                child: Slider(
+                  value: val.toDouble(),
+                  min: f.min.toDouble(),
+                  max: f.max.toDouble(),
+                  divisions: (f.max - f.min) ~/ f.step,
+                  onChanged: (d) => setState(() => _v[f.key] = _snap(f, d.round())),
+                ),
+              ),
+              if (isBudget && f.perPerson)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text('$_people명 기준 총 $_budgetTotalMan만원 이하',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                ),
+            ],
+          ),
+        );
+
+      case NeedType.single:
+        return _section(
+          label: f.label,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: f.options.map((o) => _chip(o, _v[f.key] == o, () => setState(() => _v[f.key] = o))).toList(),
+          ),
+        );
+
+      case NeedType.multi:
+        final picked = (_v[f.key] as List).cast<String>();
+        return _section(
+          label: f.label,
+          hint: '여러 개 선택',
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: f.options.map((o) {
+              final on = picked.contains(o);
+              return _chip(o, on, () {
+                setState(() {
+                  final next = List<String>.from(picked);
+                  if (on) {
+                    next.remove(o);
+                  } else {
+                    next.add(o);
+                  }
+                  _v[f.key] = next;
+                });
+              });
+            }).toList(),
+          ),
+        );
+
+      case NeedType.toggle:
+        final on = _v[f.key] == true;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Row(
+            children: [
+              Expanded(child: Text(f.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark))),
+              Switch(
+                value: on,
+                activeTrackColor: _meta.color,
+                onChanged: (b) => setState(() => _v[f.key] = b),
+              ),
+            ],
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = statsFor(widget.category);
+    return Scaffold(
+      backgroundColor: AppColors.bg,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft,
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.dark),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40, height: 40,
+                        decoration: BoxDecoration(color: _meta.tint, borderRadius: BorderRadius.circular(12)),
+                        child: Icon(_meta.icon, color: _meta.color, size: 22),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(_meta.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _meta.color)),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('조건을 고르면\n사장님들이 가격을 제안해요',
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.25, letterSpacing: -1)),
+                  const SizedBox(height: 28),
+                  ..._fields.map(_buildField),
+                  _section(
+                    label: '추가로 전할 말',
+                    hint: '선택',
+                    child: TextField(
+                      controller: _noteCtrl,
+                      maxLines: 3,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.dark),
+                      decoration: InputDecoration(
+                        hintText: '예) 늦은 체크아웃이면 좋아요',
+                        hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.light),
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        contentPadding: const EdgeInsets.all(16),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: _meta.color, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border, width: 1.5)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Text('청주 평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                      const SizedBox(width: 8),
+                      Text(won(stats.avg), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                      const SizedBox(width: 6),
+                      Text(stats.unitLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: _submitting ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _meta.color,
+                        disabledBackgroundColor: _meta.color.a50,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: _submitting
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                          : const Text('사장님들께 제안 요청하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
