@@ -120,8 +120,13 @@ class _MainPageState extends State<MainPage> {
           ..addAll(results[4] as List<NotifItem>);
       });
       postsRevision.value++;
-    } catch (_) {
-      // 홈 화면은 데이터 없이도 동작한다
+    } catch (e) {
+      // 화면은 이전 데이터로 계속 동작하되, 불러오지 못했다는 사실은 알린다
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('데이터를 불러오지 못했어요. ${ApiService.errorMessage(e, fallback: '네트워크 상태를 확인해주세요.')}'),
+        action: SnackBarAction(label: '다시 시도', onPressed: _fetchHomeData),
+      ));
     }
     await _loadReservations();
   }

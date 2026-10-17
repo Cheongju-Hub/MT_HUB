@@ -243,15 +243,16 @@ class ApiService {
 
   static String _isoDate(DateTime d) => d.toIso8601String().split('T').first;
 
-  // ── 카테고리 매핑 (백엔드 지원: ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC) ──
+  // ── 카테고리 매핑 (백엔드 지원: PENSION/CHARTER_BUS/RESTAURANT/WORKSHOP/PARTY_ROOM) ──
+  // [로컬 패치] 백엔드 enum이 새 5종으로 바뀌어서 전송 값을 맞춤
   static const _categoryToBackend = {
-    '펜션': 'ACCOMMODATION',
-    '식당': 'CATERING',
-    '전세버스': 'BUS',
-    '워크숍': 'EQUIPMENT',
-    '파티룸': 'ETC',
+    '펜션': 'PENSION',
+    '식당': 'RESTAURANT',
+    '전세버스': 'CHARTER_BUS',
+    '워크숍': 'WORKSHOP',
+    '파티룸': 'PARTY_ROOM',
     // 이전 화면에서 전달될 수 있는 값도 호환
-    '숙소': 'ACCOMMODATION', '버스': 'BUS', '장비': 'EQUIPMENT', '케이터링': 'CATERING',
+    '숙소': 'PENSION', '버스': 'CHARTER_BUS', '케이터링': 'RESTAURANT',
   };
   // 백엔드의 현재 enum은 기존 5종(ACCOMMODATION/BUS/EQUIPMENT/CATERING/ETC)을 유지.
   // 사용자에게는 SPACE HUB의 5개 서비스 카테고리로 노출한다.
@@ -510,12 +511,9 @@ class ApiService {
   // ── 게시글 + 입찰(견적) ─────────────────────────
   static Future<List<PostData>> fetchPosts() async {
     if (isMockMode) return List<PostData>.unmodifiable(_mockPosts);
-    try {
-      final list = await _request('GET', '/posts') as List<dynamic>;
-      return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
-    } catch (_) {
-      return [];
-    }
+    // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음
+    final list = await _request('GET', '/posts') as List<dynamic>;
+    return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
 
   static Future<PostData> _toPostData(Map<String, dynamic> m) async {
@@ -566,11 +564,11 @@ class ApiService {
     );
   }
 
-  static Future<PostData?> createPost(Map<String, String> data) async {
+  /// 게시글 등록 — 실패하면 예외를 그대로 던진다 (호출부가 사용자에게 알려야 함. 조용히 삼키면 서버에는 없는데 내 화면에만 보이는 글이 생김)
+  static Future<PostData> createPost(Map<String, String> data) async {
     final startDate = data['startDateIso'];
     final endDate = data['endDateIso'];
-    try {
-      final created = await _request('POST', '/posts', body: {
+    final created = await _request('POST', '/posts', body: {
         'title': data['title'],
         'content': data['detail'] ?? '',
         'region': data['region'],
@@ -578,14 +576,14 @@ class ApiService {
         'endDate': ?endDate,
         'headcount': int.tryParse(data['headcount'] ?? '') ?? 1,
         'budget': int.tryParse(data['budget'] ?? '') ?? 0,
-        'category': _categoryToBackend[data['cat']] ?? 'ETC',
+        'category': _categoryToBackend[data['cat']] ?? 'PARTY_ROOM',
       }) as Map<String, dynamic>;
-      return await _toPostData(created);
-    } catch (_) {
-      // 게시글 등록 실패 — 호출부(QuotePage)에서 로컬 목록에는 계속 추가되므로 조용히 무시
-      return null;
-    }
+    return await _toPostData(created);
   }
+
+  /// 예외를 사용자에게 보여줄 문장으로 바꾼다 (서버가 준 message 우선, 네트워크 오류 등은 기본 문구)
+  static String errorMessage(Object e, {String fallback = '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.'}) =>
+      e is ApiException ? e.message : fallback;
 
   /// 게시글 작성자가 특정 견적을 수락 — 백엔드가 자동으로 채팅방 생성 + 게시글 마감
   static Future<void> acceptQuote(String quoteId) async {
@@ -819,7 +817,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'ETC',
+        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
       }) as Map<String, dynamic>;
       return data['serviceId'].toString();
     } catch (_) {
@@ -839,7 +837,7 @@ class ApiService {
         'title': title,
         'description': description,
         'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'ETC',
+        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
       });
       return true;
     } catch (_) {

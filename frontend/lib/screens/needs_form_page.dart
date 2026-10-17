@@ -285,7 +285,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
 
     setState(() => _submitting = true);
     try {
-      await ApiService.createPost({
+      if (!ApiService.isMockMode) {
+        await ApiService.createPost({
         'title': title,
         'cat': widget.category,
         'region': region,
@@ -295,8 +296,17 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         'endDateIso': iso,
         'detail': detail,
       });
-    } catch (_) {
-      // 등록 실패해도 로컬 목록에는 추가한다 (기존 견적 요청 화면과 동일한 동작)
+      }
+    } catch (e) {
+      // 서버에 저장되지 않았으면 성공 처리하지 않는다 (내 화면에만 보이는 글이 생기지 않게)
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('요청 등록에 실패했어요. ${ApiService.errorMessage(e)}'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+      ));
+      return;
     }
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);

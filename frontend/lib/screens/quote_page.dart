@@ -211,7 +211,10 @@ class _QuotePageState extends State<QuotePage> {
                           setState(() => currentStep++);
                         } else {
                           // ✅ ApiService.createPost 실연동 — 백엔드는 ISO(yyyy-MM-dd) 날짜 필요
-                          await ApiService.createPost({
+                          // 실패하면 사용자에게 알리고 여기서 멈춘다 (임시저장도 지우지 않음)
+                          try {
+                            if (!ApiService.isMockMode) {
+                              await ApiService.createPost({
                             'title': _titleCtrl.text.trim(),
                             'cat': selectedGridCat,
                             'region': _selectedRegion,
@@ -223,6 +226,17 @@ class _QuotePageState extends State<QuotePage> {
                             if (_endDate != null) 'endDateIso': _endDate!.toIso8601String().split('T').first,
                             'detail': _detailCtrl.text.trim(),
                           });
+                            }
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text('게시글 등록에 실패했어요. ${ApiService.errorMessage(e)}'),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: AppColors.orange,
+                              duration: const Duration(seconds: 3),
+                            ));
+                            return;
+                          }
                           await ApiService.deleteDraft();
                           if (mounted) setState(() => isSubmitted = true);
                         }
