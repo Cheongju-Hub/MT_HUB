@@ -71,21 +71,51 @@ class CategoryMatchingIntegrationTest {
     }
 
     @Test
-    void 옛_카테고리_값은_모든_입력_경로에서_거부된다() throws Exception {
+    void 알_수_없는_카테고리_값은_모든_입력_경로에서_거부된다() throws Exception {
+        mockMvc.perform(auth(post("/api/services"), hostToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "x", "category", "NO_SUCH_CATEGORY"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "x", "content", "y", "category", "NO_SUCH_CATEGORY"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(auth(put("/api/post-drafts/me"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "x", "category", "NO_SUCH_CATEGORY"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    // 옛 값을 보내면 조용히 넘어가지 않고 400 + 사용 가능한 값을 알려줘야 클라이언트가 계약 불일치를 바로 알 수 있음
+    @Test
+    void 옛_카테고리_값은_거부되고_사용_가능한_값을_알려준다() throws Exception {
         for (String oldValue : List.of("ACCOMMODATION", "BUS", "EQUIPMENT", "CATERING", "ETC")) {
-            mockMvc.perform(auth(post("/api/services"), hostToken)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(json(Map.of("title", "x", "category", oldValue))))
-                    .andExpect(status().isBadRequest());
-            mockMvc.perform(auth(post("/api/posts"), guestToken)
+            String body = mockMvc.perform(auth(post("/api/posts"), guestToken)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(json(Map.of("title", "x", "content", "y", "category", oldValue))))
-                    .andExpect(status().isBadRequest());
-            mockMvc.perform(auth(put("/api/post-drafts/me"), guestToken)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(json(Map.of("title", "x", "category", oldValue))))
-                    .andExpect(status().isBadRequest());
+                    .andExpect(status().isBadRequest())
+                    .andReturn().getResponse().getContentAsString();
+            String message = JsonPath.read(body, "$.message");
+            assertThat(message).contains("category", oldValue, "PENSION", "CHARTER_BUS", "RESTAURANT", "WORKSHOP", "PARTY_ROOM");
         }
+    }
+
+    // 다른 계정이 목록을 조회했을 때 글이 보여야 함 (배포 환경에서 보고된 증상 재현)
+    @Test
+    void 다른_계정에서도_등록한_견적_요청_글이_목록에_보인다() throws Exception {
+        String post = mockMvc.perform(auth(post("/api/posts"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("title", "공개 글 확인", "content", "내용", "category", "PENSION"))))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        int postId = JsonPath.read(post, "$.data.postId");
+
+        String otherToken = signupAndLogin("it-other-" + System.nanoTime() + "@test.com");
+        String list = mockMvc.perform(auth(get("/api/posts"), otherToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(JsonPath.<List<Integer>>read(list, "$.data[*].postId")).contains(postId);
     }
 
     @Test
