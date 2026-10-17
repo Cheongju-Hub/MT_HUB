@@ -6,7 +6,6 @@ import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/auth_kit.dart' show MarkerText;
-import 'ai_pick_page.dart' show aiPickDraft;
 import 'notification_page.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
@@ -25,6 +24,7 @@ class MainPage extends StatefulWidget {
   final VoidCallback onNavigateToAiPick;
   final VoidCallback onNavigateToMyPage;
   final VoidCallback? onOpenReservations; // 마이 > 예약 내역 (결제하기)
+  final ValueChanged<String>? onSearch; // 검색창 → 탐색 > 서비스 예약 검색 결과
   final void Function(String hostName)? onNavigateToChat;
   const MainPage({
     super.key,
@@ -33,6 +33,7 @@ class MainPage extends StatefulWidget {
     required this.onNavigateToAiPick,
     required this.onNavigateToMyPage,
     this.onOpenReservations,
+    this.onSearch,
     this.onNavigateToChat,
   });
 
@@ -65,13 +66,8 @@ class _MainPageState extends State<MainPage> {
   bool _scrolled = false;
   int get _notifUnread => kNotifs.where((n) => !n.isRead && !mutedNotiTypes.contains(n.type)).length;
 
-  static const _askExamples = [
-    '30명 회식, 1인 3만원',
-    '1박 단체 펜션 바베큐',
-    '45인승 버스 왕복',
-    '12명 파티룸 4시간',
-    '워크숍 장소+진행',
-  ];
+  // 검색창이 비어 있을 때 돌아가며 보여줄 검색 예시
+  static const _searchExamples = ['가평 독채 펜션', '45인승 전세버스', '바베큐 되는 곳', '청주 파티룸', '단체 회식'];
 
   void _onRevision() {
     if (mounted) setState(() {});
@@ -324,14 +320,29 @@ class _MainPageState extends State<MainPage> {
                 children: [
                   Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _buildGreeting(tasks)),
                   const SizedBox(height: 18),
+                  // 검색창 — 서비스명·지역으로 검색 → 탐색 > 서비스 예약 결과
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _AskBar(
-                      examples: _askExamples,
-                      onTap: (example) {
-                        aiPickDraft.value = example;
-                        widget.onNavigateToAiPick();
-                      },
+                    child: _HomeSearchBar(
+                      examples: _searchExamples,
+                      onSubmit: (q) => widget.onSearch?.call(q),
+                    ),
+                  ),
+                  // AI 픽 입구는 작게 남긴다
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: GestureDetector(
+                      onTap: widget.onNavigateToAiPick,
+                      behavior: HitTestBehavior.opaque,
+                      child: const Row(
+                        children: [
+                          Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
+                          SizedBox(width: 5),
+                          Text('말하듯 적고 싶다면 ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid)),
+                          Text('AI 픽으로 찾기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                          Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
+                        ],
+                      ),
                     ),
                   ),
                   const Padding(
@@ -1179,103 +1190,124 @@ class _DashPainter extends CustomPainter {
 }
 
 
-/// AI 검색바 — 예시 문장이 한 글자씩 써졌다 지워지며 바뀐다. 누르면 지금 문장을 들고 AI 픽으로
-class _AskBar extends StatefulWidget {
+/// 홈 검색창 — 비어 있으면 검색 예시가 3초마다 위로 넘어가며 바뀐다. 입력 후 검색 → 탐색 > 서비스 예약
+class _HomeSearchBar extends StatefulWidget {
   final List<String> examples;
-  final ValueChanged<String> onTap;
-  const _AskBar({required this.examples, required this.onTap});
+  final ValueChanged<String> onSubmit;
+  const _HomeSearchBar({required this.examples, required this.onSubmit});
 
   @override
-  State<_AskBar> createState() => _AskBarState();
+  State<_HomeSearchBar> createState() => _HomeSearchBarState();
 }
 
-class _AskBarState extends State<_AskBar> {
+class _HomeSearchBarState extends State<_HomeSearchBar> {
+  final _ctrl = TextEditingController();
+  final _focus = FocusNode();
   int _i = 0;
-  int _len = 0;
-  bool _deleting = false;
   Timer? _timer;
-
-  String get _full => widget.examples[_i % widget.examples.length];
 
   @override
   void initState() {
     super.initState();
-    _tick();
-  }
-
-  // 타자 효과: 한 글자씩 쓰고 → 1.6초 멈춤 → 빠르게 지우고 → 다음 문장
-  void _tick() {
-    Duration next;
-    if (!_deleting) {
-      if (_len < _full.characters.length) {
-        _len++;
-        next = const Duration(milliseconds: 70);
-      } else {
-        _deleting = true;
-        next = const Duration(milliseconds: 1600);
-      }
-    } else {
-      if (_len > 0) {
-        _len--;
-        next = const Duration(milliseconds: 28);
-      } else {
-        _deleting = false;
-        _i++;
-        next = const Duration(milliseconds: 260);
-      }
-    }
-    if (mounted) setState(() {});
-    _timer = Timer(next, _tick);
+    _focus.addListener(() => setState(() {}));
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted && _ctrl.text.isEmpty && !_focus.hasFocus) setState(() => _i++);
+    });
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _submit() {
+    final q = _ctrl.text.trim();
+    _focus.unfocus();
+    _ctrl.clear();
+    widget.onSubmit(q);
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = _full.characters.take(_len).toString();
-    return _Pressable(
-      onTap: () => widget.onTap(_full),
-      child: Container(
-        height: 58,
-        padding: const EdgeInsets.fromLTRB(16, 0, 7, 0),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.primary.withAlpha(70), width: 1.5),
-          boxShadow: [BoxShadow(color: AppColors.primary.withAlpha(22), blurRadius: 18, offset: const Offset(0, 6))],
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.auto_awesome, size: 18, color: AppColors.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(shown, maxLines: 1, overflow: TextOverflow.clip,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.dark)),
+    final on = _focus.hasFocus;
+    final example = widget.examples[_i % widget.examples.length];
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      height: 58,
+      padding: const EdgeInsets.fromLTRB(18, 0, 7, 0),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: on ? AppColors.primary : AppColors.border, width: on ? 2 : 1.5),
+        boxShadow: [
+          BoxShadow(color: (on ? AppColors.primary : AppColors.dark).withAlpha(on ? 30 : 12), blurRadius: 18, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded, size: 22, color: on ? AppColors.primary : AppColors.dark),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                // 비어 있을 때만 — 돌아가는 검색 예시
+                if (_ctrl.text.isEmpty)
+                  IgnorePointer(
+                    child: ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 380),
+                        transitionBuilder: (child, anim) {
+                          final incoming = child.key == ValueKey(_i);
+                          return SlideTransition(
+                            position: Tween(begin: Offset(0, incoming ? 0.8 : -0.8), end: Offset.zero).animate(anim),
+                            child: FadeTransition(opacity: anim, child: child),
+                          );
+                        },
+                        child: Align(
+                          key: ValueKey(_i),
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(
+                              text: example,
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.mid),
+                              children: const [TextSpan(text: '  검색해보세요', style: TextStyle(fontWeight: FontWeight.w400, color: AppColors.light))],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 15),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  // 입력 커서
-                  Container(width: 2, height: 18, margin: const EdgeInsets.only(left: 2), color: AppColors.primary),
-                ],
-              ),
+                TextField(
+                  controller: _ctrl,
+                  focusNode: _focus,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _submit(),
+                  textInputAction: TextInputAction.search,
+                  cursorColor: AppColors.primary,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.dark),
+                  decoration: const InputDecoration(border: InputBorder.none, isDense: true),
+                ),
+              ],
             ),
-            Container(
+          ),
+          _Pressable(
+            onTap: _submit,
+            child: Container(
               height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(13)),
-              child: const Row(
-                children: [
-                  Text('AI로 찾기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.white)),
-                ],
-              ),
+              alignment: Alignment.center,
+              child: const Text('검색', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

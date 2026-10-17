@@ -278,6 +278,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onNavigateToAiPick: () => _onTabTapped(2),
       onNavigateToMyPage: () => _onTabTapped(4),
       onOpenReservations: () => _openMySubPage('reservations'),
+      onSearch: (q) {
+        _onTabTapped(1);
+        _searchPageKey.currentState?.updateCategory('전체', query: q, mode: 'services');
+      },
       onNavigateToChat: _navigateToChat,
     ),
     SearchPage(
