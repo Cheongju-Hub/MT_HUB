@@ -18,14 +18,10 @@ public final class RegionMatcher {
             Map.entry("제주특별자치도", "제주"));
     private static final Pattern SUFFIX = Pattern.compile("(특별자치도|특별자치시|특별시|광역시|도|시|군|구)$");
     private static final Pattern ALTERNATIVE_SEPARATOR = Pattern.compile("[·|,/]");
-    private static final List<String> SOFT_WORDS = List.of("근교", "근처", "인근", "주변");
+    // "대전 근처", "청주·충북 근교"의 근처/근교는 지역 이름이 아니라서 비교할 때 뺀다 (그래도 그 지역 이름으로는 정확히 비교한다)
+    private static final List<String> NEARBY_WORDS = List.of("근교", "근처", "인근", "주변");
 
     private RegionMatcher() {
-    }
-
-    /** "대전 근처", "청주·충북 근교"처럼 정확히 그 지역이 아니어도 된다는 뜻의 표현이 들어 있는지 */
-    public static boolean isSoft(String text) {
-        return text != null && SOFT_WORDS.stream().anyMatch(text::contains);
     }
 
     /** wanted(원하는 지역) 가 actual(서비스 지역) 과 같은 곳인지. wanted 에 비교할 말이 없으면 조건 없음으로 보고 true */
@@ -44,8 +40,8 @@ public final class RegionMatcher {
     // 후보 하나에서 가장 구체적인 말 (마지막 단어, 근교/근처 같은 표현은 뺀다)
     private static String specificKey(String alternative) {
         String cleaned = alternative;
-        for (String soft : SOFT_WORDS) {
-            cleaned = cleaned.replace(soft, "");
+        for (String nearby : NEARBY_WORDS) {
+            cleaned = cleaned.replace(nearby, "");
         }
         String[] words = cleaned.trim().split("\\s+");
         return normalize(words[words.length - 1]);

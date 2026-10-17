@@ -179,8 +179,8 @@ class MatchServiceTest {
     }
 
     @Test
-    void search_withSoftRegionExpression_keepsOtherRegionsButRanksTheRegionFirst() {
-        // "근처", "근교"는 정확히 그 지역이 아니어도 된다는 뜻이라 걸러내지 않고 점수로만 반영
+    void search_withNearbyExpression_stillExcludesOtherRegions() {
+        // "대전 근처"라고 해도 지역은 만족하지 못하면 무조건 제외 (넓혀서 보여주지 않음)
         ParsedCriteria criteria = new ParsedCriteria(
                 "대전", null, null, null, null, null, PostCategory.PENSION, null, List.of()
         );
@@ -195,9 +195,8 @@ class MatchServiceTest {
 
         MatchSearchResponse response = matchService.search(1L, "대전 근처 펜션");
 
-        assertThat(response.results()).extracting("serviceId").containsExactly(1L, 2L);
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L);
         assertThat(response.results().get(0).matchedKeywords()).contains("대전");
-        assertThat(response.results().get(1).missedKeywords()).contains("대전");
     }
 
     @Test

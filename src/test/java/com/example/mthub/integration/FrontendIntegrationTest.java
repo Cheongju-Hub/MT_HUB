@@ -263,20 +263,31 @@ class FrontendIntegrationTest {
     }
 
     @Test
-    void AI_픽_근처_같은_표현은_지역을_걸러내지_않고_일치_키워드에서만_구분한다() throws Exception {
+    void AI_픽_지역이나_날짜를_만족하지_못하면_근처_표현이_있어도_무조건_제외한다() throws Exception {
         long gapyeong = createService(hostToken, "FE 가평 펜션", "PENSION", "경기 가평군");
-        addOption(gapyeong, "독채", 250_000, 20);
+        long gapyeongOption = addOption(gapyeong, "독채", 250_000, 20);
         given(openAiMatchParser.isAvailable()).willReturn(true);
+
+        // 지역: "가평 근처"라고 해도 가평이 아닌 서비스(충북 청주 펜션)는 제외
         given(openAiMatchParser.parse(any())).willReturn(new ParsedCriteria(
                 "가평", null, null, null, null, null, PostCategory.PENSION, null, List.of()));
-
-        String res = aiPick("/api/ai-pick/matches", guestToken,
+        String byRegion = aiPick("/api/ai-pick/matches", guestToken,
                 Map.of("query", "가평 근처 펜션", "conditions", Map.of()));
+        List<Integer> regionIds = JsonPath.read(byRegion, "$.data[*].serviceId");
+        assertThat(regionIds).contains((int) gapyeong).doesNotContain((int) pensionId);
 
-        List<Integer> ids = JsonPath.read(res, "$.data[*].serviceId");
-        assertThat(ids).contains((int) gapyeong, (int) pensionId);
-        assertThat(JsonPath.<List<List<String>>>read(res, "$.data[?(@.serviceId==" + pensionId + ")].missedKeywords").get(0))
-                .contains("가평"); // 청주 펜션은 지역이 달라 가평이 빠진 키워드로 나옴
+        // 날짜: 지역이 맞아도 그 기간에 예약이 차 있으면 제외
+        mockMvc.perform(auth(post("/api/reservations"), guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(Map.of("optionId", gapyeongOption, "startDate", START.toString(),
+                                "endDate", END.toString(), "headcount", 10))))
+                .andExpect(status().is2xxSuccessful());
+        given(openAiMatchParser.parse(any())).willReturn(new ParsedCriteria(
+                "가평", START, END, 10, null, null, PostCategory.PENSION, null, List.of()));
+        String byDate = aiPick("/api/ai-pick/matches", guestToken,
+                Map.of("query", "가평 펜션 12월 20일", "conditions", Map.of()));
+        List<Integer> dateIds = JsonPath.read(byDate, "$.data[*].serviceId");
+        assertThat(dateIds).doesNotContain((int) gapyeong);
     }
 
     @Test

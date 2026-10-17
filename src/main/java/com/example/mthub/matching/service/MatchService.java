@@ -80,7 +80,7 @@ public class MatchService {
         List<HostService> candidates = hostServiceRepository.findAll().stream()
                 .filter(hs -> !hs.getOptions().isEmpty())
                 .filter(hs -> criteria.matchesCategory(hs.getCategory()))
-                .filter(hs -> regionAllowed(hs, criteria, query))
+                .filter(hs -> regionAllowed(hs, criteria))
                 .toList();
         Map<Long, List<Reservation>> activeByOption = findActiveReservationsByOption(candidates, criteria);
 
@@ -176,12 +176,11 @@ public class MatchService {
         return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount(), keywords);
     }
 
-    // ✅ 지역을 말했다면 그 지역의 서비스만 후보로 남긴다 (카테고리, 날짜처럼 통과/탈락).
-    // 다만 "대전 근처", "충북 근교"처럼 정확히 그 지역이 아니어도 된다는 표현이면 점수로만 반영한다
-    private boolean regionAllowed(HostService hs, ParsedCriteria criteria, String query) {
+    // ✅ 지역을 말했다면 그 지역의 서비스만 후보로 남긴다 — 카테고리, 날짜(이용 가능 여부)와 같이 만족하지 못하면 무조건 제외
+    // ("대전 근처"처럼 말해도 대전이라는 지역 이름으로만 비교하고, 서비스 지역이 비어 있으면 확인할 수 없으니 제외)
+    private boolean regionAllowed(HostService hs, ParsedCriteria criteria) {
         String region = criteria.region();
         if (region == null || region.isBlank()) return true;
-        if (RegionMatcher.isSoft(region) || RegionMatcher.isSoft(query)) return true;
         return RegionMatcher.matches(region, hs.getRegion());
     }
 

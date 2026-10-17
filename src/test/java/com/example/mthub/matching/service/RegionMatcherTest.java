@@ -71,11 +71,13 @@ class RegionMatcherTest {
     }
 
     @Test
-    void 근처_근교_같은_표현은_느슨한_지역으로_본다() {
-        assertThat(RegionMatcher.isSoft("대전 근처")).isTrue();
-        assertThat(RegionMatcher.isSoft("청주·충북 근교")).isTrue();
-        assertThat(RegionMatcher.isSoft("서울 인근 펜션")).isTrue();
-        assertThat(RegionMatcher.isSoft("가평 펜션")).isFalse();
-        assertThat(RegionMatcher.isSoft(null)).isFalse();
+    void 근처_근교_같은_표현을_붙여도_그_지역_이름으로만_정확히_비교한다() {
+        // "대전 근처"라고 해도 다른 지역까지 넓혀 주지 않는다 (지역을 만족하지 못하면 제외)
+        assertThat(RegionMatcher.matches("대전 근처", "대전 유성구")).isTrue();
+        assertThat(RegionMatcher.matches("대전 근처", "충북 청주")).isFalse();
+        assertThat(RegionMatcher.matches("서울 인근", "서울 강남구")).isTrue();
+        assertThat(RegionMatcher.matches("서울 인근", "경기 가평군")).isFalse();
+        assertThat(RegionMatcher.matches("청주·충북 근교", "충북 제천")).isTrue();
+        assertThat(RegionMatcher.matches("청주·충북 근교", "경기 가평군")).isFalse();
     }
 }
