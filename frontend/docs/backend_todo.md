@@ -1,0 +1,134 @@
+# 백엔드 할 일 — 프론트엔드 개편분
+
+이번 프론트 작업(AI 픽, 결제, 홈, 알림, 로그인)으로 백엔드에 새로 생긴 일을 한 장에 모았어요. 자세한 요청·응답 형식은 각 명세 문서에 있어요.
+
+공통 규칙은 기존 API와 같아요.
+
+- 응답 형식: `{ "success": true, "data": ..., "message": "..." }`
+- 인증 헤더: `Authorization: Bearer <JWT>`
+- `success: false`이면 프론트가 `message`를 사용자에게 그대로 보여줘요. 사용자가 읽을 수 있는 문장으로 써 주세요.
+
+---
+
+## 한눈에 보기
+
+| # | 할 일 | 종류 | 우선순위 | 명세 |
+|---|---|---|---|---|
+| 1 | 결제 준비·승인 API | 새 API 2개 | **필수** | `docs/payment_api.md` |
+| 2 | 예약 응답에 `quoteId` 추가 | 기존 응답 수정 | **필수** | 이 문서 2번 |
+| 3 | AI 픽 매칭·알림 API | 새 API 2개 | **필수** | `docs/ai_pick_api.md` |
+| 4 | 알림 타입 `AI_PICK_REQUEST` | 기존 기능 확장 | **필수** | `docs/ai_pick_api.md` 3-1 |
+| 5 | 실시간 알림 소켓 큐 | 기존 소켓 확장 | 권장 | `docs/ai_pick_api.md` 3-2 |
+| 6 | 비밀번호 재설정 API | 새 API 1개 | 권장 | 이 문서 6번 |
+| 7 | 시세 API | 새 API 1개 | 후속 | 이 문서 7번 |
+| 8 | 잠금화면 푸시(FCM) | 새 기능 | 후속 | `docs/ai_pick_api.md` 4번 |
+
+이번에 **바뀌지 않은** 기존 API는 그대로 쓰고 있어요: 로그인·회원가입, 게시글·견적, 서비스, 찜, 채팅, 예약 생성·취소, 리뷰, 알림 목록.
+
+---
+
+## 1. 결제 준비·승인 · 필수
+
+- `POST /api/payments/prepare`: 결제 주문을 만들고 금액을 확정해요. 금액은 서버가 예약 정보로 다시 계산해 주세요.
+- `POST /api/payments/confirm`: PG 인증 결과로 최종 승인하고 예약을 확정해요.
+- **기존 `PATCH /reservations/{id}/pay`는 프론트에서 더 이상 호출하지 않아요.** 이 두 API가 없으면 실제 서버에서 결제가 되지 않아요.
+- PG를 붙이기 전에는 prepare 응답의 `pgProvider`를 `null`로 주면, PG 결제창 없이 바로 confirm을 호출해요(테스트 단계).
+
+자세한 내용은 `docs/payment_api.md`를 봐 주세요.
+
+## 2. 예약 응답에 `quoteId` 추가 · 필수 · 작업량 작음
+
+**대상**: `GET /api/reservations/me`
+
+홈의 "진행 중" 카드는 **요청 → 제안 도착 → 예약 → 결제** 진행 표시를 보여줘요. 예약이 어느 요청의 어느 제안에서 생겼는지 알아야 진행 표시를 "예약" 단계로 넘길 수 있어요.
+
+```json
+{
+  "reservationId": 42,
+  "quoteId": 7,
+  "postId": 3,
+  "optionName": "가평 숲속 독채 · 1박",
+  "startDate": "2026-11-03",
+  "endDate": "2026-11-04",
+  "headcount": 35,
+  "price": 1200000,
+  "reservationStatus": "PENDING",
+  "paymentStatus": "PENDING",
+  "hostId": 12
+}
+```
+
+- **추가할 필드**: `quoteId`는 제안 수락으로 생긴 예약일 때 넣어 주세요. `postId`는 권장이에요. 즉시 예약처럼 제안 없이 생긴 예약이면 둘 다 `null`이면 돼요.
+- **나머지 필드**는 지금도 쓰고 있어요. 이름을 바꾸지 말아 주세요.
+- `quoteId`가 없으면 생기는 문제: 요청 카드가 "제안 도착"에 멈춰 있고, 같은 예약이 별도 카드로 한 번 더 보여요.
+
+## 3. AI 픽 매칭·알림 · 필수
+
+- `POST /api/ai-pick/matches`: 사용자가 적은 문장과 정리된 조건으로 서비스를 추천해요.
+- `POST /api/ai-pick/notifications`: 사용자가 고른 서비스의 호스트들에게 알림을 보내요.
+
+자세한 내용은 `docs/ai_pick_api.md`를 봐 주세요.
+
+## 4. 알림 타입 `AI_PICK_REQUEST` · 필수
+
+- `GET /api/notifications` 응답에 새 `type`을 추가해 주세요. 3번 알림 전송 API가 호스트마다 이 타입으로 알림을 저장하면 돼요.
+- 제목은 프론트가 `type`을 보고 정해요. 본문은 `message`를 그대로 보여줘요.
+
+## 5. 실시간 알림 소켓 큐 · 권장
+
+- 기존 STOMP `/ws-chat` 연결에서 개인 큐 **`/user/queue/notifications`**로 알림 JSON 1건을 보내 주세요.
+- 프론트는 메시지가 오면 앱 상단에 알림 배너를 띄워요.
+- 이 큐가 없어도 동작은 해요. 프론트가 30초마다 알림 목록을 다시 조회하기 때문에 최대 30초 늦게 뜰 뿐이에요.
+
+## 6. 비밀번호 재설정 · 권장
+
+**대상**: `POST /api/users/password-reset`
+
+로그인 화면의 "비밀번호를 잊었어요" 화면은 완성됐지만, **API가 없어서 지금은 화면만 동작해요.** 실제로 메일이 가지 않아요.
+
+```json
+// 요청
+{ "email": "user@example.com" }
+
+// 응답 data
+null
+```
+
+- 가입하지 않은 이메일이어도 **항상 성공으로 응답해 주세요.** 가입 여부가 드러나지 않게 하기 위해서예요.
+- API가 생기면 프론트에서 연결 한 줄만 추가하면 돼요(`login_screen.dart`의 🔄 표시 위치).
+
+## 7. 시세 API · 후속
+
+아래 화면의 시세 숫자는 아직 **프론트에 넣어 둔 샘플 데이터**(`lib/models/reverse_data.dart`의 `kListings`)예요.
+
+- 카테고리 화면의 시세 막대와 시세 목록
+- 요청서 아래쪽의 "청주 평균 시세" 안내
+
+실제 숫자를 쓰려면 아래 같은 API가 필요해요. 필드는 협의해서 정하면 돼요.
+
+```
+GET /api/stats/prices?category=ACCOMMODATION
+→ { "min": 190000, "avg": 413000, "max": 690000, "unitLabel": "1박 · 단체 기준", "count": 6 }
+```
+
+## 8. 잠금화면 푸시(FCM) · 후속
+
+앱이 꺼져 있을 때 호스트 잠금화면에 알림을 띄우려면 FCM이 필요해요. 토큰 등록 API와 발송 방법은 `docs/ai_pick_api.md` 4번에 있어요.
+
+---
+
+## 이미 받고 있지만 꼭 유지해야 하는 응답 필드
+
+| API | 필드 | 쓰는 곳 |
+|---|---|---|
+| `GET /posts` | `userId` | 홈·탐색에서 "내 요청" 판단. 없으면 이름으로 비교해요 |
+| `GET /reservations/me` | `paymentStatus` (`PENDING`/`PAID`) | 결제 버튼, 결제완료 표시, 홈 진행 표시 |
+| `GET /services` | `options[].capacity`, `options[].price` | 홈 "내 요청에 맞는 곳"의 인원 수용·예산 판단 |
+
+## 연동 테스트 방법
+
+```powershell
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
+```
+
+Mock 모드는 기본으로 꺼져 있어서 옵션 없이 실행하면 실제 서버를 호출해요. 연결할 때 확인할 항목은 `BACKEND_CONNECTION_CHECKLIST.md`에 있어요.

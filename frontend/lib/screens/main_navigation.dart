@@ -97,6 +97,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Map<String, dynamic>? _pendingNewReservation; // ✅ 채팅 견적 수락 → 예약 내역 동기화
   String? _pendingMyPageSubPage; // ✅ 마이페이지 특정 서브페이지로 이동 요청
 
+  /// 다른 탭에서 마이페이지의 특정 화면(예: 예약 내역)으로 바로 이동
+  void _openMySubPage(String sub) {
+    setState(() {
+      _pendingMyPageSubPage = sub;
+      _onTabTapped(4);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _pendingMyPageSubPage = null);
+    });
+  }
+
   // ✅ 조건 올리기 — 카테고리를 먼저 정하고(없으면 선택 시트), 카테고리별 조건 화면으로 이동
   Future<void> _openNeeds(String? category, {Map<String, dynamic>? prefill}) async {
     final cat = category ?? await showCategoryPickerSheet(context);
@@ -266,6 +277,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onNavigateToSearch: () => _onTabTapped(1),
       onNavigateToAiPick: () => _onTabTapped(2),
       onNavigateToMyPage: () => _onTabTapped(4),
+      onOpenReservations: () => _openMySubPage('reservations'),
       onNavigateToChat: _navigateToChat,
     ),
     SearchPage(

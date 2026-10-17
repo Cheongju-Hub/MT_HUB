@@ -31,7 +31,7 @@
 - 인증 헤더: `Authorization: Bearer <JWT>`
 - `success: false`이면 프론트가 `message`를 그대로 사용자에게 보여줘요. 사용자가 읽을 수 있는 문장으로 써 주세요.
 
-`--dart-define=MOCK_MODE=true`로 실행하면 서버 없이 결제 과정 전체가 가짜로 진행돼요.
+Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 서버 없이 결제 과정 전체가 가짜로 진행돼요.
 
 ---
 

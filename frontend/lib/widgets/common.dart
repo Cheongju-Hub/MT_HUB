@@ -247,6 +247,75 @@ class SocialIconBtnState extends State<SocialIconBtn> {
   }
 }
 
+/// 가로형 소셜 로그인 버튼 — 각 사 가이드 색 (카카오 #FEE500 / 네이버 #03C75A / 구글 흰 배경+테두리)
+class SocialWideButton extends StatefulWidget {
+  final SocialBrand brand;
+  final String label;
+  final VoidCallback? onTap;
+  final double height;
+  const SocialWideButton({super.key, required this.brand, required this.label, this.onTap, this.height = 54});
+
+  @override
+  State<SocialWideButton> createState() => _SocialWideButtonState();
+}
+
+class _SocialWideButtonState extends State<SocialWideButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = _brandSpecs[widget.brand]!;
+    final fg = switch (widget.brand) {
+      SocialBrand.kakao => const Color(0xD9000000), // 카카오 가이드: 검정 85%
+      SocialBrand.naver => Colors.white,
+      SocialBrand.google => const Color(0xFF1F1F1F),
+    };
+    final logo = switch (widget.brand) {
+      SocialBrand.kakao => 20.0,
+      SocialBrand.naver => 14.0,
+      SocialBrand.google => 18.0,
+    };
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) {
+          setState(() => _pressed = false);
+          widget.onTap?.call();
+        },
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1,
+          duration: const Duration(milliseconds: 100),
+          child: Container(
+            height: widget.height,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: spec.bg,
+              borderRadius: BorderRadius.circular(14),
+              border: spec.border ? Border.all(color: AppColors.border, width: 1.5) : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SvgPicture.string(spec.svg, width: logo, height: logo),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: fg)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PulsingIcon extends StatefulWidget {
   const PulsingIcon({super.key});
   @override

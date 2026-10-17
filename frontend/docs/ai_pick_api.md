@@ -21,7 +21,7 @@
 - 인증 헤더: `Authorization: Bearer <JWT>`
 - 날짜 형식: `yyyy-MM-dd`
 
-`--dart-define=MOCK_MODE=true`로 실행하면 아래 API를 호출하지 않고 프론트에서 가짜 데이터로 동작해요.
+Mock 모드(`--dart-define=MOCK_MODE=true`)로 실행하면 아래 API를 호출하지 않고 프론트에서 가짜 데이터로 동작해요.
 
 ---
 

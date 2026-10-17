@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'models.dart';
+import 'user_session.dart';
 
 // ════════════════════════════════════════════════
 // 역매칭 서비스 공통 데이터
@@ -284,4 +285,11 @@ int? daysLeftOf(PostData p) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   return d.difference(today).inDays;
+}
+
+/// 내가 올린 요청인지 (userId 우선, 없으면 이름으로)
+bool isMyPost(PostData p) {
+  final me = UserSession.instance;
+  if (p.userId != null && p.userId == me.userId) return true;
+  return me.name.isNotEmpty && p.authorName == me.name;
 }

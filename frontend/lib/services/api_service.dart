@@ -28,9 +28,9 @@ class ApiService {
   // ✅ 배포 시 --dart-define=API_BASE_URL=https://<백엔드 도메인>/api 로 오버라이드
   static const _base = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080/api');
 
-  /// 백엔드 없이 화면 개발을 진행하기 위한 Mock 모드 — 기본은 꺼짐(실제 백엔드 호출).
-  /// 프론트 화면 개발 시에만 --dart-define=MOCK_MODE=true 로 켠다 (MOCK_MODE_GUIDE.md).
-  /// 컴파일 상수라서 기본 빌드에서는 Mock 분기 코드가 빠진다.
+  /// 백엔드 없이 화면만 개발할 때 쓰는 Mock 모드 — 기본은 꺼짐(실제 백엔드 호출).
+  /// 화면 개발 시에만 --dart-define=MOCK_MODE=true 로 켠다 (MOCK_MODE_GUIDE.md).
+  /// 컴파일 상수라서 기본 빌드에서는 데모 로그인 버튼 등 Mock 전용 코드가 빠진다.
   static const bool isMockMode = bool.fromEnvironment('MOCK_MODE', defaultValue: false);
 
   static final Map<String, String> _mockUsers = {

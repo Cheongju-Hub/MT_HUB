@@ -9,14 +9,18 @@ flutter pub get
 flutter run -d chrome --dart-define=MOCK_MODE=true
 ```
 
-위 명령은 서버 없이 화면과 사용자 흐름을 확인하는 개발용 Mock 모드예요. 자세한 내용은 `MOCK_MODE_GUIDE.md`에 있어요. **옵션 없이 실행하거나 빌드하면 실제 백엔드에 연결돼요.** 백엔드 서버를 띄운 뒤 아래 명령으로 실행해요.
+위 명령은 서버 없이 화면과 사용자 흐름을 확인하는 개발용 Mock 모드예요. 자세한 내용은 `MOCK_MODE_GUIDE.md`에 있어요.
+
+**옵션 없이 실행하거나 빌드하면 실제 백엔드에 연결돼요(기본값).** 이 경우 로그인 화면의 데모 버튼은 나오지 않아요.
+
+> 백엔드 담당자는 **`docs/backend_todo.md`**부터 읽어 주세요. 이번 프론트 작업으로 생긴 백엔드 할 일이 한 장에 정리돼 있어요.
 
 ## 실제 백엔드 연결
 
 백엔드 서버가 `localhost:8080`에서 실행 중일 때: 
 
 ```powershell
-flutter run -d chrome --dart-define=MOCK_MODE=false --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
 ```
 
 API 주소는 빌드 시 지정합니다. 배포 환경에서는 HTTPS API와 WSS 주소를 사용하세요. 서버의 CORS 설정에서 웹 프론트엔드 origin을 허용해야 합니다.
