@@ -48,6 +48,21 @@ class OpenAiMatchParserLiveTest {
     }
 
     @Test
+    void 지역은_도_단위로_뭉뚱그리지_않고_원문의_시군까지_뽑는다() {
+        ParsedCriteria gapyeong = parser.parse("가평 펜션");
+        ParsedCriteria cheongju = parser.parse("충북 청주에서 20명이 묵을 곳");
+
+        System.out.println("[live] " + gapyeong + " / " + cheongju);
+        assertThat(gapyeong.region()).contains("가평");
+        assertThat(cheongju.region()).contains("청주");
+        // 뽑은 지역이 서비스 지역 표기와 실제로 이어지는지 (가평은 가평만, 청주는 청주만)
+        assertThat(RegionMatcher.matches(gapyeong.region(), "경기 가평군")).isTrue();
+        assertThat(RegionMatcher.matches(gapyeong.region(), "충북 청주")).isFalse();
+        assertThat(RegionMatcher.matches(cheongju.region(), "충북 청주")).isTrue();
+        assertThat(RegionMatcher.matches(cheongju.region(), "경기 가평군")).isFalse();
+    }
+
+    @Test
     void 구체적인_카테고리는_그_카테고리로_분류한다() {
         String[][] cases = {
                 {"가평 풀빌라 펜션 30명", "PENSION"},

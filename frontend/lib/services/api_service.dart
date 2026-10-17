@@ -443,6 +443,9 @@ class ApiService {
         rating: (m['averageRating'] as num?)?.toDouble() ?? 0,
         reviewCount: (m['reviewCount'] as num?)?.toInt() ?? 0,
         score: (m['score'] as num?)?.toDouble() ?? 0,
+        matchPercent: (m['matchPercent'] as num?)?.toInt(),
+        matched: (m['matchedKeywords'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
+        missed: (m['missedKeywords'] as List<dynamic>? ?? const []).map((e) => '$e').toList(),
       );
     }).toList();
   }

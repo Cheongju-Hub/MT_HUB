@@ -57,7 +57,7 @@ public class OpenAiMatchParser {
             아래 JSON 스키마에 맞는 값만 추출해서 JSON으로만 답해. 스키마에 없는 필드는 절대 추가하지 마.
 
             {
-              "region": string | null,          // 시/도 단위 지역명 (예: "강원도", "경기도"). 명시 안 되면 null
+              "region": string | null,          // 원문에 나온 가장 구체적인 지역명 그대로 (시/군/구까지 나왔으면 그것으로. 예: "가평", "경기도 가평", "청주", "강원도"). 도 단위로 뭉뚱그리지 마라. 지역이 없으면 null
               "startDate": "YYYY-MM-DD" | null,  // 오늘(%s) 기준 상대 표현("다음주", "10월 15일" 등)은 절대 날짜로 환산. 연도가 없으면 오늘 이후 가장 가까운 날짜로 해석(이미 지난 달/일이면 다음 해)
               "endDate": "YYYY-MM-DD" | null,    // "1박"이면 startDate+1일. 기간이 불명확하면 null
               "headcount": integer | null,
@@ -75,7 +75,7 @@ public class OpenAiMatchParser {
             }
 
             예시 (입력 -> 출력):
-            가평 풀빌라 펜션 30명 바베큐 -> {"region":"경기도","startDate":null,"endDate":null,"headcount":30,"budgetMin":null,"budgetMax":null,"category":"PENSION","categoryGroup":null,"amenities":["바베큐"]}
+            가평 풀빌라 펜션 30명 바베큐 -> {"region":"가평","startDate":null,"endDate":null,"headcount":30,"budgetMin":null,"budgetMax":null,"category":"PENSION","categoryGroup":null,"amenities":["바베큐"]}
             워크숍 할 수 있는 공간 20명 -> {"region":null,"startDate":null,"endDate":null,"headcount":20,"budgetMin":null,"budgetMax":null,"category":"WORKSHOP","categoryGroup":null,"amenities":[]}
             숙소 추천해줘 40명 -> {"region":null,"startDate":null,"endDate":null,"headcount":40,"budgetMin":null,"budgetMax":null,"category":null,"categoryGroup":"LODGING","amenities":[]}
             생일 파티룸 8명 대관 -> {"region":null,"startDate":null,"endDate":null,"headcount":8,"budgetMin":null,"budgetMax":null,"category":"PARTY_ROOM","categoryGroup":null,"amenities":[]}

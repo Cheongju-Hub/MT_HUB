@@ -239,6 +239,46 @@ class FrontendIntegrationTest {
         assertThat(ids).contains((int) pensionId);
     }
 
+    // "가평 펜션"으로 찾았는데 청주 펜션이 나오던 문제 + 서비스별 일치 키워드 표시
+    @Test
+    void AI_픽은_지정한_지역의_서비스만_돌려주고_일치율과_일치_키워드를_함께_준다() throws Exception {
+        long gapyeong = createService(hostToken, "FE 가평 펜션", "PENSION", "경기 가평군");
+        addOption(gapyeong, "독채", 250_000, 20);
+        given(openAiMatchParser.isAvailable()).willReturn(true);
+        given(openAiMatchParser.parse(any())).willReturn(new ParsedCriteria(
+                "가평", null, null, 20, null, 1_000_000, PostCategory.PENSION, null, List.of("바비큐", "수영장")));
+
+        String res = aiPick("/api/ai-pick/matches", guestToken,
+                Map.of("query", "가평 펜션 20명 바비큐 수영장", "conditions", Map.of()));
+
+        List<Integer> ids = JsonPath.read(res, "$.data[*].serviceId");
+        assertThat(ids).contains((int) gapyeong).doesNotContain((int) pensionId); // 충북 청주 펜션은 제외
+        String card = "$.data[?(@.serviceId==" + gapyeong + ")]";
+        // 유형, 지역, 인원, 예산은 맞고 시설(바비큐, 수영장) 소개글이 없어서 둘 다 빠짐: 4/6 = 67%
+        assertThat(JsonPath.<List<Integer>>read(res, card + ".matchPercent")).containsExactly(67);
+        assertThat(JsonPath.<List<List<String>>>read(res, card + ".matchedKeywords").get(0))
+                .containsExactly("펜션", "가평", "20명 수용", "예산 이내");
+        assertThat(JsonPath.<List<List<String>>>read(res, card + ".missedKeywords").get(0))
+                .containsExactly("바비큐", "수영장");
+    }
+
+    @Test
+    void AI_픽_근처_같은_표현은_지역을_걸러내지_않고_일치_키워드에서만_구분한다() throws Exception {
+        long gapyeong = createService(hostToken, "FE 가평 펜션", "PENSION", "경기 가평군");
+        addOption(gapyeong, "독채", 250_000, 20);
+        given(openAiMatchParser.isAvailable()).willReturn(true);
+        given(openAiMatchParser.parse(any())).willReturn(new ParsedCriteria(
+                "가평", null, null, null, null, null, PostCategory.PENSION, null, List.of()));
+
+        String res = aiPick("/api/ai-pick/matches", guestToken,
+                Map.of("query", "가평 근처 펜션", "conditions", Map.of()));
+
+        List<Integer> ids = JsonPath.read(res, "$.data[*].serviceId");
+        assertThat(ids).contains((int) gapyeong, (int) pensionId);
+        assertThat(JsonPath.<List<List<String>>>read(res, "$.data[?(@.serviceId==" + pensionId + ")].missedKeywords").get(0))
+                .contains("가평"); // 청주 펜션은 지역이 달라 가평이 빠진 키워드로 나옴
+    }
+
     @Test
     void AI_픽_GPT_호출_한도를_넘으면_오류_없이_요청서_입력값으로_추천한다() throws Exception {
         given(openAiMatchParser.isAvailable()).willReturn(true);

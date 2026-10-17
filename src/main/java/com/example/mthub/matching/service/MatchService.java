@@ -80,6 +80,7 @@ public class MatchService {
         List<HostService> candidates = hostServiceRepository.findAll().stream()
                 .filter(hs -> !hs.getOptions().isEmpty())
                 .filter(hs -> criteria.matchesCategory(hs.getCategory()))
+                .filter(hs -> regionAllowed(hs, criteria, query))
                 .toList();
         Map<Long, List<Reservation>> activeByOption = findActiveReservationsByOption(candidates, criteria);
 
@@ -126,7 +127,8 @@ public class MatchService {
         // 카테고리/그룹을 지정했다면 search()에서 조건에 맞는 서비스만 통과시킨 상태 — 지정 안 한 경우보다 가산
         score += criteria.hasCategoryFilter() ? 40 : 10;
 
-        if (criteria.region() != null && hs.getRegion() != null && regionMatches(criteria.region(), hs.getRegion())) {
+        boolean regionMatched = criteria.region() != null && RegionMatcher.matches(criteria.region(), hs.getRegion());
+        if (regionMatched) {
             score += 30;
         }
 
@@ -156,10 +158,10 @@ public class MatchService {
         }
 
         if (criteria.amenities() != null && !criteria.amenities().isEmpty()) {
-            String haystack = ((hs.getTitle() == null ? "" : hs.getTitle()) + " "
-                    + (hs.getDescription() == null ? "" : hs.getDescription())).toLowerCase();
+            // 서비스 소개뿐 아니라 옵션 이름/설명까지, "바비큐"와 "바베큐장"처럼 같은 뜻의 표기도 일치로 본다
+            String text = KeywordEvaluator.searchableText(hs);
             for (String amenity : criteria.amenities()) {
-                if (amenity != null && !amenity.isBlank() && haystack.contains(amenity.toLowerCase())) {
+                if (AmenityMatcher.matches(amenity, text)) {
                     score += 8;
                 }
             }
@@ -170,7 +172,17 @@ public class MatchService {
             score += (int) Math.round(avgRating * 4);
         }
 
-        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount());
+        KeywordEvaluator.Result keywords = KeywordEvaluator.evaluate(hs, best, criteria, estimatedTotal, regionMatched);
+        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount(), keywords);
+    }
+
+    // ✅ 지역을 말했다면 그 지역의 서비스만 후보로 남긴다 (카테고리, 날짜처럼 통과/탈락).
+    // 다만 "대전 근처", "충북 근교"처럼 정확히 그 지역이 아니어도 된다는 표현이면 점수로만 반영한다
+    private boolean regionAllowed(HostService hs, ParsedCriteria criteria, String query) {
+        String region = criteria.region();
+        if (region == null || region.isBlank()) return true;
+        if (RegionMatcher.isSoft(region) || RegionMatcher.isSoft(query)) return true;
+        return RegionMatcher.matches(region, hs.getRegion());
     }
 
     // ✅ 요청 기간과 겹치는 진행 중(대기/확정) 예약이 있는 옵션은 이용 불가 — 옵션 1개를 1단위로 보며, 같은 옵션이 여러 개인 경우(재고)는 아직 고려하지 않음
@@ -198,17 +210,6 @@ public class MatchService {
                         .noneMatch(r -> DateAvailability.overlaps(basis, criteria.startDate(), criteria.endDate(),
                                 r.getStartDate(), r.getEndDate())))
                 .toList();
-    }
-
-    // ✅ 지역은 "충북", "청주·충북 근교"처럼 후보가 여러 개일 수 있어 ·|,/ 로 나눈 토큰 중 하나라도 맞으면 일치로 본다
-    private boolean regionMatches(String wanted, String actual) {
-        for (String token : wanted.replace("근교", "").split("[·|,/]")) {
-            String r = token.trim().replace("도", "").replace("특별시", "").replace("광역시", "");
-            if (!r.isBlank() && (actual.contains(r) || r.contains(actual))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private int estimateTotal(HostService hs, ServiceOption option, ParsedCriteria criteria) {
@@ -239,9 +240,10 @@ public class MatchService {
     }
 
     private record Scored(HostService hostService, ServiceOption bestOption, Double avgRating, int score,
-                          Integer estimatedTotal, Integer headcount) {
+                          Integer estimatedTotal, Integer headcount, KeywordEvaluator.Result keywords) {
         MatchResultItem toItem() {
-            return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount);
+            return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount,
+                    keywords.percent(), keywords.matched(), keywords.missed());
         }
     }
 }

@@ -734,6 +734,67 @@ class _AiMatchPageState extends State<_AiMatchPage> {
     );
   }
 
+  /// 이 서비스가 사용자가 말한 조건(키워드)의 몇 %를 만족하는지, 어떤 키워드가 맞고 빠졌는지
+  Widget _buildMatchSection(AiMatchItem m) {
+    final pct = (m.matchPercent ?? 0).clamp(0, 100);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('조건 $pct% 일치',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _Ai.yellow)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: pct / 100,
+                  minHeight: 4,
+                  backgroundColor: _Ai.glassBorder,
+                  valueColor: const AlwaysStoppedAnimation(_Ai.yellow),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final k in m.matched) _keywordChip(k, true),
+            for (final k in m.missed) _keywordChip(k, false),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _keywordChip(String label, bool ok) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: ok ? const Color(0x26FFD25C) : const Color(0x14FFFFFF),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: ok ? const Color(0x66FFD25C) : _Ai.glassBorder),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: 11, color: ok ? _Ai.yellow : _Ai.faint),
+          const SizedBox(width: 3),
+          Text(label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: ok ? _Ai.text : _Ai.faint,
+              )),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCard(AiMatchItem m) {
     final on = _selected.contains(m.serviceId);
     void toggle(bool v) => setState(() => v ? _selected.add(m.serviceId) : _selected.remove(m.serviceId));
@@ -770,6 +831,10 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.sub, height: 1.4)),
+                  if (m.matchPercent != null) ...[
+                    const SizedBox(height: 8),
+                    _buildMatchSection(m),
+                  ],
                 ],
               ),
             ),

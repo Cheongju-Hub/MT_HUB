@@ -156,6 +156,71 @@ class MatchServiceTest {
         assertThat(response.results()).extracting("serviceId").containsExactly(1L);
     }
 
+    // "가평 펜션"으로 찾았는데 청주 펜션이 나오던 문제의 회귀 테스트 — 지역을 말하면 그 지역만 후보로 남긴다
+    @Test
+    void search_withRegion_excludesServicesOfOtherRegions() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기도 가평", null, null, null, null, null, PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService gapyeong = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평군", "설명", 100_000, 10);
+        HostService cheongju = hostServiceOf(2L, hostA, PostCategory.PENSION, "충북 청주", "설명", 100_000, 10);
+        HostService suwon = hostServiceOf(3L, hostA, PostCategory.PENSION, "경기 수원시", "설명", 100_000, 10);
+        HostService noRegion = hostServiceOf(4L, hostA, PostCategory.PENSION, null, "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(cheongju, suwon, noRegion, gapyeong));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "가평 펜션");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L);
+    }
+
+    @Test
+    void search_withSoftRegionExpression_keepsOtherRegionsButRanksTheRegionFirst() {
+        // "근처", "근교"는 정확히 그 지역이 아니어도 된다는 뜻이라 걸러내지 않고 점수로만 반영
+        ParsedCriteria criteria = new ParsedCriteria(
+                "대전", null, null, null, null, null, PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService daejeon = hostServiceOf(1L, hostA, PostCategory.PENSION, "대전 유성구", "설명", 100_000, 10);
+        HostService cheongju = hostServiceOf(2L, hostA, PostCategory.PENSION, "충북 청주", "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(cheongju, daejeon));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchSearchResponse response = matchService.search(1L, "대전 근처 펜션");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L, 2L);
+        assertThat(response.results().get(0).matchedKeywords()).contains("대전");
+        assertThat(response.results().get(1).missedKeywords()).contains("대전");
+    }
+
+    @Test
+    void search_returnsMatchPercentAndKeywordsPerService() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "가평", null, null, 10, null, 1_000_000, PostCategory.PENSION, null, List.of("바비큐", "노래방")
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        // 바베큐는 있고(표기가 달라도 일치) 노래방은 없는 서비스
+        HostService hs = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평군", "바베큐장 가능", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(hs));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(null);
+
+        MatchResultItem item = matchService.search(1L, "가평 펜션").results().get(0);
+
+        assertThat(item.matchedKeywords()).containsExactly("펜션", "가평", "10명 수용", "예산 이내", "바비큐");
+        assertThat(item.missedKeywords()).containsExactly("노래방");
+        assertThat(item.matchPercent()).isEqualTo(83); // 6개 중 5개
+    }
+
     @Test
     void search_withoutCategory_returnsServicesOfEveryCategoryRankedByScore() {
         ParsedCriteria criteria = new ParsedCriteria(
@@ -233,13 +298,13 @@ class MatchServiceTest {
     @Test
     void search_excludesServiceWhenScoreIsZeroOrBelow() {
         ParsedCriteria criteria = new ParsedCriteria(
-                "제주", null, null, 100, null, 10_000, null, null, List.of()
+                null, null, null, 100, null, 10_000, null, null, List.of()
         );
         given(userRepository.findById(1L)).willReturn(Optional.of(guest));
         given(openAiMatchParser.parse(any())).willReturn(criteria);
         stubMatchRequestSave();
 
-        // 지역 불일치, 인원 부족, 예산 초과 — 카테고리 미지정 가산(+10)을 빼면 전부 감점 요인뿐이라 총점이 0 이하가 되어야 함
+        // 인원 부족, 예산 초과 — 카테고리 미지정 가산(+10)을 빼면 전부 감점 요인뿐이라 총점이 0 이하가 되어야 함 (지역은 이제 점수 전에 걸러지므로 조건에서 뺌)
         HostService poorMatch = hostServiceOf(1L, hostA, PostCategory.PENSION, "강원 인제",
                 "설명", 500_000, 10);
         given(hostServiceRepository.findAll()).willReturn(List.of(poorMatch));

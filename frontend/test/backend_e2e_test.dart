@@ -231,6 +231,18 @@ void main() {
       expect(mine.score, inInclusiveRange(0, 1));
       expect(items.every((i) => i.category == '펜션'), isTrue, reason: '지정한 카테고리만 추천');
 
+      // 카드에 보여줄 "조건 N% 일치"와 일치/빠진 키워드
+      expect(mine.matchPercent, isNotNull);
+      expect(mine.matchPercent, inInclusiveRange(1, 100));
+      expect(mine.matched, contains('펜션'));
+      expect(mine.matched.length + mine.missed.length, greaterThanOrEqualTo(3));
+      expect(mine.missed.any((k) => k.contains('바')), isTrue, reason: '소개글에 바비큐가 없으니 빠진 키워드로 나와야 함');
+
+      // 다른 지역으로 찾으면 이 서비스(충북 청주)는 결과에서 빠진다 ("가평으로 찾는데 청주가 나오던" 문제)
+      final otherRegion = await ApiService.fetchAiMatches(
+          query: '경기도 펜션', category: '펜션', conditions: {'region': '경기'});
+      expect(otherRegion!.map((i) => i.serviceId), isNot(contains(serviceId)));
+
       final sent = await ApiService.sendAiPickNotifications(
         query: '충북 청주 펜션 20명', category: '펜션', conditions: {'people': 20}, serviceIds: [serviceId]);
       expect(sent, 1);

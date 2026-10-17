@@ -223,6 +223,9 @@ class AiMatchItem {
   final double rating;
   final int reviewCount;
   final double score;      // 높을수록 조건에 잘 맞음
+  final int? matchPercent;   // 말한 조건 중 이 서비스가 만족하는 비율(0~100). 말한 조건이 없으면 null
+  final List<String> matched; // 만족하는 조건 (예: 펜션, 가평, 20명 수용, 예산 이내, 바비큐)
+  final List<String> missed;  // 만족하지 못하는 조건 (예: 노래방, 예산 초과)
   const AiMatchItem({
     required this.serviceId,
     required this.category,
@@ -232,6 +235,9 @@ class AiMatchItem {
     required this.rating,
     required this.reviewCount,
     this.score = 0,
+    this.matchPercent,
+    this.matched = const [],
+    this.missed = const [],
   });
 }
 

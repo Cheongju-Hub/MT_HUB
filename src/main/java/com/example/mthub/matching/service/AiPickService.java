@@ -116,7 +116,8 @@ public class AiPickService {
         double score = Math.round(Math.min(1.0, Math.max(0.0, item.score() / BASE_MAX_SCORE)) * 100) / 100.0;
 
         return new AiPickMatchItem(item.serviceId(), item.category(), item.title(), item.region(),
-                minPrice, unit, item.averageRating(), reviewCount, score);
+                minPrice, unit, item.averageRating(), reviewCount, score,
+                item.matchPercent(), item.matchedKeywords(), item.missedKeywords());
     }
 
     private User getUser(Long userId) {
