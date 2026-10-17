@@ -6,6 +6,7 @@ resources:
   - secret-store.yml
   - external-secret-db.yml
   - external-secret-be.yml
+  - external-secret-integrations.yml
   - external-secret-ghcr.yml
   - postgres.yml
   - backend.yml

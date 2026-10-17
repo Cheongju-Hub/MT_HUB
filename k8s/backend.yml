@@ -27,6 +27,9 @@ spec:
           envFrom:
             - configMapRef:
                 name: backend-config
+            - secretRef:               # OpenAI, 소셜 로그인 키 (external-secret-integrations.yml). 없어도 기동
+                name: mthub-integrations
+                optional: true
           env:
             - name: DB_URL
               value: jdbc:postgresql://db:5432/mt_hub
