@@ -1297,14 +1297,27 @@ class _HomeSearchBarState extends State<_HomeSearchBar> {
               ],
             ),
           ),
+          // 검색 버튼 — 브랜드 그라디언트 원형, 입력이 있으면 살짝 커지며 "누를 수 있다"는 신호
           _Pressable(
             onTap: _submit,
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(13)),
-              alignment: Alignment.center,
-              child: const Text('검색', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+            child: AnimatedScale(
+              scale: _ctrl.text.isNotEmpty ? 1.0 : 0.9,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutBack,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primary, AppColors.purple2],
+                  ),
+                  boxShadow: [BoxShadow(color: AppColors.primary.withAlpha(70), blurRadius: 12, offset: const Offset(0, 4))],
+                ),
+                child: const Icon(Icons.arrow_forward_rounded, size: 21, color: Colors.white),
+              ),
             ),
           ),
         ],
@@ -1375,11 +1388,37 @@ class _HowItWorks extends StatelessWidget {
                   decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16)),
                   child: Column(
                     children: [
-                      Container(
-                        width: 38,
+                      // 아이콘 + 순서 번호
+                      SizedBox(
+                        width: 44,
                         height: 38,
-                        decoration: const BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
-                        child: Icon(_steps[i].$1, size: 20, color: AppColors.primary),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: const BoxDecoration(color: AppColors.surface, shape: BoxShape.circle),
+                              child: Icon(_steps[i].$1, size: 20, color: AppColors.primary),
+                            ),
+                            Positioned(
+                              right: -2,
+                              top: -4,
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: AppColors.bg, width: 2),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text('${i + 1}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Colors.white)),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(_steps[i].$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
@@ -1393,14 +1432,38 @@ class _HowItWorks extends StatelessWidget {
             ],
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        // 시작 버튼 — 브랜드 그라디언트 + 얻는 것(제안 받기)을 문구에 + 흰 원 화살표
         _Pressable(
           onTap: onStart,
           child: Container(
-            height: 50,
-            decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(14)),
-            alignment: Alignment.center,
-            child: const Text('첫 조건 올려보기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+            height: 58,
+            padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(colors: [AppColors.primary, AppColors.purple2]),
+              boxShadow: [BoxShadow(color: AppColors.primary.withAlpha(60), blurRadius: 16, offset: const Offset(0, 6))],
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('1분이면 끝나요', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xCCFFFFFF))),
+                      Text('첫 조건 올리고 제안 받기', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: const Icon(Icons.arrow_forward_rounded, size: 21, color: AppColors.primary),
+                ),
+              ],
+            ),
           ),
         ),
       ],

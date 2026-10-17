@@ -377,34 +377,44 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   // ════════════════════════════════════════════════
   // 요청 보드 모드
   // ════════════════════════════════════════════════
+  //  · 위쪽 모드 토글과 헷갈리지 않게 "내 요청 / 다른 요청"은 밑줄 탭으로
+  //  · 내 요청: 요약 + 행동 버튼이 달린 카드. 요청이 많을 때만 검색·필터
+  //  · 다른 요청: 검색 · 카테고리 · 정렬로 둘러보기
   List<Widget> _buildRequests() {
     final mine = kPosts.where(isMyPost).toList();
     final othersCount = kPosts.length - mine.length;
     final items = _visible;
+    final showTools = !_mine || mine.length > 3;
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-        child: _Segment(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        child: _BoardTabs(
           mine: _mine,
           mineCount: mine.length,
           othersCount: othersCount,
-          onChanged: (v) => setState(() => _mineSel = v),
+          onChanged: (v) => setState(() {
+            _mineSel = v;
+            _searchCtrl.clear();
+            _cat = '전체';
+          }),
         ),
       ),
-      if (_mine && mine.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 14, 20, 0), child: _Summary(mine: mine)),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-        child: _SearchField(
-          controller: _searchCtrl,
-          hint: '요청 제목, 지역, 태그로 찾기',
-          onChanged: (_) => setState(() {}),
-          onClear: () => setState(() => _searchCtrl.clear()),
+      if (_mine && mine.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 0), child: _Summary(mine: mine)),
+      if (showTools) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          child: _SearchField(
+            controller: _searchCtrl,
+            hint: _mine ? '내 요청에서 찾기' : '다른 사람들의 요청 둘러보기',
+            onChanged: (_) => setState(() {}),
+            onClear: () => setState(() => _searchCtrl.clear()),
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      _CategoryChips(selected: _cat, onSelect: (c) => setState(() => _cat = c)),
+        const SizedBox(height: 12),
+        _CategoryChips(selected: _cat, onSelect: (c) => setState(() => _cat = c)),
+      ],
       _ResultBar(
-        label: _mine ? '내 요청' : '다른 요청',
+        label: _mine ? '진행 중인 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
         count: items.length,
         sort: _sort,
         sorts: _sorts,
@@ -417,6 +427,29 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: _RequestCard(post: p, mine: isMyPost(p), onTap: () => setState(() => _selectedPost = p)),
             )),
+      // 내 요청 목록 끝 — 새 요청 올리기
+      if (_mine && items.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child: GestureDetector(
+            onTap: widget.onNavigateToQuote,
+            child: Container(
+              height: 54,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border, width: 1.5),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_circle_outline_rounded, size: 19, color: AppColors.primary),
+                  SizedBox(width: 6),
+                  Text('새 조건 올리기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                ],
+              ),
+            ),
+          ),
+        ),
     ];
   }
 }
@@ -936,57 +969,66 @@ class _NoService extends StatelessWidget {
 // 요청 보드 부품
 // ════════════════════════════════════════════════
 
-/// 내 요청 / 다른 요청 — 흰 손잡이가 미끄러지는 토글
-class _Segment extends StatelessWidget {
+/// 내 요청 / 다른 요청 — 위쪽 모드 토글과 위계를 나누기 위해 밑줄 탭으로
+class _BoardTabs extends StatelessWidget {
   final bool mine;
   final int mineCount;
   final int othersCount;
   final ValueChanged<bool> onChanged;
-  const _Segment({required this.mine, required this.mineCount, required this.othersCount, required this.onChanged});
+  const _BoardTabs({required this.mine, required this.mineCount, required this.othersCount, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    Widget label(String text, int count, bool on, bool value) => Expanded(
+    Widget tab(String text, int count, bool on, bool value) => Expanded(
           child: GestureDetector(
             onTap: () => onChanged(value),
             behavior: HitTestBehavior.opaque,
-            child: Center(
-              child: Text.rich(
-                TextSpan(
-                  text: text,
+            child: SizedBox(
+              height: 44,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextSpan(text: '  $count', style: TextStyle(color: on ? AppColors.primary : AppColors.light)),
+                    Text(text, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: on ? AppColors.dark : AppColors.light)),
+                    const SizedBox(width: 6),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      decoration: BoxDecoration(color: on ? AppColors.primary : AppColors.bg, borderRadius: BorderRadius.circular(10)),
+                      child: Text('$count',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: on ? Colors.white : AppColors.light)),
+                    ),
                   ],
                 ),
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: on ? AppColors.dark : AppColors.mid),
               ),
             ),
           ),
         );
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16)),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [BoxShadow(color: AppColors.dark.withAlpha(20), blurRadius: 8, offset: const Offset(0, 2))],
+    return Column(
+      children: [
+        Row(children: [tab('내 요청', mineCount, mine, true), tab('다른 요청', othersCount, !mine, false)]),
+        // 밑줄 — 바닥 선 위로 선택된 쪽에 굵은 선이 미끄러진다
+        SizedBox(
+          height: 3,
+          child: Stack(
+            children: [
+              Positioned(left: 0, right: 0, bottom: 0, child: Container(height: 1, color: AppColors.border)),
+              AnimatedAlign(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
+                child: FractionallySizedBox(
+                  widthFactor: 0.5,
+                  child: Container(
+                    height: 3,
+                    decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          Row(children: [label('내 요청', mineCount, mine, true), label('다른 요청', othersCount, !mine, false)]),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1090,10 +1132,6 @@ class _RequestCard extends StatelessWidget {
                         Row(
                           children: [
                             Text(meta.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: meta.color)),
-                            if (mine) ...[
-                              const SizedBox(width: 6),
-                              const Text('· 내 요청', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                            ],
                             const Spacer(),
                             if (dday != null)
                               Container(
@@ -1127,7 +1165,30 @@ class _RequestCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              _Offers(bids: bids, low: low, budget: budget),
+              _Offers(bids: bids, low: low, budget: budget, mine: mine),
+              // 다음 행동 — 내 요청에만. 다른 요청은 카드 자체를 눌러 둘러본다
+              if (mine && !closed) ...[
+                const SizedBox(height: 12),
+                Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: bids > 0 ? AppColors.primary : AppColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: bids > 0 ? null : Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        bids > 0 ? '제안 $bids개 비교하고 고르기' : '요청 내용 보기',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: bids > 0 ? Colors.white : AppColors.dark),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_right_rounded, size: 18, color: bids > 0 ? Colors.white : AppColors.mid),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1150,7 +1211,8 @@ class _Offers extends StatelessWidget {
   final int bids;
   final int low;
   final int budget;
-  const _Offers({required this.bids, required this.low, required this.budget});
+  final bool mine;
+  const _Offers({required this.bids, required this.low, required this.budget, this.mine = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1159,11 +1221,14 @@ class _Offers extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
-        child: const Row(
+        child: Row(
           children: [
-            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light)),
-            SizedBox(width: 8),
-            Text('사장님들이 제안을 준비하고 있어요', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+            mine
+                ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light))
+                : const Icon(Icons.hourglass_empty_rounded, size: 14, color: AppColors.light),
+            const SizedBox(width: 8),
+            Text(mine ? '사장님들이 제안을 준비하고 있어요' : '아직 도착한 제안이 없어요',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
           ],
         ),
       );
