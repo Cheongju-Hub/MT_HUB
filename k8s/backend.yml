@@ -45,6 +45,12 @@ spec:
                 secretKeyRef:
                   name: mthub-be
                   key: JWT_SECRET
+            - name: OPENAI_API_KEY      # 없으면 AI 매칭이 요청서 입력값 기반으로만 동작
+              valueFrom:
+                secretKeyRef:
+                  name: mthub-be
+                  key: OPENAI_API_KEY
+                  optional: true
             - name: TZ
               value: Asia/Seoul
           volumeMounts:

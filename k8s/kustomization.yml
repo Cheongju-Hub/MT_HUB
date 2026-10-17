@@ -19,7 +19,7 @@ configMapGenerator:
     namespace: mthub
     literals:
       - PORT=8080
-      - JWT_EXPIRATION_MS=86400000
+      - JWT_ACCESS_EXPIRATION_MS=1800000 # 액세스 토큰 30분 (리프레시 토큰은 JWT_REFRESH_EXPIRATION_DAYS, 기본 14일)
       - FILE_STORAGE_TYPE=local
       - FILE_UPLOAD_DIR=/app/uploads/services # backend-uploads PVC 마운트 경로
       - FILE_BASE_URL=https://capstone.minseok.page/files/services
