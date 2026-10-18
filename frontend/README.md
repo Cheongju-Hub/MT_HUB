@@ -40,3 +40,6 @@ Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨�
 
 - `docs/ai_pick_api.md`: AI 픽 매칭(`POST /ai-pick/matches`), 호스트 알림(`POST /ai-pick/notifications`), 실시간 알림 큐
 - `docs/payment_api.md`: 결제 준비(`POST /payments/prepare`)와 승인(`POST /payments/confirm`). 기존 `PATCH /reservations/{id}/pay`는 더 이상 쓰지 않아요.
+
+# 배포
+- web front : vercel (mthubtest.vercel.app)
