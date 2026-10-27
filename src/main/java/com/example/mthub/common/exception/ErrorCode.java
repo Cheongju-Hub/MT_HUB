@@ -52,6 +52,11 @@ public enum ErrorCode {
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "리뷰를 찾을 수 없습니다."),
     REVIEW_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 리뷰를 작성했습니다."),
 
+    // KeywordAlert
+    KEYWORD_ALERT_TOO_SHORT(HttpStatus.BAD_REQUEST, "키워드는 2자 이상 입력해 주세요."),
+    KEYWORD_ALERT_DUPLICATE(HttpStatus.CONFLICT, "이미 등록한 키워드입니다."),
+    KEYWORD_ALERT_LIMIT(HttpStatus.BAD_REQUEST, "키워드는 최대 10개까지 등록할 수 있습니다."),
+
     // OAuth
     UNSUPPORTED_OAUTH_PROVIDER(HttpStatus.BAD_REQUEST, "지원하지 않는 소셜 로그인입니다."),
     OAUTH_LOGIN_FAILED(HttpStatus.BAD_REQUEST, "소셜 로그인에 실패했습니다."),

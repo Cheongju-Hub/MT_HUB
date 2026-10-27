@@ -406,6 +406,54 @@ class MatchServiceTest {
         verify(reservationRepository, never()).findActiveOverlapping(any(), any(), any(), any());
     }
 
+    // 조건 점수가 같은 서비스끼리는 리뷰 점수가 높은 쪽이 먼저 — 리뷰 1개짜리 만점보다 리뷰 많은 높은 평점이 앞선다
+    @Test
+    void search_withEqualConditions_ranksByReviewScore() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 10, null, null, PostCategory.PENSION, null, List.of()
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService oneReview = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        HostService manyReviews = hostServiceOf(2L, hostB, PostCategory.PENSION, "경기 가평", "설명", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(oneReview, manyReviews));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(5.0);
+        given(reviewRepository.countByHost_UserId(10L)).willReturn(1L);
+        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(4.7);
+        given(reviewRepository.countByHost_UserId(11L)).willReturn(50L);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(2L, 1L);
+        // 두 서비스의 조건 점수는 같다 — 리뷰가 점수에 더해지지 않는다
+        assertThat(response.results().get(0).score()).isEqualTo(response.results().get(1).score());
+    }
+
+    // 리뷰 점수는 조건 점수를 이기지 못한다 — 조건이 더 맞는 서비스는 평점이 낮아도 앞선다
+    @Test
+    void search_reviewScoreDoesNotOverrideBetterConditionMatch() {
+        ParsedCriteria criteria = new ParsedCriteria(
+                "경기", null, null, 10, null, null, PostCategory.PENSION, null, List.of("바베큐")
+        );
+        given(userRepository.findById(1L)).willReturn(Optional.of(guest));
+        given(openAiMatchParser.parse(any())).willReturn(criteria);
+        stubMatchRequestSave();
+
+        HostService betterMatch = hostServiceOf(1L, hostA, PostCategory.PENSION, "경기 가평", "바베큐 가능한 펜션", 100_000, 10);
+        HostService betterReviews = hostServiceOf(2L, hostB, PostCategory.PENSION, "경기 가평", "조용한 펜션", 100_000, 10);
+        given(hostServiceRepository.findAll()).willReturn(List.of(betterReviews, betterMatch));
+        given(reviewRepository.findAverageRatingByHostId(10L)).willReturn(3.0);
+        given(reviewRepository.countByHost_UserId(10L)).willReturn(20L);
+        given(reviewRepository.findAverageRatingByHostId(11L)).willReturn(5.0);
+        given(reviewRepository.countByHost_UserId(11L)).willReturn(100L);
+
+        MatchSearchResponse response = matchService.search(1L, "아무 문장");
+
+        assertThat(response.results()).extracting("serviceId").containsExactly(1L, 2L);
+    }
+
     @Test
     void notifyHosts_sendsNotificationOnlyForExistingServicesAndSkipsMissingOnes() {
         MatchRequest matchRequest = MatchRequest.builder().matchRequestId(5L).guest(guest).query("q").build();

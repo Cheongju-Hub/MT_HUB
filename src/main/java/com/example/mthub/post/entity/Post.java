@@ -67,4 +67,12 @@ public class Post extends BaseEntity {
     public void close() {
         this.status = PostStatus.CLOSED;
     }
+
+    public void complete() {
+        this.status = PostStatus.COMPLETED;
+    }
+
+    public boolean isRecruiting() {
+        return this.status == PostStatus.RECRUITING;
+    }
 }

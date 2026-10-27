@@ -104,6 +104,10 @@ public class PaymentService {
         if (reservation.getReservationStatus() == ReservationStatus.PENDING) {
             reservation.confirm();
         }
+        // 견적 수락으로 생긴 예약이면 결제까지 끝난 것이므로 요청글을 완료 상태로 바꾼다 (홈의 "진행 중"에서 빠지게)
+        if (reservation.getQuote() != null) {
+            reservation.getQuote().getPost().complete();
+        }
 
         // 호스트에게 결제 완료(예약 확정) 알림
         userRepository.findById(reservation.getHostUserId()).ifPresent(host ->

@@ -2,12 +2,15 @@ package com.example.mthub.review.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.notification.entity.NotificationType;
+import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.reservation.entity.Reservation;
 import com.example.mthub.reservation.entity.ReservationStatus;
 import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.review.dto.ReviewCreateRequest;
 import com.example.mthub.review.dto.ReviewResponse;
 import com.example.mthub.review.entity.Review;
+import com.example.mthub.review.entity.ReviewSort;
 import com.example.mthub.review.repository.ReviewRepository;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
@@ -25,6 +28,7 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public ReviewResponse createReview(Long guestId, ReviewCreateRequest request) {
@@ -57,11 +61,18 @@ public class ReviewService {
                 .content(request.getContent())
                 .build();
 
-        return new ReviewResponse(reviewRepository.save(review));
+        Review saved = reviewRepository.save(review);
+
+        // 호스트에게 리뷰가 달렸음을 알린다 (알림 수신을 꺼둔 호스트에게는 가지 않음)
+        notificationService.send(host, NotificationType.REVIEW_RECEIVED,
+                guest.getName() + "님이 '" + reservation.getServiceTitle() + " · " + reservation.getItemTitle()
+                        + "'에 별점 " + request.getRating() + "점 리뷰를 남겼어요");
+
+        return new ReviewResponse(saved);
     }
 
-    public List<ReviewResponse> getReviewsByHost(Long hostId) {
-        return reviewRepository.findByHost_UserId(hostId).stream()
+    public List<ReviewResponse> getReviewsByHost(Long hostId, ReviewSort sort) {
+        return reviewRepository.findByHost_UserId(hostId, sort.toSort()).stream()
                 .map(ReviewResponse::new)
                 .toList();
     }

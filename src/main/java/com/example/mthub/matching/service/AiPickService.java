@@ -36,8 +36,9 @@ import java.util.stream.Collectors;
 public class AiPickService {
 
     private static final int MAX_RESULTS = 12;
-    // 카테고리 40 + 지역 30 + 수용 인원 20 + 예산 20 + 평점 20 (시설 키워드 가산은 제외한 기본 만점) — 점수를 0~1 로 줄일 때의 기준
-    private static final double BASE_MAX_SCORE = 130.0;
+    // 카테고리 40 + 지역 30 + 수용 인원 20 + 예산 20 (시설 키워드 가산은 제외한 기본 만점) — 점수를 0~1 로 줄일 때의 기준
+    // 리뷰는 점수에 더하지 않고, 점수가 같은 서비스끼리의 순서를 정하는 데만 쓴다
+    private static final double BASE_MAX_SCORE = 110.0;
 
     private final MatchService matchService;
     private final OpenAiMatchParser openAiMatchParser;

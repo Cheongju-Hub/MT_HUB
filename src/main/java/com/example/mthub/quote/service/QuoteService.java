@@ -46,7 +46,7 @@ public class QuoteService {
         Post post = postRepository.findById(postId)
                 .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
 
-        if (post.getStatus() == PostStatus.CLOSED) {
+        if (!post.isRecruiting()) {
             throw new CustomException(ErrorCode.POST_ALREADY_CLOSED);
         }
         if (quoteRepository.existsByPost_PostIdAndHost_UserId(postId, hostId)) {

@@ -3,6 +3,7 @@ package com.example.mthub.review.controller;
 import com.example.mthub.common.ApiResponse;
 import com.example.mthub.review.dto.ReviewCreateRequest;
 import com.example.mthub.review.dto.ReviewResponse;
+import com.example.mthub.review.entity.ReviewSort;
 import com.example.mthub.review.service.ReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +30,11 @@ public class ReviewController {
     }
 
     @GetMapping("/host/{hostId}")
-    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByHost(@PathVariable Long hostId) {
-        return ResponseEntity.ok(ApiResponse.ok(reviewService.getReviewsByHost(hostId)));
+    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByHost(
+            @PathVariable Long hostId,
+            // LATEST(최신순, 기본) / RATING_DESC(별점 높은 순) / RATING_ASC(별점 낮은 순)
+            @RequestParam(defaultValue = "LATEST") ReviewSort sort) {
+        return ResponseEntity.ok(ApiResponse.ok(reviewService.getReviewsByHost(hostId, sort)));
     }
 
     @GetMapping("/me")

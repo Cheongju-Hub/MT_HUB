@@ -91,7 +91,11 @@ public class MatchService {
                     return available.isEmpty() ? Stream.<Scored>empty() : Stream.of(scoreService(hs, criteria, available));
                 })
                 .filter(scored -> scored.score() > 0)
-                .sorted(Comparator.comparingInt(Scored::score).reversed())
+                // 조건 점수가 같으면 리뷰 점수, 그것도 같으면 리뷰가 많은 순, 마지막으로 서비스 번호 순 (항상 같은 순서가 나오도록)
+                .sorted(Comparator.comparingInt(Scored::score).reversed()
+                        .thenComparing(Comparator.comparingDouble(Scored::reviewScore).reversed())
+                        .thenComparing(Comparator.comparingLong(Scored::reviewCount).reversed())
+                        .thenComparing(s -> s.hostService().getServiceId()))
                 .map(Scored::toItem)
                 .toList();
 
@@ -167,13 +171,13 @@ public class MatchService {
             }
         }
 
+        // 리뷰는 조건 점수에 더하지 않는다 — 조건 점수가 같은 서비스끼리만 리뷰 점수로 순서를 정한다 (정렬은 search 에서)
         Double avgRating = reviewRepository.findAverageRatingByHostId(hs.getHost().getUserId());
-        if (avgRating != null) {
-            score += (int) Math.round(avgRating * 4);
-        }
+        long reviewCount = avgRating == null ? 0 : reviewRepository.countByHost_UserId(hs.getHost().getUserId());
+        double reviewScore = ReviewScore.of(avgRating, reviewCount);
 
         KeywordEvaluator.Result keywords = KeywordEvaluator.evaluate(hs, best, criteria, estimatedTotal, regionMatched);
-        return new Scored(hs, best, avgRating, score, estimatedTotal, criteria.headcount(), keywords);
+        return new Scored(hs, best, avgRating, score, reviewScore, reviewCount, estimatedTotal, criteria.headcount(), keywords);
     }
 
     // ✅ 지역을 말했다면 그 지역의 서비스만 후보로 남긴다 — 카테고리, 날짜(이용 가능 여부)와 같이 만족하지 못하면 무조건 제외
@@ -239,7 +243,7 @@ public class MatchService {
     }
 
     private record Scored(HostService hostService, ServiceOption bestOption, Double avgRating, int score,
-                          Integer estimatedTotal, Integer headcount, KeywordEvaluator.Result keywords) {
+                          double reviewScore, long reviewCount, Integer estimatedTotal, Integer headcount, KeywordEvaluator.Result keywords) {
         MatchResultItem toItem() {
             return MatchResultItem.of(hostService, bestOption, avgRating, score, estimatedTotal, headcount,
                     keywords.percent(), keywords.matched(), keywords.missed());

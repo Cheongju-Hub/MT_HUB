@@ -2,6 +2,7 @@ package com.example.mthub.post.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.keyword.service.KeywordAlertService;
 import com.example.mthub.post.dto.PostCreateRequest;
 import com.example.mthub.post.dto.PostResponse;
 import com.example.mthub.post.dto.PostUpdateRequest;
@@ -23,6 +24,7 @@ public class PostService {
 
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final KeywordAlertService keywordAlertService;
 
     @Transactional
     public PostResponse createPost(Long userId, PostCreateRequest request) {
@@ -42,7 +44,10 @@ public class PostService {
                 .status(PostStatus.RECRUITING)
                 .build();
 
-        return new PostResponse(postRepository.save(post));
+        Post saved = postRepository.save(post);
+        // 키워드 알림을 등록한 사용자에게 새 요청글을 알린다
+        keywordAlertService.notifyNewPost(saved);
+        return new PostResponse(saved);
     }
 
     public List<PostResponse> getPosts() {
@@ -65,7 +70,7 @@ public class PostService {
         if (!post.getUser().getUserId().equals(userId)) {
             throw new CustomException(ErrorCode.POST_NOT_OWNER);
         }
-        if (post.getStatus() == PostStatus.CLOSED) {
+        if (!post.isRecruiting()) {
             throw new CustomException(ErrorCode.POST_ALREADY_CLOSED);
         }
 
@@ -83,7 +88,7 @@ public class PostService {
         if (!post.getUser().getUserId().equals(userId)) {
             throw new CustomException(ErrorCode.POST_NOT_OWNER);
         }
-        if (post.getStatus() == PostStatus.CLOSED) {
+        if (!post.isRecruiting()) {
             throw new CustomException(ErrorCode.POST_ALREADY_CLOSED);
         }
 
