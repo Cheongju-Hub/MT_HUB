@@ -1,7 +1,7 @@
 # Space-Hub백엔드
 
 - Java 17, Spring Boot 3.4.4, Gradle
-- PostgreSQL 16, Flyway (스키마 관리)
+- PostgreSQL 17, Flyway (스키마 관리)
 - JWT 기반 stateless 인증, 카카오/네이버/구글 OAuth 로그인
 - STOMP over WebSocket 실시간 채팅
 - OpenAI(`gpt-4o-mini`)를 이용한 자연어 추천 매칭
@@ -9,7 +9,7 @@
 
 ## 빠른 시작
 
-필요한 것: JDK 17, PostgreSQL 16
+필요한 것: JDK 17, PostgreSQL 17
 
 ```bash
 # 1. 빈 DB 생성 (최초 1회)
