@@ -24,6 +24,13 @@ class NotifItem {
 
 // ✅ 뮤터블 — 새 알림 실시간 추가 가능 (🔄 ApiService.fetchNotifications()로 교체)
 
+// ── KeywordAlertItem — 새 요청글 키워드 알림 (GET /keyword-alerts)
+class KeywordAlertItem {
+  final String id; // alertId
+  final String keyword;
+  const KeywordAlertItem({required this.id, required this.keyword});
+}
+
 // ── PostData / BidItem
 class PostData {
   final String id; // ✅ API 연동 기준 키
@@ -33,8 +40,11 @@ class PostData {
   final String? schedule; // ✅ 모임 일정 (e.g. '2026.06.19 — 2026.06.20 (1박)')
   final List<String> tags;
   final List<BidItem> bids;
-  final String status; // RECRUITING | CLOSED (백엔드 실제 상태)
+  final String status; // RECRUITING | CLOSED | COMPLETED (백엔드 실제 상태 — COMPLETED: 수락한 견적의 결제까지 끝남)
   final int? userId; // ✅ 작성자(게스트) userId — 현재 로그인 사용자와 비교해 소유 여부 판단
+
+  bool get isOpen => status == 'RECRUITING';
+  bool get isCompleted => status == 'COMPLETED';
 
   const PostData({
     required this.id,

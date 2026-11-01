@@ -150,7 +150,7 @@ class _MainPageState extends State<MainPage> {
   static double _scoreOf(ServiceItem s) => double.tryParse(s.score) ?? 0;
 
   List<Widget> _buildServiceSection() {
-    final basis = kPosts.where((p) => isMyPost(p) && p.status != 'CLOSED').firstOrNull;
+    final basis = kPosts.where((p) => isMyPost(p) && p.isOpen).firstOrNull;
     final matches = basis == null
         ? <_SvcMatch>[]
         : (kServices.where((s) => s.category == basis.cat).map((s) => _SvcMatch.of(s, basis)).toList()
@@ -264,7 +264,7 @@ class _MainPageState extends State<MainPage> {
         if (p.bids.any((b) => b.id == '${r['quoteId']}')) linked = r;
       }
       if (linked != null) used.add(linked);
-      if (p.status == 'CLOSED' && linked == null) continue; // 마감됐고 예약도 없는 요청은 제외
+      if (!p.isOpen && linked == null) continue; // 마감·완료됐고 진행 중인 예약도 없는 요청은 제외
       out.add(_Task(post: p, reservation: linked));
     }
     for (final r in active) {
@@ -299,7 +299,7 @@ class _MainPageState extends State<MainPage> {
     }
 
     final tasks = _tasks();
-    final others = kPosts.where((p) => p.status != 'CLOSED' && !isMyPost(p)).toList();
+    final others = kPosts.where((p) => p.isOpen && !isMyPost(p)).toList();
 
     return ColoredBox(
       color: AppColors.surface,

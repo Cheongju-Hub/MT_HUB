@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
+import 'service_detail_page.dart';
 
 const _kCategoryLabels = ['펜션', '식당', '전세버스', '워크숍', '파티룸'];
 
@@ -37,6 +38,17 @@ class _HostServicesPageState extends State<HostServicesPage> {
       if (!mounted) return;
       setState(() { _loadError = true; _loading = false; });
     }
+  }
+
+  void _openDetail(ServiceItem s) {
+    Navigator.of(context).push(SlideRoute(
+      page: ServiceDetailPage(
+        item: s,
+        isOwnerView: true,
+        onBack: () => Navigator.of(context).pop(),
+        onRequestQuote: () => Navigator.of(context).pop(),
+      ),
+    ));
   }
 
   Future<void> _pickAndUploadServiceImage(ServiceItem s) async {
@@ -198,13 +210,23 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
+                // ✅ 제목 영역 탭 → 게스트에게 보이는 서비스 상세 페이지
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                      Text('${s.category} · ${s.location.isEmpty ? '지역 미지정' : s.location}', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                    ],
+                  child: GestureDetector(
+                    onTap: () => _openDetail(s),
+                    behavior: HitTestBehavior.opaque,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(child: Text(s.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark), overflow: TextOverflow.ellipsis)),
+                            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),
+                          ],
+                        ),
+                        Text('${s.category} · ${s.location.isEmpty ? '지역 미지정' : s.location}', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
                   ),
                 ),
                 IconButton(

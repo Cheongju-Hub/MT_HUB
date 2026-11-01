@@ -477,9 +477,13 @@ class ApiService {
       case 'RESERVATION_CANCELLED':
         return 'quote';
       case 'AI_PICK_REQUEST':
+      case 'HOST_INTEREST_RECEIVED':
+      case 'KEYWORD_POST_MATCHED': // 키워드에 맞는 새 견적 요청글
         return 'quote';
       case 'MESSAGE_RECEIVED':
         return 'chat';
+      case 'REVIEW_RECEIVED':
+        return 'review';
       default:
         return 'system';
     }
@@ -494,6 +498,9 @@ class ApiService {
       case 'MESSAGE_RECEIVED': return '새 메시지가 도착했어요';
       case 'RESERVATION_CONFIRMED': return '예약이 확정됐어요!';
       case 'RESERVATION_CANCELLED': return '예약이 취소됐어요';
+      case 'HOST_INTEREST_RECEIVED': return '게스트가 관심을 보였어요!';
+      case 'REVIEW_RECEIVED': return '새 리뷰가 달렸어요!';
+      case 'KEYWORD_POST_MATCHED': return '키워드에 맞는 새 요청이 올라왔어요!';
       default: return '알림';
     }
   }
@@ -1394,7 +1401,7 @@ class ApiService {
 
   // ── 알림 세부 설정 (로컬 저장) — 서버는 전체 on/off 하나만 지원 ──
   static const notiKeys = ['quote', 'chat', 'review', 'marketing', 'system'];
-  static const notiDefaults = {'quote': true, 'chat': true, 'review': false, 'marketing': false, 'system': true};
+  static const notiDefaults = {'quote': true, 'chat': true, 'review': true, 'marketing': false, 'system': true};
 
   static Future<Map<String, bool>> loadNotiPrefs() async {
     final prefs = await SharedPreferences.getInstance();
@@ -1422,6 +1429,38 @@ class ApiService {
   static Future<void> updateNotificationsEnabled(bool enabled) async {
     if (isMockMode) return;
     await _request('PATCH', '/users/me/notification-setting', body: {'enabled': enabled});
+  }
+
+  // ── 키워드 알림 ─────────────────────────────────
+  // 등록한 키워드가 들어간 새 견적 요청글이 올라오면 KEYWORD_POST_MATCHED 알림이 온다 (최대 10개, 2~30자)
+  static final _mockKeywords = <KeywordAlertItem>[];
+
+  static Future<List<KeywordAlertItem>> fetchKeywordAlerts() async {
+    if (isMockMode) return List.of(_mockKeywords);
+    final list = await _request('GET', '/keyword-alerts') as List<dynamic>;
+    return list.map((e) {
+      final m = e as Map<String, dynamic>;
+      return KeywordAlertItem(id: '${m['alertId']}', keyword: m['keyword'] as String);
+    }).toList();
+  }
+
+  /// 실패하면 ApiException — 서버 메시지(중복, 개수 초과, 너무 짧음)를 그대로 보여주면 된다
+  static Future<KeywordAlertItem> addKeywordAlert(String keyword) async {
+    if (isMockMode) {
+      final item = KeywordAlertItem(id: 'mock-kw-${DateTime.now().millisecondsSinceEpoch}', keyword: keyword.trim());
+      _mockKeywords.insert(0, item);
+      return item;
+    }
+    final m = await _request('POST', '/keyword-alerts', body: {'keyword': keyword}) as Map<String, dynamic>;
+    return KeywordAlertItem(id: '${m['alertId']}', keyword: m['keyword'] as String);
+  }
+
+  static Future<void> deleteKeywordAlert(String id) async {
+    if (isMockMode) {
+      _mockKeywords.removeWhere((k) => k.id == id);
+      return;
+    }
+    await _request('DELETE', '/keyword-alerts/$id');
   }
 
 }

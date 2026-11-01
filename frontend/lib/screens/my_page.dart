@@ -151,7 +151,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             'title': p.title,
             'cat': '${p.catEmoji} ${p.cat}',
             'date': p.deadline,
-            'status': p.status == 'CLOSED' ? '완료' : '모집중',
+            'status': p.isOpen ? '모집중' : '완료', // CLOSED·COMPLETED 모두 완료로 표시
             'bids': '${p.bidCount}',
             'budget': p.budget,
           }));

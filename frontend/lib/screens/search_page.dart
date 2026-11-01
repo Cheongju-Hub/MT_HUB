@@ -1094,9 +1094,9 @@ class _RequestCard extends StatelessWidget {
     final budget = parseWon(post.budget);
     final low = lowestBidOf(post);
     final left = daysLeftOf(post);
-    final closed = post.status == 'CLOSED' || (left != null && left < 0);
+    final closed = !post.isOpen || (left != null && left < 0);
     final urgent = !closed && left != null && left <= 3;
-    final dday = closed ? '마감' : (left == null ? null : (left == 0 ? 'D-DAY' : 'D-$left'));
+    final dday = post.isCompleted ? '완료' : closed ? '마감' : (left == null ? null : (left == 0 ? 'D-DAY' : 'D-$left'));
     final highlight = mine && bids > 0 && !closed;
 
     return GestureDetector(

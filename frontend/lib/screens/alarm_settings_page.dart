@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../models/models.dart';
 import '../services/api_service.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
@@ -14,15 +15,72 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   bool _notiAll = true;
   bool _notiQuote = true;
   bool _notiChat = true;
-  bool _notiReview = false;
+  bool _notiReview = true;
   bool _notiMarketing = false;
   bool _notiSystem = true;
   bool _isSaving = false;
+
+  // ✅ 키워드 알림 — 저장하기 버튼과 별개로 추가/삭제 즉시 서버에 반영
+  final _kwCtrl = TextEditingController();
+  List<KeywordAlertItem> _keywords = [];
+  bool _kwLoading = true;
+  bool _kwAdding = false;
 
   @override
   void initState() {
     super.initState();
     _loadSetting();
+    _loadKeywords();
+  }
+
+  @override
+  void dispose() {
+    _kwCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadKeywords() async {
+    try {
+      final list = await ApiService.fetchKeywordAlerts();
+      if (mounted) setState(() { _keywords = list; _kwLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _kwLoading = false);
+    }
+  }
+
+  Future<void> _addKeyword() async {
+    final text = _kwCtrl.text.trim();
+    if (text.isEmpty || _kwAdding) return;
+    setState(() => _kwAdding = true);
+    try {
+      final item = await ApiService.addKeywordAlert(text);
+      if (!mounted) return;
+      setState(() { _keywords.insert(0, item); _kwCtrl.clear(); _kwAdding = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _kwAdding = false);
+      _showError('$e');
+    }
+  }
+
+  Future<void> _deleteKeyword(KeywordAlertItem k) async {
+    setState(() => _keywords.remove(k));
+    try {
+      await ApiService.deleteKeywordAlert(k.id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _keywords.add(k)); // 실패 시 되돌림
+      _showError('키워드 삭제에 실패했어요: $e');
+    }
+  }
+
+  void _showError(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.orange,
+      duration: const Duration(seconds: 2),
+    ));
   }
 
   Future<void> _loadSetting() async {
@@ -89,8 +147,10 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                   _buildAlarmSection('활동 알림', [
                     _buildAlarmTile('견적 알림', '새 견적 도착 및 마감 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
                     _buildAlarmTile('채팅 알림', '새 메시지 도착 알림', _notiChat, (v) { setState(() => _notiChat = v); _syncAll(); }),
-                    _buildAlarmTile('리뷰 알림', '리뷰 작성 요청 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
+                    _buildAlarmTile('리뷰 알림', '새 리뷰 도착 및 리뷰 작성 요청 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
                   ]),
+                  const SizedBox(height: 12),
+                  _buildKeywordSection(),
                   const SizedBox(height: 12),
                   // 기타 알림
                   _buildAlarmSection('기타 알림', [
@@ -143,6 +203,84 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
         ),
       ),
     );
+  }
+
+  Widget _buildKeywordSection() {
+    return _buildAlarmSection('키워드 알림', [
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Text('등록한 키워드가 들어간 새 요청글이 올라오면 알려드려요 (최대 10개)', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _kwCtrl,
+                maxLength: 30,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _addKeyword(),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                decoration: InputDecoration(
+                  hintText: '예) 워크숍, 바비큐, 청주',
+                  hintStyle: const TextStyle(fontSize: 12, color: AppColors.light),
+                  counterText: '',
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.bg,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.border)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppColors.primary)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: _kwAdding || _keywords.length >= 10 ? null : _addKeyword,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: _kwAdding
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('추가', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: _kwLoading
+            ? const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+            : _keywords.isEmpty
+                ? const Text('등록된 키워드가 없어요', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600))
+                : Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _keywords.map((k) => Container(
+                      padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+                      decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(k.keyword, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                          GestureDetector(
+                            onTap: () => _deleteKeyword(k),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Icon(Icons.close_rounded, size: 14, color: AppColors.primary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )).toList(),
+                  ),
+      ),
+    ]);
   }
 
   Widget _buildAlarmSection(String title, List<Widget> items) {

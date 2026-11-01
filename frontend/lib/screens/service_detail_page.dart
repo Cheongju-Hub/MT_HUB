@@ -12,6 +12,7 @@ class ServiceDetailPage extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onRequestQuote;
   final void Function(String hostName)? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
+  final bool isOwnerView; // ✅ 호스트가 서비스관리에서 내 서비스를 볼 때 — 찜/예약 버튼 숨김
 
   const ServiceDetailPage({
     super.key,
@@ -19,6 +20,7 @@ class ServiceDetailPage extends StatefulWidget {
     required this.onBack,
     required this.onRequestQuote,
     this.onNavigateToChat,
+    this.isOwnerView = false,
   });
 
   @override
@@ -28,6 +30,27 @@ class ServiceDetailPage extends StatefulWidget {
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
   bool _isBooked = false; // ✅ 예약 완료 상태
   late VoidCallback _wishListener;
+  String _reviewSort = '최신순'; // ✅ 리뷰 정렬 방식
+  static const _reviewSorts = ['최신순', '별점 높은순', '별점 낮은순'];
+
+  // ✅ 백엔드 ReviewSort와 같은 규칙 — 같은 별점이면 최신순. date는 'yyyy.MM.dd'라 문자열 비교로 날짜순 정렬 가능
+  List<ReviewItem> get _sortedReviews {
+    int newer(ReviewItem a, ReviewItem b) {
+      final byDate = b.date.compareTo(a.date);
+      if (byDate != 0) return byDate;
+      return (int.tryParse(b.id) ?? 0).compareTo(int.tryParse(a.id) ?? 0);
+    }
+    final list = List<ReviewItem>.from(widget.item.reviews);
+    switch (_reviewSort) {
+      case '별점 높은순':
+        list.sort((a, b) { final c = b.rating.compareTo(a.rating); return c != 0 ? c : newer(a, b); });
+      case '별점 낮은순':
+        list.sort((a, b) { final c = a.rating.compareTo(b.rating); return c != 0 ? c : newer(a, b); });
+      default:
+        list.sort(newer);
+    }
+    return list;
+  }
 
   @override
   void initState() {
@@ -695,7 +718,30 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                           ),
                         );
                       }),
-                      ...item.reviews.map((r) => _buildReviewCard(r, item.tagColor)),
+                      // ✅ 리뷰 정렬 탭
+                      if (item.reviews.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: _reviewSorts.map((s) {
+                              final selected = _reviewSort == s;
+                              return GestureDetector(
+                                onTap: () => setState(() => _reviewSort = s),
+                                child: Container(
+                                  margin: const EdgeInsets.only(right: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: selected ? AppColors.primary3 : AppColors.surface,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: selected ? AppColors.primary : AppColors.border, width: 1.2),
+                                  ),
+                                  child: Text(s, style: TextStyle(fontSize: 11, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? AppColors.primary : AppColors.mid)),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                      ..._sortedReviews.map((r) => _buildReviewCard(r, item.tagColor)),
 
                       // ── 유사 서비스 추천 ──────────────
                       const SizedBox(height: 24),
@@ -790,7 +836,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
           ),
 
           // ── 하단 고정 버튼 ────────────────────────
-          Positioned(
+          if (!widget.isOwnerView) Positioned(
             bottom: 0, left: 0, right: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
