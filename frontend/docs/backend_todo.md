@@ -24,6 +24,11 @@
 | 6 | 비밀번호 재설정 API | 새 API 1개 | 권장 | 이 문서 6번 |
 | 7 | 시세 API | 새 API 1개 | 후속 | 이 문서 7번 |
 | 8 | 잠금화면 푸시(FCM) | 새 기능 | 후속 | `docs/ai_pick_api.md` 4번 |
+| 9 | 알림에 이동 대상 추가 | 기존 응답 수정 | **필수 · 11/7까지** | 이 문서 9번 |
+| 10 | 옵션 상세 정보 필드 | 기존 API 수정 | **필수 · 11/7까지** | 이 문서 10번 |
+| 11 | 사진 여러 장 (서비스·옵션) | 확인 요청 | **필수 · 11/7까지** | 이 문서 11번 |
+
+> **최종발표 대비 추가 요청 (11/1)**: 9~11번이에요. 10/27 develop에 올라온 **키워드 알림(`/api/keyword-alerts`), 리뷰 정렬(`?sort=`), 리뷰 알림(`REVIEW_RECEIVED`), 요청글 `COMPLETED` 상태**는 확인했고, 프론트에서 연결할게요.
 
 이번에 **바뀌지 않은** 기존 API는 그대로 쓰고 있어요: 로그인·회원가입, 게시글·견적, 서비스, 찜, 채팅, 예약 생성·취소, 리뷰, 알림 목록.
 
@@ -143,6 +148,77 @@ GET /api/stats/prices?category=PENSION
 ## 8. 잠금화면 푸시(FCM) · 후속
 
 앱이 꺼져 있을 때 호스트 잠금화면에 알림을 띄우려면 FCM이 필요해요. 토큰 등록 API와 발송 방법은 `docs/ai_pick_api.md` 4번에 있어요.
+
+## 9. 알림에 이동 대상 추가 · 필수
+
+**대상**: `GET /api/notifications`, 소켓 `/user/queue/notifications`
+
+알림을 누르면 관련 화면으로 이동하게 바꿔요. 지금 응답(`notificationId`, `type`, `message`, `isRead`, `createdAt`)에는 무엇에 대한 알림인지가 없어서 이동할 수 없어요.
+
+```json
+{
+  "notificationId": 31,
+  "type": "QUOTE_RECEIVED",
+  "message": "새 견적이 도착했어요",
+  "isRead": false,
+  "createdAt": "2026-11-03T14:20:00",
+  "targetType": "POST",
+  "targetId": 3
+}
+```
+
+- **추가할 필드**: `targetType`, `targetId`. 이동할 곳이 없는 알림은 둘 다 `null`이면 돼요.
+- 알림을 저장할 때 대상도 함께 저장해야 해서 `Notification` 엔티티에 컬럼이 필요해요. 기존 알림은 `null`로 두면 돼요.
+
+| 알림 `type` | `targetType` | `targetId` | 이동하는 화면 |
+|---|---|---|---|
+| `QUOTE_RECEIVED`, `QUOTE_ACCEPTED`, `QUOTE_REJECTED` | `POST` | postId | 요청글 상세 |
+| `RESERVATION_CONFIRMED`, `RESERVATION_CANCELLED` | `RESERVATION` | reservationId | 마이 › 예약 내역 |
+| `MESSAGE_RECEIVED` | `CHAT_ROOM` | chatRoomId | 채팅방 |
+| `KEYWORD_POST_MATCHED` | `POST` | postId | 요청글 상세 |
+| `REVIEW_RECEIVED` | `SERVICE` | serviceId | 서비스 상세 (리뷰) |
+| `AI_PICK_REQUEST`, `HOST_INTEREST_RECEIVED` | ? | ? | 이동할 화면이 있으면 알려 주세요. 없으면 `null` |
+
+## 10. 옵션 상세 정보 필드 · 필수
+
+**대상**: `POST /services/{id}/options`, 서비스 조회 응답의 `options[]`
+
+옵션(방, 버스 크기 등)마다 상세 페이지를 만들어요. 예를 들어 펜션은 방마다 인원과 편의시설이 달라서, 예약하기 전에 옵션별로 확인할 수 있어야 해요.
+
+```json
+{
+  "optionId": 7,
+  "name": "큰방 (복층)",
+  "description": "거실 + 침실 2개, 바비큐 테라스",
+  "price": 250000,
+  "capacity": 20,
+  "baseCapacity": 12,
+  "amenities": ["바비큐", "주차", "와이파이", "취사 가능"],
+  "imageUrl": "https://..."
+}
+```
+
+- **추가할 필드**:
+  - `baseCapacity`(기준 인원, 숫자): 없으면 `null`.
+  - `amenities`(편의시설, 문자열 배열): 없으면 `[]`. 호스트가 자유롭게 입력해요.
+- 기존 `capacity`는 지금처럼 **최대 인원**이에요.
+- 옵션을 고칠 수 있는 API(`PATCH /services/{id}/options/{optionId}`)가 있으면 좋아요. 지금은 삭제 후 다시 등록해야 해요.
+
+## 11. 사진 여러 장 (서비스·옵션) · 확인 요청
+
+develop에는 아직 사진 1장 업로드(`POST /services/{id}/image`, `.../options/{optionId}/image`, 파트 이름 `file`)와 응답의 `imageUrl` 1개만 있어요.
+
+- **작업 중이거나 push 전이면** 업로드·삭제 주소와 응답 필드 이름만 알려 주세요. 그대로 맞출게요.
+- **아직 시작 전이면** 아래 형식을 제안해요.
+
+```
+POST   /api/services/{serviceId}/images                       (multipart, 파트 이름 images, 여러 개)
+POST   /api/services/{serviceId}/options/{optionId}/images
+DELETE /api/services/{serviceId}/images/{imageId}
+DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
+```
+
+조회 응답에는 서비스와 각 옵션에 `images: [{ "imageId": 11, "url": "..." }]`를 올린 순서대로 넣어 주세요. 기존 `imageUrl`은 첫 번째(대표) 사진으로 남겨 주세요. 목록 카드에서 계속 써요.
 
 ---
 
