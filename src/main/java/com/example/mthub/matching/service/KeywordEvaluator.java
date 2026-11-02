@@ -82,6 +82,9 @@ public final class KeywordEvaluator {
             for (ServiceOption option : hs.getOptions()) {
                 append(sb, option.getName());
                 append(sb, option.getDescription());
+                if (option.getAmenities() != null) {
+                    option.getAmenities().forEach(a -> append(sb, a)); // 호스트가 입력한 편의시설도 키워드 찾기에 쓴다
+                }
             }
         }
         return sb.toString();

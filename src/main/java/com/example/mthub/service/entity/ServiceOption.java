@@ -37,6 +37,30 @@ public class ServiceOption extends BaseEntity {
     @Column(nullable = false)
     private Integer capacity;
 
+    // 기준 인원 — 이 인원까지는 기본 가격이고, capacity(최대 인원)까지 받을 수 있다는 안내용 (없으면 null)
+    @Column(name = "base_capacity")
+    private Integer baseCapacity;
+
+    // 편의시설 — 호스트가 자유롭게 입력 (예: 바비큐, 주차, 와이파이), 입력한 순서 그대로
+    @Builder.Default
+    @ElementCollection
+    @CollectionTable(name = "option_amenities", joinColumns = @JoinColumn(name = "option_id"))
+    @OrderColumn(name = "sort_order")
+    @Column(name = "amenity", nullable = false, length = 50)
+    @BatchSize(size = 50)
+    private List<String> amenities = new ArrayList<>();
+
+    public void update(String name, String description, Integer price, Integer capacity,
+                       Integer baseCapacity, List<String> amenities) {
+        this.name = name;
+        this.description = description;
+        this.price = price;
+        this.capacity = capacity;
+        this.baseCapacity = baseCapacity;
+        this.amenities.clear();
+        this.amenities.addAll(amenities);
+    }
+
     // 옵션 사진 — sortOrder 순, 0번이 대표 사진
     @Builder.Default
     @OneToMany(mappedBy = "serviceOption", cascade = CascadeType.ALL, orphanRemoval = true)

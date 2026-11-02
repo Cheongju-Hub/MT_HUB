@@ -140,6 +140,16 @@ public class HostServiceController {
                 .body(ApiResponse.ok(hostServiceService.addOption(userId, serviceId, request, images)));
     }
 
+    /** 옵션 정보 수정 — 이름, 설명, 가격, 최대 인원, 기준 인원, 편의시설을 새 값으로 바꾼다 (사진은 그대로) */
+    @PatchMapping("/{serviceId}/options/{optionId}")
+    public ResponseEntity<ApiResponse<ServiceOptionResponse>> updateOption(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long serviceId,
+            @PathVariable Long optionId,
+            @Valid @RequestBody ServiceOptionCreateRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(hostServiceService.updateOption(userId, serviceId, optionId, request)));
+    }
+
     /** 옵션 상세 페이지 — 옵션 정보와 사진, 서비스 요약, 이미 예약된 기간, 같은 서비스의 다른 옵션 */
     @GetMapping("/{serviceId}/options/{optionId}")
     public ResponseEntity<ApiResponse<ServiceOptionDetailResponse>> getOptionDetail(

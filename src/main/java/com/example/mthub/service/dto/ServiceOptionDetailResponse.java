@@ -14,7 +14,9 @@ public record ServiceOptionDetailResponse(
         String description,
         Integer price,
         String priceUnit,          // 가격이 무엇의 가격인지 ("1박", "1대", "1인", "1일") — 카테고리마다 정해져 있다
-        Integer capacity,
+        Integer capacity,          // 최대 인원
+        Integer baseCapacity,      // 기준 인원 (없으면 null)
+        List<String> amenities,    // 편의시설 (없으면 빈 배열)
         String imageUrl,           // 대표 사진
         List<ImageResponse> images,
         ServiceSummary service,

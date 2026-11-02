@@ -16,6 +16,14 @@ import java.util.Optional;
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
     List<Reservation> findByGuest_UserId(Long guestId);
 
+    // 아직 끝나지 않은(오늘 이후까지 이어지는) 대기/확정 예약 — 옵션 가격이나 인원을 바꿔도 되는지 확인할 때 쓴다
+    @Query("SELECT r FROM Reservation r WHERE r.serviceOption.optionId = :optionId "
+            + "AND r.reservationStatus IN :statuses "
+            + "AND (r.startDate IS NULL OR COALESCE(r.endDate, r.startDate) >= :today)")
+    List<Reservation> findUpcomingByOption(@Param("optionId") Long optionId,
+                                           @Param("statuses") Collection<ReservationStatus> statuses,
+                                           @Param("today") LocalDate today);
+
     // 취소(환불)가 동시에 두 번 들어와도 한 번만 처리되도록 행을 잠그고 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Reservation r WHERE r.reservationId = :reservationId")

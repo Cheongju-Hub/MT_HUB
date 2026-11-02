@@ -64,6 +64,9 @@ public enum ErrorCode {
     // File
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
     FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다."),
+    OPTION_BASE_CAPACITY_INVALID(HttpStatus.BAD_REQUEST, "기준 인원은 최대 인원보다 클 수 없어요."),
+    OPTION_PRICE_LOCKED(HttpStatus.CONFLICT, "예약이 있는 옵션은 가격을 바꿀 수 없어요."),
+    OPTION_CAPACITY_TOO_SMALL(HttpStatus.CONFLICT, "이미 예약된 인원보다 최대 인원을 작게 줄일 수 없어요."),
     IMAGE_REQUIRED(HttpStatus.BAD_REQUEST, "사진을 선택해 주세요."),
     IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "사진은 최대 10장까지 등록할 수 있어요."),
     IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "사진을 찾을 수 없어요."),

@@ -136,15 +136,67 @@ public class HostServiceService {
         HostService service = findOwnedService(userId, serviceId);
         List<String> urls = storeImages(images, 0, false);
 
+        checkBaseCapacity(request);
         ServiceOption option = ServiceOption.builder()
                 .hostService(service)
                 .name(request.getName())
                 .description(request.getDescription())
                 .price(request.getPrice())
                 .capacity(request.getCapacity())
+                .baseCapacity(request.getBaseCapacity())
+                .amenities(new ArrayList<>(normalizeAmenities(request.getAmenities())))
                 .build();
         urls.forEach(option::addImage);
         return new ServiceOptionResponse(serviceOptionRepository.save(option));
+    }
+
+    /**
+     * 옵션 정보를 고친다 (이름, 설명, 가격, 최대 인원, 기준 인원, 편의시설을 모두 새 값으로 바꾼다. 사진은 건드리지 않는다).
+     * 아직 끝나지 않은 예약이 있는 옵션은 예약 금액이 바뀌지 않도록 가격을 바꿀 수 없고,
+     * 이미 예약된 인원보다 최대 인원을 작게 줄일 수도 없다.
+     */
+    @Transactional
+    public ServiceOptionResponse updateOption(Long userId, Long serviceId, Long optionId, ServiceOptionCreateRequest request) {
+        findOwnedService(userId, serviceId);
+        ServiceOption option = findOption(serviceId, optionId);
+        checkBaseCapacity(request);
+
+        List<Reservation> upcoming = reservationRepository.findUpcomingByOption(
+                optionId, List.of(ReservationStatus.PENDING, ReservationStatus.CONFIRMED), LocalDate.now());
+        if (!upcoming.isEmpty()) {
+            if (!option.getPrice().equals(request.getPrice())) {
+                throw new CustomException(ErrorCode.OPTION_PRICE_LOCKED);
+            }
+            int maxHeadcount = upcoming.stream()
+                    .mapToInt(r -> r.getHeadcount() == null ? 0 : r.getHeadcount()).max().orElse(0);
+            if (request.getCapacity() < maxHeadcount) {
+                throw new CustomException(ErrorCode.OPTION_CAPACITY_TOO_SMALL);
+            }
+        }
+
+        option.update(request.getName(), request.getDescription(), request.getPrice(), request.getCapacity(),
+                request.getBaseCapacity(), normalizeAmenities(request.getAmenities()));
+        return new ServiceOptionResponse(option);
+    }
+
+    private void checkBaseCapacity(ServiceOptionCreateRequest request) {
+        if (request.getBaseCapacity() != null && request.getBaseCapacity() > request.getCapacity()) {
+            throw new CustomException(ErrorCode.OPTION_BASE_CAPACITY_INVALID);
+        }
+    }
+
+    // 앞뒤 공백을 지우고, 빈 값과 중복(대소문자 무시)을 빼고, 입력한 순서를 유지한다
+    private List<String> normalizeAmenities(List<String> amenities) {
+        if (amenities == null) return List.of();
+        java.util.LinkedHashMap<String, String> unique = new java.util.LinkedHashMap<>();
+        for (String amenity : amenities) {
+            if (amenity == null) continue;
+            String trimmed = amenity.trim().replaceAll("\s+", " ");
+            if (!trimmed.isEmpty()) {
+                unique.putIfAbsent(trimmed.toLowerCase(java.util.Locale.ROOT), trimmed);
+            }
+        }
+        return new ArrayList<>(unique.values());
     }
 
     @Transactional
@@ -180,6 +232,7 @@ public class HostServiceService {
         return new ServiceOptionDetailResponse(
                 option.getOptionId(), option.getName(), option.getDescription(), option.getPrice(),
                 basis == null ? null : basis.getUnit(), option.getCapacity(),
+                option.getBaseCapacity(), List.copyOf(option.getAmenities()),
                 option.getImageUrl(), option.getImages().stream().map(ImageResponse::of).toList(),
                 summary, bookedPeriods(option, basis), others);
     }
