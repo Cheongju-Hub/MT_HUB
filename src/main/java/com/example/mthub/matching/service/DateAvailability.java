@@ -21,6 +21,11 @@ public final class DateAvailability {
         return startA.isBefore(toB) && startB.isBefore(toA);
     }
 
+    // 실제로 점유하는 마지막 날(포함) — 화면에 "예약된 날짜"로 보여줄 때 쓴다 (숙박은 퇴실일 전날까지)
+    public static LocalDate lastOccupiedDay(PriceBasis basis, LocalDate start, LocalDate end) {
+        return exclusiveEnd(basis, start, end).minusDays(1);
+    }
+
     private static LocalDate exclusiveEnd(PriceBasis basis, LocalDate start, LocalDate end) {
         boolean hasEnd = end != null && end.isAfter(start);
         if (basis == PriceBasis.PER_ROOM_PER_NIGHT) {

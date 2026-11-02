@@ -16,7 +16,8 @@ public class ServiceResponse {
     private final String description;
     private final String region;
     private final PostCategory category;
-    private final String imageUrl;
+    private final String imageUrl;          // 대표 사진 (images 의 첫 번째)
+    private final List<ImageResponse> images; // 서비스 사진 전체 (순서대로)
     private final List<ServiceOptionResponse> options;
     private final Double averageRating;
 
@@ -29,6 +30,7 @@ public class ServiceResponse {
         this.region = service.getRegion();
         this.category = service.getCategory();
         this.imageUrl = service.getImageUrl();
+        this.images = service.getImages().stream().map(ImageResponse::of).toList();
         this.options = service.getOptions().stream()
                 .map(ServiceOptionResponse::new)
                 .toList();

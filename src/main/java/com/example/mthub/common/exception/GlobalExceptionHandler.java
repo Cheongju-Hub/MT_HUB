@@ -56,6 +56,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(ApiResponse.fail(e.getParameterName() + ": 필수 입력값입니다."));
     }
 
+    // 파일/JSON 파트가 빠졌을 때(예: 사진 없이 업로드 요청)도 500 이 아니라 어떤 파트가 필요한지 알려주는 400
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingPart(
+            org.springframework.web.multipart.support.MissingServletRequestPartException e) {
+        log.warn("MissingServletRequestPartException: {}", e.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.fail(e.getRequestPartName() + ": 필수 입력값입니다."));
+    }
+
+    // 사진이 너무 클 때(파일 하나 10MB, 요청 전체 60MB 초과)는 413 으로 알려준다
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        log.warn("MaxUploadSizeExceededException: {}", e.getMessage());
+        return ResponseEntity.status(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiResponse.fail("파일이 너무 커요. 사진은 한 장에 10MB 이하로 올려 주세요."));
+    }
+
     // 쿼리 파라미터/경로 변수의 enum 값이 틀렸을 때도 500 이 아니라 허용 값을 알려주는 400 으로 응답
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e) {

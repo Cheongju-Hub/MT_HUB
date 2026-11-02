@@ -64,6 +64,10 @@ public enum ErrorCode {
     // File
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
     FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일 업로드에 실패했습니다."),
+    IMAGE_REQUIRED(HttpStatus.BAD_REQUEST, "사진을 선택해 주세요."),
+    IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "사진은 최대 10장까지 등록할 수 있어요."),
+    IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "사진을 찾을 수 없어요."),
+    IMAGE_ORDER_INVALID(HttpStatus.BAD_REQUEST, "사진 순서 목록이 현재 등록된 사진과 맞지 않아요."),
 
     // Matching
     MATCH_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "매칭 요청을 찾을 수 없습니다."),
