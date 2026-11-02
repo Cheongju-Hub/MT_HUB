@@ -6,6 +6,7 @@ import com.example.mthub.reservation.entity.ReservationStatus;
 import lombok.Getter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Getter
 public class ReservationResponse {
@@ -28,6 +29,8 @@ public class ReservationResponse {
     private final PaymentStatus paymentStatus;
     private final String cancelReason;
     private final String cancelledBy;
+    private final Integer refundAmount;      // 결제 후 취소해서 돌려받은 금액 (없으면 null)
+    private final LocalDateTime refundedAt;
 
     public ReservationResponse(Reservation reservation) {
         this.reservationId = reservation.getReservationId();
@@ -48,5 +51,7 @@ public class ReservationResponse {
         this.paymentStatus = reservation.getPaymentStatus();
         this.cancelReason = reservation.getCancelReason();
         this.cancelledBy = reservation.getCancelledBy();
+        this.refundAmount = reservation.getRefundAmount();
+        this.refundedAt = reservation.getRefundedAt();
     }
 }

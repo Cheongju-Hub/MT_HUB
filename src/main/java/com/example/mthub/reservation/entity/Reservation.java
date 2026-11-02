@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reservations")
@@ -57,6 +58,13 @@ public class Reservation extends BaseTimeEntity {
     @Column(name = "cancelled_by", length = 10)
     private String cancelledBy;
 
+    // 결제 후 취소했을 때 돌려준 금액 (환불이 없었으면 null)
+    @Column(name = "refund_amount")
+    private Integer refundAmount;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
     // ✅ 즉시예약/견적수락 두 경로를 호출부에서 매번 분기하지 않도록 여기서 통일해서 제공
     public Long getHostUserId() {
         return serviceOption != null
@@ -94,5 +102,12 @@ public class Reservation extends BaseTimeEntity {
         this.reservationStatus = ReservationStatus.CANCELLED;
         this.cancelReason = reason;
         this.cancelledBy = cancelledBy;
+    }
+
+    /** 결제한 금액 중 refundAmount 를 환불 처리한다 — 결제한 금액 전부면 REFUNDED, 일부면 PARTIAL_REFUNDED */
+    public void refund(int refundAmount, int paidAmount, LocalDateTime refundedAt) {
+        this.refundAmount = refundAmount;
+        this.refundedAt = refundedAt;
+        this.paymentStatus = refundAmount >= paidAmount ? PaymentStatus.REFUNDED : PaymentStatus.PARTIAL_REFUNDED;
     }
 }

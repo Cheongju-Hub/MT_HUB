@@ -2,16 +2,24 @@ package com.example.mthub.reservation.repository;
 
 import com.example.mthub.reservation.entity.Reservation;
 import com.example.mthub.reservation.entity.ReservationStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
     List<Reservation> findByGuest_UserId(Long guestId);
+
+    // 취소(환불)가 동시에 두 번 들어와도 한 번만 처리되도록 행을 잠그고 조회
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT r FROM Reservation r WHERE r.reservationId = :reservationId")
+    Optional<Reservation> findByIdForUpdate(@Param("reservationId") Long reservationId);
 
     boolean existsByServiceOption_HostService_ServiceId(Long serviceId);
 

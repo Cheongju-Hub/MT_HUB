@@ -1,6 +1,7 @@
 package com.example.mthub.reservation.controller;
 
 import com.example.mthub.common.ApiResponse;
+import com.example.mthub.reservation.dto.RefundPreviewResponse;
 import com.example.mthub.reservation.dto.ReservationCancelRequest;
 import com.example.mthub.reservation.dto.ReservationCreateRequest;
 import com.example.mthub.reservation.dto.ReservationResponse;
@@ -60,6 +61,14 @@ public class ReservationController {
             @AuthenticationPrincipal Long userId,
             @PathVariable Long reservationId) {
         return ResponseEntity.ok(ApiResponse.ok(reservationService.payReservation(userId, reservationId)));
+    }
+
+    // 취소하면 얼마가 환불되는지 미리 보여준다 (취소 버튼을 누르기 전 확인 화면용)
+    @GetMapping("/{reservationId}/refund-preview")
+    public ResponseEntity<ApiResponse<RefundPreviewResponse>> getRefundPreview(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Long reservationId) {
+        return ResponseEntity.ok(ApiResponse.ok(reservationService.getRefundPreview(userId, reservationId)));
     }
 
     @PatchMapping("/{reservationId}/cancel")

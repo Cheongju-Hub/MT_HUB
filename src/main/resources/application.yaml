@@ -46,6 +46,15 @@ openai:
   model: ${OPENAI_MODEL:gpt-4o-mini}
   rate-limit-per-minute: ${OPENAI_RATE_LIMIT_PER_MINUTE:10} # 사용자 1명당 분당 OpenAI 호출 한도
 
+# 예약 취소 환불 규정 — 게스트가 취소할 때 이용 시작일까지 남은 일수별 환불율 (호스트가 취소하면 항상 전액 환불)
+# "min-days-before 일 이상 남았으면 percent % 환불", 큰 min-days-before 부터 맞는 단계를 적용
+refund:
+  tiers:
+    - { min-days-before: 7, percent: 100 }  # 이용 7일 전까지 전액
+    - { min-days-before: 3, percent: 70 }   # 3~6일 전
+    - { min-days-before: 1, percent: 50 }   # 1~2일 전
+    - { min-days-before: 0, percent: 0 }    # 이용 당일
+
 auth:
   login:
     max-failures: ${AUTH_LOGIN_MAX_FAILURES:5}      # 계정 하나에 대한 로그인 실패 허용 횟수

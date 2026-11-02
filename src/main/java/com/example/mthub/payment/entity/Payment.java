@@ -51,6 +51,13 @@ public class Payment extends BaseEntity {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
+    // 예약 취소로 환불된 금액과 시각 (환불이 없으면 null)
+    @Column(name = "refunded_amount")
+    private Integer refundedAmount;
+
+    @Column(name = "refunded_at")
+    private LocalDateTime refundedAt;
+
     // 승인 전에 결제 수단을 바꿔서 다시 prepare 하는 경우 같은 주문을 재사용
     public void changeMethod(PayMethod method, String methodDetail, Integer amount) {
         this.method = method;
@@ -62,5 +69,12 @@ public class Payment extends BaseEntity {
         this.status = PayStatus.PAID;
         this.paymentKey = paymentKey;
         this.approvedAt = approvedAt;
+    }
+
+    // PG 결제를 환불할 때는 이 메서드를 부르기 전에 PG 의 결제 취소 API 를 먼저 호출하고, 성공했을 때만 반영한다
+    public void markRefunded(int refundedAmount, LocalDateTime refundedAt) {
+        this.refundedAmount = refundedAmount;
+        this.refundedAt = refundedAt;
+        this.status = refundedAmount >= this.amount ? PayStatus.REFUNDED : PayStatus.PARTIAL_REFUNDED;
     }
 }
