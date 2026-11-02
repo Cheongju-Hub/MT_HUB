@@ -14,7 +14,7 @@ resources:
 images:
   - name: mt_hub-backend
     newName: ghcr.io/cheongju-hub/mt-hub-backend
-    newTag: sha-7bdefc4
+    newTag: sha-94e4d87
 configMapGenerator:
   - name: backend-config
     namespace: mthub
