@@ -80,14 +80,15 @@ public class HostServiceController {
 
     // ---------- 서비스 사진 ----------
 
-    /** 사진을 여러 장 추가한다 (기존 사진 뒤에 붙는다, 서비스당 최대 10장) */
+    /** 사진을 여러 장 추가한다 (기존 사진 뒤에 붙는다, 서비스당 최대 10장). 파트 이름은 images (files 도 받는다) */
     @PostMapping(value = "/{serviceId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ServiceResponse>> addServiceImages(
             @AuthenticationPrincipal Long userId,
             @PathVariable Long serviceId,
-            @RequestParam("files") List<MultipartFile> files) {
+            @RequestParam(value = "images", required = false) List<MultipartFile> images,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(hostServiceService.addServiceImages(userId, serviceId, files)));
+                .body(ApiResponse.ok(hostServiceService.addServiceImages(userId, serviceId, merge(images, files))));
     }
 
     @DeleteMapping("/{serviceId}/images/{imageId}")
@@ -158,14 +159,16 @@ public class HostServiceController {
 
     // ---------- 옵션 사진 ----------
 
+    /** 옵션 사진을 여러 장 추가한다. 파트 이름은 images (files 도 받는다) */
     @PostMapping(value = "/{serviceId}/options/{optionId}/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ServiceOptionResponse>> addOptionImages(
             @AuthenticationPrincipal Long userId,
             @PathVariable Long serviceId,
             @PathVariable Long optionId,
-            @RequestParam("files") List<MultipartFile> files) {
+            @RequestParam(value = "images", required = false) List<MultipartFile> images,
+            @RequestParam(value = "files", required = false) List<MultipartFile> files) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.ok(hostServiceService.addOptionImages(userId, serviceId, optionId, files)));
+                .body(ApiResponse.ok(hostServiceService.addOptionImages(userId, serviceId, optionId, merge(images, files))));
     }
 
     @DeleteMapping("/{serviceId}/options/{optionId}/images/{imageId}")
@@ -196,5 +199,13 @@ public class HostServiceController {
             @PathVariable Long optionId,
             @RequestParam("file") MultipartFile file) {
         return ResponseEntity.ok(ApiResponse.ok(hostServiceService.uploadOptionImage(userId, serviceId, optionId, file)));
+    }
+
+    // 파트 이름을 images 로 보내도 files 로 보내도 받는다 (둘 다 보내면 합친다)
+    private static List<MultipartFile> merge(List<MultipartFile> images, List<MultipartFile> files) {
+        List<MultipartFile> all = new java.util.ArrayList<>();
+        if (images != null) all.addAll(images);
+        if (files != null) all.addAll(files);
+        return all;
     }
 }

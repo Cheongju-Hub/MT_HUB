@@ -45,7 +45,7 @@ final req = http.MultipartRequest('POST', Uri.parse('$base/services'))
 
 | 동작 | 요청 | 응답 |
 |---|---|---|
-| 여러 장 추가 | `POST .../images` multipart, 파트 이름 `files` (여러 개) | 서비스(또는 옵션) 전체. 기존 사진 뒤에 붙음 |
+| 여러 장 추가 | `POST .../images` multipart, 파트 이름 `images` (여러 개, 이전 이름 `files`도 받음) | 서비스(또는 옵션) 전체. 기존 사진 뒤에 붙음 |
 | 한 장 삭제 | `DELETE .../images/{imageId}` | 서비스(또는 옵션) 전체. 남은 사진 순서는 이어짐 |
 | 순서 변경 | `PUT .../images/order` body `{ "imageIds": [32, 31, 33] }` | 서비스(또는 옵션) 전체. **맨 앞이 대표 사진** |
 

@@ -207,6 +207,22 @@ class ServiceImagesIntegrationTest {
         assertThat(JsonPath.<List<String>>read(list, "$.data[?(@.serviceId==" + serviceId + ")].imageUrl")).singleElement().isNotNull();
     }
 
+    @Test
+    void 사진_추가는_파트_이름을_images_로_보내도_된다() throws Exception {
+        long serviceId = createService(hostToken, "파트 이름 펜션");
+        long optionId = addOption(hostToken, serviceId, "객실A", 100_000, 4);
+
+        String service = mockMvc.perform(auth(multipart("/api/services/" + serviceId + "/images")
+                        .file(image("images", "a.png")).file(image("images", "b.png")), hostToken))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(service, "$.data.images")).hasSize(2);
+
+        String option = mockMvc.perform(auth(multipart("/api/services/" + serviceId + "/options/" + optionId + "/images")
+                        .file(image("images", "c.png")).file(image("files", "d.png")), hostToken))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Object>>read(option, "$.data.images")).hasSize(2); // images 와 files 를 섞어도 합쳐서 받는다
+    }
+
     // ---------- 옵션 사진 ----------
 
     @Test
