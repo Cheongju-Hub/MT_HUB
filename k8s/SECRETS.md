@@ -18,11 +18,21 @@ OPENAI_API_KEY
 OAUTH_KAKAO_CLIENT_ID, OAUTH_KAKAO_CLIENT_SECRET   (Client Secret 을 켜지 않았으면 생략)
 OAUTH_NAVER_CLIENT_ID, OAUTH_NAVER_CLIENT_SECRET
 OAUTH_GOOGLE_CLIENT_ID, OAUTH_GOOGLE_CLIENT_SECRET
+TOSS_CLIENT_KEY, TOSS_SECRET_KEY                   (토스페이먼츠 결제를 켤 때, test_ 로 시작하는 테스트 키)
 ```
 
 - `k8s/external-secret-integrations.yml` 이 이 시크릿을 읽어 `mthub-integrations` Secret 을 만들고, backend 가 선택적으로 주입받아요.
 - ESO 가 쓰는 AWS 권한이 이 시크릿 읽기를 포함해야 해요 (`mthub/prod/*` 와일드카드면 OK).
 - 값을 바꾼 뒤 ESO 갱신 주기가 1시간이라, 바로 반영하려면 backend 파드를 재시작해요.
+
+### 토스페이먼츠 결제 켜기
+
+기본은 PG 없이 서버가 바로 승인하는 `mock` 입니다. 토스 테스트 결제를 켜려면 **순서대로** 해 주세요.
+
+1. AWS `mthub/prod/integrations` 에 `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` 를 넣고 backend 파드를 재시작해 반영합니다.
+2. 그다음 `k8s/kustomization.yml` 의 ConfigMap 에 `PAYMENT_PROVIDER=toss` 를 추가합니다.
+
+순서가 반대면(키 없이 `toss` 선택) 서버가 기동하지 않습니다. 자세한 내용은 `docs/toss-payments.md` 를 참고하세요.
 
 ## 3. 소셜 로그인 콘솔 등록
 

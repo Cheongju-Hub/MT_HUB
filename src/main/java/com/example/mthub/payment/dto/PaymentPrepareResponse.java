@@ -6,6 +6,7 @@ public record PaymentPrepareResponse(
         int amount,
         String orderName,
         String pgProvider,
-        String clientKey
+        String clientKey,
+        String customerKey // 결제창(위젯) 구매자 식별 키 — PG 가 없으면 null
 ) {
 }

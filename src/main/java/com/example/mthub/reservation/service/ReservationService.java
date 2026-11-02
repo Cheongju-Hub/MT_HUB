@@ -6,6 +6,8 @@ import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.payment.entity.PayStatus;
 import com.example.mthub.payment.entity.Payment;
+import com.example.mthub.payment.gateway.PaymentGateway;
+import com.example.mthub.payment.gateway.PaymentGatewayException;
 import com.example.mthub.payment.repository.PaymentRepository;
 import com.example.mthub.post.entity.PostStatus;
 import com.example.mthub.reservation.dto.RefundPreviewResponse;
@@ -20,6 +22,7 @@ import com.example.mthub.service.repository.ServiceOptionRepository;
 import com.example.mthub.user.entity.User;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -39,6 +43,7 @@ public class ReservationService {
     private final PaymentRepository paymentRepository;
     private final NotificationService notificationService;
     private final RefundPolicy refundPolicy;
+    private final PaymentGateway paymentGateway;
 
     @Transactional
     public ReservationResponse createReservation(Long guestId, ReservationCreateRequest request) {
@@ -128,7 +133,10 @@ public class ReservationService {
 
         boolean byGuest = reservation.getGuest().getUserId().equals(userId);
 
+        // 환불 금액을 정하고, PG 로 결제했다면 PG 환불을 먼저 한다. PG 환불이 실패하면 여기서 예외가 나므로
+        // 예약은 취소되지 않은 채로 남는다 (환불은 안 됐는데 예약만 취소되는 상태를 막는다)
         RefundPlan plan = planRefund(reservation, !byGuest);
+        refundAtPg(plan, reservation, reason);
 
         reservation.cancel(reason, byGuest ? "GUEST" : "HOST");
         int refunded = applyRefund(plan, reservation);
@@ -193,6 +201,37 @@ public class ReservationService {
         int paidAmount = payment != null ? payment.getAmount() : reservation.getPrice();
         RefundPolicy.Quote quote = refundPolicy.quote(paidAmount, reservation.getStartDate(), LocalDate.now(), cancelledByHost);
         return new RefundPlan(payment, paidAmount, quote.refundAmount());
+    }
+
+    /** PG(토스페이먼츠 등)로 결제한 건이면 PG 에 환불을 요청한다. PG 없이 결제한 건이거나 환불이 0원이면 아무것도 하지 않는다 */
+    private void refundAtPg(RefundPlan plan, Reservation reservation, String reason) {
+        if (plan == null || plan.refundAmount() <= 0) {
+            return;
+        }
+        Payment payment = plan.payment();
+        if (payment == null || payment.getPgProvider() == null) {
+            return;
+        }
+        // 결제할 때 쓴 PG 와 지금 설정된 PG 가 다르면 환불을 보낼 곳이 없다 — 돈이 안 나가는 상태로 취소하지 않는다
+        if (!payment.getPgProvider().equals(paymentGateway.provider()) || payment.getPaymentKey() == null) {
+            log.error("환불할 PG 를 찾을 수 없음: reservationId={} paymentPg={} currentPg={}",
+                    reservation.getReservationId(), payment.getPgProvider(), paymentGateway.provider());
+            throw new CustomException(ErrorCode.PAYMENT_REFUND_FAILED);
+        }
+        String cancelReason = (reason == null || reason.isBlank()) ? "예약 취소" : reason.strip();
+        if (cancelReason.length() > 200) {
+            cancelReason = cancelReason.substring(0, 200); // PG 의 사유 길이 제한
+        }
+        try {
+            // 같은 예약의 환불을 다시 요청해도 PG 가 한 번만 처리하도록 멱등 키를 고정한다
+            paymentGateway.cancel(payment.getPaymentKey(), plan.refundAmount(), cancelReason,
+                    "refund-" + reservation.getReservationId());
+        } catch (PaymentGatewayException e) {
+            log.error("PG 환불 실패: reservationId={} code={} message={}", reservation.getReservationId(), e.getCode(), e.getMessage());
+            throw e.isUnavailable()
+                    ? new CustomException(ErrorCode.PAYMENT_REFUND_FAILED)
+                    : new CustomException(ErrorCode.PAYMENT_REFUND_FAILED, "환불 처리에 실패했어요. " + e.getMessage());
+        }
     }
 
     /** 환불 결과를 예약/결제 기록에 반영하고 환불한 금액을 돌려준다 (결제 전이거나 환불이 0원이면 0 — 결제는 유지된 채 예약만 취소) */

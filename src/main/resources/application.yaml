@@ -46,6 +46,16 @@ openai:
   model: ${OPENAI_MODEL:gpt-4o-mini}
   rate-limit-per-minute: ${OPENAI_RATE_LIMIT_PER_MINUTE:10} # 사용자 1명당 분당 OpenAI 호출 한도
 
+# 결제 연동 — mock: PG 없이 서버가 바로 승인 처리(기본, 로컬/테스트), toss: 토스페이먼츠
+# toss 를 고르면 TOSS_CLIENT_KEY, TOSS_SECRET_KEY 가 반드시 있어야 한다 (없으면 기동하지 않음). 테스트 키는 test_ 로 시작한다
+payment:
+  provider: ${PAYMENT_PROVIDER:mock}
+
+toss:
+  client-key: ${TOSS_CLIENT_KEY:}   # 프론트 결제창에 내려주는 공개 키
+  secret-key: ${TOSS_SECRET_KEY:}   # 서버에서만 쓰는 비밀 키 — 저장소/로그/프론트에 노출 금지
+  base-url: ${TOSS_BASE_URL:https://api.tosspayments.com}
+
 # 예약 취소 환불 규정 — 게스트가 취소할 때 이용 시작일까지 남은 일수별 환불율 (호스트가 취소하면 항상 전액 환불)
 # "min-days-before 일 이상 남았으면 percent % 환불", 큰 min-days-before 부터 맞는 단계를 적용
 refund:

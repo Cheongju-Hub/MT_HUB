@@ -169,7 +169,7 @@ docker run -p 8080:8080 --env-file .env mthub-backend
 
 ## 알려진 제한
 
-- 결제는 `PENDING`에서 `PAID`로 상태만 바꾸는 목업이며 실제 PG 연동은 없습니다.
+- 결제는 기본이 PG 없이 서버가 바로 승인하는 목업(`payment.provider=mock`)입니다. `payment.provider=toss`와 토스페이먼츠 테스트 키로 결제 승인과 환불 연동을 켤 수 있습니다 ([docs/toss-payments.md](docs/toss-payments.md)). 웹훅, 가상계좌는 지원하지 않습니다.
 - 비밀번호 재설정, 회원 탈퇴, 1:1 문의, 채팅방 나가기/차단/알림 끄기 API는 아직 없습니다.
 - 추천 매칭의 날짜 필터는 호스트가 직접 막는 휴무일을 반영하지 못하고, 예약 생성 시 중복 예약을 막는 로직도 아직 없습니다 (추천 결과에서만 걸러집니다).
 - 헬스체크용 Actuator가 없어서 App Runner 헬스체크 경로는 `/`로 지정해야 합니다.

@@ -78,6 +78,10 @@ public enum ErrorCode {
     PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "결제 정보를 찾을 수 없어요."),
     PAYMENT_AMOUNT_MISMATCH(HttpStatus.BAD_REQUEST, "결제 금액이 달라졌어요. 예약 내역을 다시 확인해 주세요."),
     PAYMENT_RESERVATION_CANCELLED(HttpStatus.BAD_REQUEST, "취소된 예약은 결제할 수 없어요."),
+    PAYMENT_KEY_REQUIRED(HttpStatus.BAD_REQUEST, "결제 인증 정보가 없어요. 결제창에서 다시 결제해 주세요."),
+    PAYMENT_PG_REJECTED(HttpStatus.BAD_REQUEST, "결제 승인에 실패했어요."),
+    PAYMENT_PG_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "결제사와 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요."),
+    PAYMENT_REFUND_FAILED(HttpStatus.BAD_GATEWAY, "환불 처리에 실패했어요. 예약은 취소되지 않았으니 잠시 후 다시 시도해 주세요."),
 
     // 한도
     MATCH_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많아요. 잠시 후 다시 시도해 주세요.");

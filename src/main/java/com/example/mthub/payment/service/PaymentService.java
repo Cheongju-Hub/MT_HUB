@@ -10,6 +10,9 @@ import com.example.mthub.payment.dto.PaymentPrepareResponse;
 import com.example.mthub.payment.dto.PaymentReceiptResponse;
 import com.example.mthub.payment.entity.PayMethod;
 import com.example.mthub.payment.entity.PayStatus;
+import com.example.mthub.payment.gateway.PaymentGateway;
+import com.example.mthub.payment.gateway.PaymentGateway.PgApproval;
+import com.example.mthub.payment.gateway.PaymentGatewayException;
 import com.example.mthub.payment.entity.Payment;
 import com.example.mthub.payment.repository.PaymentRepository;
 import com.example.mthub.reservation.entity.PaymentStatus;
@@ -18,6 +21,7 @@ import com.example.mthub.reservation.entity.ReservationStatus;
 import com.example.mthub.reservation.repository.ReservationRepository;
 import com.example.mthub.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,9 +30,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
-// ✅ 결제 흐름: prepare(주문 생성, 금액 확정) -> (PG 결제창) -> confirm(승인, 예약 확정)
-// 지금은 PG 가 없는 테스트 단계라 pgProvider 를 null 로 내려 프론트가 결제창 없이 바로 confirm 을 호출한다.
-// 🔄 실제 PG 연동 시: prepare 응답에 pgProvider/clientKey 를 채우고, confirm 에서 paymentKey 로 PG 승인 API 를 호출한 뒤 성공했을 때만 markPaid 한다
+// ✅ 결제 흐름: prepare(주문 생성, 금액 확정) -> (PG 결제창) -> confirm(PG 승인, 예약 확정)
+// - payment.provider=toss : prepare 가 pgProvider/clientKey/customerKey 를 내려주고, 프론트가 토스 결제창을 띄운 뒤
+//   결제창이 돌려준 paymentKey 로 confirm 을 부르면 서버가 토스 승인 API 를 호출한다 (승인에 성공했을 때만 결제 완료 처리)
+// - payment.provider=mock(기본) : pgProvider 가 null 이라 프론트가 결제창 없이 바로 confirm 을 호출하고, 서버가 바로 승인한 것으로 본다
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -40,6 +46,7 @@ public class PaymentService {
     private final ReservationRepository reservationRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final PaymentGateway paymentGateway;
 
     @Transactional
     public PaymentPrepareResponse prepare(Long guestId, PaymentPrepareRequest request) {
@@ -69,13 +76,15 @@ public class PaymentService {
                     .methodDetail(detail)
                     .amount(amount)
                     .status(PayStatus.READY)
+                    .pgProvider(paymentGateway.provider())
                     .build());
         } else {
             payment.changeMethod(request.method(), detail, amount);
         }
 
         String orderName = reservation.getServiceTitle() + " · " + reservation.getItemTitle();
-        return new PaymentPrepareResponse(payment.getOrderId(), amount, orderName, payment.getPgProvider(), null);
+        return new PaymentPrepareResponse(payment.getOrderId(), amount, orderName, paymentGateway.provider(),
+                paymentGateway.clientKey(), paymentGateway.customerKey(guestId));
     }
 
     @Transactional
@@ -99,7 +108,55 @@ public class PaymentService {
             throw new CustomException(ErrorCode.RESERVATION_ALREADY_PAID);
         }
 
-        payment.markPaid(request.paymentKey(), LocalDateTime.now());
+        // PG 승인 — 실패하면 여기서 예외가 나므로 아래의 결제 완료 처리는 일어나지 않는다 (돈도 빠져나가지 않은 상태)
+        PgApproval approval = approveAtPg(payment, request);
+        try {
+            completePayment(payment, reservation, approval);
+        } catch (RuntimeException e) {
+            // PG 에서는 승인됐는데 우리 쪽 반영이 실패한 경우 — 돈만 빠져나가지 않도록 승인을 취소한다
+            cancelAtPgQuietly(payment, approval);
+            throw e;
+        }
+        return PaymentReceiptResponse.of(payment);
+    }
+
+    private PgApproval approveAtPg(Payment payment, PaymentConfirmRequest request) {
+        boolean usesPg = paymentGateway.provider() != null;
+        if (usesPg && (request.paymentKey() == null || request.paymentKey().isBlank())) {
+            throw new CustomException(ErrorCode.PAYMENT_KEY_REQUIRED);
+        }
+        try {
+            PgApproval approval = paymentGateway.approve(request.paymentKey(), payment.getOrderId(), payment.getAmount());
+            if (approval.totalAmount() != payment.getAmount()) {
+                // 서버가 확정한 금액과 다르게 승인됐다면 그대로 두지 않고 취소한다
+                cancelAtPgQuietly(payment, approval);
+                throw new CustomException(ErrorCode.PAYMENT_AMOUNT_MISMATCH);
+            }
+            return approval;
+        } catch (PaymentGatewayException e) {
+            if (e.isUnavailable()) {
+                throw new CustomException(ErrorCode.PAYMENT_PG_UNAVAILABLE);
+            }
+            throw new CustomException(ErrorCode.PAYMENT_PG_REJECTED, "결제 승인에 실패했어요. " + e.getMessage());
+        }
+    }
+
+    private void cancelAtPgQuietly(Payment payment, PgApproval approval) {
+        if (paymentGateway.provider() == null || approval.paymentKey() == null) {
+            return;
+        }
+        try {
+            paymentGateway.cancel(approval.paymentKey(), approval.totalAmount(), "결제 처리 오류로 자동 취소",
+                    "autocancel-" + payment.getOrderId());
+        } catch (RuntimeException ex) {
+            // 자동 취소까지 실패했다면 사람이 확인해야 한다 — 운영에서 바로 찾을 수 있게 남긴다
+            log.error("PG 자동 취소 실패, 수동 확인 필요: orderId={} paymentKey={}", payment.getOrderId(), approval.paymentKey(), ex);
+        }
+    }
+
+    private void completePayment(Payment payment, Reservation reservation, PgApproval approval) {
+        payment.markPaid(approval.paymentKey(), approval.approvedAt());
+        payment.applyPgResult(approval.method(), approval.methodDetail(), approval.receiptUrl());
         reservation.pay();
         if (reservation.getReservationStatus() == ReservationStatus.PENDING) {
             reservation.confirm();
@@ -114,8 +171,6 @@ public class PaymentService {
                 notificationService.send(host, NotificationType.RESERVATION_CONFIRMED,
                         reservation.getGuest().getName() + "님이 '" + reservation.getServiceTitle()
                                 + " · " + reservation.getItemTitle() + "' 예약 결제를 완료했어요"));
-
-        return PaymentReceiptResponse.of(payment);
     }
 
     private void checkGuest(Reservation reservation, Long guestId) {

@@ -21,7 +21,7 @@ public record PaymentReceiptResponse(
                 payment.getMethodDetail(),
                 payment.getAmount(),
                 payment.getApprovedAt(),
-                null // PG 연동 시 PG 가 주는 영수증 URL
+                payment.getReceiptUrl() // PG 가 주는 영수증 주소 (PG 없이 승인했으면 null)
         );
     }
 }

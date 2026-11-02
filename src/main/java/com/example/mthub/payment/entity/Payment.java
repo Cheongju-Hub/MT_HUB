@@ -51,6 +51,10 @@ public class Payment extends BaseEntity {
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
 
+    // PG 가 주는 영수증 주소 (PG 없이 승인한 결제는 null)
+    @Column(name = "receipt_url", length = 500)
+    private String receiptUrl;
+
     // 예약 취소로 환불된 금액과 시각 (환불이 없으면 null)
     @Column(name = "refunded_amount")
     private Integer refundedAmount;
@@ -69,6 +73,17 @@ public class Payment extends BaseEntity {
         this.status = PayStatus.PAID;
         this.paymentKey = paymentKey;
         this.approvedAt = approvedAt;
+    }
+
+    // PG 가 알려준 실제 결제 수단/영수증을 반영한다 (PG 가 모르는 수단이면 화면에서 고른 값을 유지)
+    public void applyPgResult(PayMethod method, String methodDetail, String receiptUrl) {
+        if (method != null) {
+            this.method = method;
+        }
+        if (methodDetail != null) {
+            this.methodDetail = methodDetail;
+        }
+        this.receiptUrl = receiptUrl;
     }
 
     // PG 결제를 환불할 때는 이 메서드를 부르기 전에 PG 의 결제 취소 API 를 먼저 호출하고, 성공했을 때만 반영한다

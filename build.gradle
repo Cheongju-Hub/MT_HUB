@@ -45,4 +45,7 @@ tasks.named('test') {
     useJUnitPlatform()
     // 통합 테스트는 같은 IP(127.0.0.1)로 가입/로그인을 대량으로 하므로 IP별 호출 한도는 끈다 (한도 동작은 전용 테스트에서 켜고 확인)
     systemProperty 'auth.rate-limit.enabled', 'false'
+    // 로컬 config/application.yaml 에 토스 결제 설정(payment.provider=toss)과 키가 들어 있어도 테스트는 항상 mock 결제로 돈다
+    // (테스트가 실제 토스 서버를 호출하거나 로컬 설정에 따라 결과가 달라지지 않도록)
+    systemProperty 'payment.provider', 'mock'
 }
