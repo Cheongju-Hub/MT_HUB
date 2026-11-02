@@ -4,6 +4,7 @@ import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
 import com.example.mthub.notification.dto.NotificationResponse;
 import com.example.mthub.notification.entity.Notification;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.repository.NotificationRepository;
 import com.example.mthub.user.entity.User;
@@ -45,6 +46,12 @@ public class NotificationService {
     /** 알림을 저장하고 실시간(/user/queue/notifications)으로도 보낸다. 수신을 꺼둔 사용자라 보내지 않았으면 false */
     @Transactional
     public boolean send(User user, NotificationType type, String message) {
+        return send(user, type, message, null, null);
+    }
+
+    /** 눌렀을 때 이동할 대상(요청글, 예약, 채팅방, 서비스)을 함께 담아 보낸다 — 이동할 곳이 없으면 위의 3개짜리 send 를 쓴다 */
+    @Transactional
+    public boolean send(User user, NotificationType type, String message, NotificationTarget targetType, Long targetId) {
         if (Boolean.FALSE.equals(user.getNotificationsEnabled())) {
             return false; // 알림 수신을 꺼둔 사용자에게는 알림을 만들지 않음
         }
@@ -53,6 +60,8 @@ public class NotificationService {
                 .type(type)
                 .message(message)
                 .isRead(false)
+                .targetType(targetType)
+                .targetId(targetId)
                 .build();
         Notification saved = notificationRepository.save(notification);
 

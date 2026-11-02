@@ -2,6 +2,7 @@ package com.example.mthub.review.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.reservation.entity.Reservation;
@@ -64,9 +65,13 @@ public class ReviewService {
         Review saved = reviewRepository.save(review);
 
         // 호스트에게 리뷰가 달렸음을 알린다 (알림 수신을 꺼둔 호스트에게는 가지 않음)
+        // 서비스 상세로 이동할 수 있게 서비스 번호를 담는다 (견적 수락으로 생긴 예약은 서비스가 없어서 이동 대상 없음)
+        Long serviceId = reservation.getServiceOption() != null
+                ? reservation.getServiceOption().getHostService().getServiceId() : null;
         notificationService.send(host, NotificationType.REVIEW_RECEIVED,
                 guest.getName() + "님이 '" + reservation.getServiceTitle() + " · " + reservation.getItemTitle()
-                        + "'에 별점 " + request.getRating() + "점 리뷰를 남겼어요");
+                        + "'에 별점 " + request.getRating() + "점 리뷰를 남겼어요",
+                serviceId == null ? null : NotificationTarget.SERVICE, serviceId);
 
         return new ReviewResponse(saved);
     }

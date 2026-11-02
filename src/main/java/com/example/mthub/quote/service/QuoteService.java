@@ -13,6 +13,7 @@ import com.example.mthub.quote.dto.QuoteUpdateRequest;
 import com.example.mthub.quote.entity.Quote;
 import com.example.mthub.quote.entity.QuoteStatus;
 import com.example.mthub.quote.repository.QuoteRepository;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.reservation.entity.PaymentStatus;
@@ -72,7 +73,8 @@ public class QuoteService {
         chatroomRepository.save(chatroom);
 
         notificationService.send(post.getUser(), NotificationType.QUOTE_RECEIVED,
-                host.getName() + "님이 '" + post.getTitle() + "' 게시글에 견적을 보냈습니다. 채팅으로 조건을 조율해보세요.");
+                host.getName() + "님이 '" + post.getTitle() + "' 게시글에 견적을 보냈습니다. 채팅으로 조건을 조율해보세요.",
+                NotificationTarget.POST, post.getPostId());
 
         return new QuoteResponse(saved);
     }
@@ -121,7 +123,8 @@ public class QuoteService {
         reservationRepository.save(reservation);
 
         notificationService.send(quote.getHost(), NotificationType.QUOTE_ACCEPTED,
-                "'" + post.getTitle() + "' 게시글에 제출한 견적이 수락되었습니다.");
+                "'" + post.getTitle() + "' 게시글에 제출한 견적이 수락되었습니다.",
+                NotificationTarget.POST, post.getPostId());
 
         return new QuoteResponse(quote);
     }
@@ -141,7 +144,8 @@ public class QuoteService {
         quote.reject();
 
         notificationService.send(quote.getHost(), NotificationType.QUOTE_REJECTED,
-                "'" + quote.getPost().getTitle() + "' 게시글에 제출한 견적이 거절되었습니다.");
+                "'" + quote.getPost().getTitle() + "' 게시글에 제출한 견적이 거절되었습니다.",
+                NotificationTarget.POST, quote.getPost().getPostId());
 
         return new QuoteResponse(quote);
     }

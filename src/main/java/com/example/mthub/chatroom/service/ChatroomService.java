@@ -9,6 +9,7 @@ import com.example.mthub.chatroom.repository.ChatroomRepository;
 import com.example.mthub.chatroom.repository.MessageRepository;
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.user.entity.User;
@@ -72,7 +73,8 @@ public class ChatroomService {
                 ? chatroom.getHost()
                 : chatroom.getGuest();
         notificationService.send(receiver, NotificationType.MESSAGE_RECEIVED,
-                sender.getName() + "님이 메시지를 보냈습니다: " + truncate(request.getContent(), 30));
+                sender.getName() + "님이 메시지를 보냈습니다: " + truncate(request.getContent(), 30),
+                NotificationTarget.CHAT_ROOM, chatroomId);
 
         return response;
     }

@@ -2,6 +2,7 @@ package com.example.mthub.payment.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.payment.dto.PaymentConfirmRequest;
@@ -170,7 +171,8 @@ public class PaymentService {
         userRepository.findById(reservation.getHostUserId()).ifPresent(host ->
                 notificationService.send(host, NotificationType.RESERVATION_CONFIRMED,
                         reservation.getGuest().getName() + "님이 '" + reservation.getServiceTitle()
-                                + " · " + reservation.getItemTitle() + "' 예약 결제를 완료했어요"));
+                                + " · " + reservation.getItemTitle() + "' 예약 결제를 완료했어요",
+                        NotificationTarget.RESERVATION, reservation.getReservationId()));
     }
 
     private void checkGuest(Reservation reservation, Long guestId) {

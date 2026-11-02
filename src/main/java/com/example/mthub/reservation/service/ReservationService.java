@@ -2,6 +2,7 @@ package com.example.mthub.reservation.service;
 
 import com.example.mthub.common.exception.CustomException;
 import com.example.mthub.common.exception.ErrorCode;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.payment.entity.PayStatus;
@@ -264,11 +265,13 @@ public class ReservationService {
         if (byGuest) {
             userRepository.findById(reservation.getHostUserId()).ifPresent(host ->
                     notificationService.send(host, NotificationType.RESERVATION_CANCELLED,
-                            reservation.getGuest().getName() + "님이 " + itemName + " 예약을 취소했어요"));
+                            reservation.getGuest().getName() + "님이 " + itemName + " 예약을 취소했어요",
+                            NotificationTarget.RESERVATION, reservation.getReservationId()));
         } else {
             String refundText = refunded > 0 ? " 결제하신 " + String.format("%,d", refunded) + "원은 환불돼요." : "";
             notificationService.send(reservation.getGuest(), NotificationType.RESERVATION_CANCELLED,
-                    reservation.getHostName() + "님이 " + itemName + " 예약을 취소했어요." + refundText);
+                    reservation.getHostName() + "님이 " + itemName + " 예약을 취소했어요." + refundText,
+                    NotificationTarget.RESERVATION, reservation.getReservationId());
         }
     }
 

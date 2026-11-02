@@ -31,6 +31,14 @@ public class Notification extends BaseEntity {
     @Column(nullable = false)
     private Boolean isRead;
 
+    // 알림을 눌렀을 때 이동할 대상 (이동할 화면이 없으면 둘 다 null)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_type", length = 20)
+    private NotificationTarget targetType;
+
+    @Column(name = "target_id")
+    private Long targetId;
+
     public void markAsRead() {
         this.isRead = true;
     }

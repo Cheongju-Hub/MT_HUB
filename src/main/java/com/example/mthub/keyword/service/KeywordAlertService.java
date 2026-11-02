@@ -5,6 +5,7 @@ import com.example.mthub.common.exception.ErrorCode;
 import com.example.mthub.keyword.dto.KeywordAlertResponse;
 import com.example.mthub.keyword.entity.KeywordAlert;
 import com.example.mthub.keyword.repository.KeywordAlertRepository;
+import com.example.mthub.notification.entity.NotificationTarget;
 import com.example.mthub.notification.entity.NotificationType;
 import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.post.entity.Post;
@@ -96,7 +97,8 @@ public class KeywordAlertService {
         int sent = 0;
         for (Map.Entry<Long, List<String>> entry : matchedByUser.entrySet()) {
             String message = "'" + String.join("', '", entry.getValue()) + "' 키워드와 맞는 새 견적 요청이 올라왔어요: " + post.getTitle();
-            if (notificationService.send(users.get(entry.getKey()), NotificationType.KEYWORD_POST_MATCHED, message)) {
+            if (notificationService.send(users.get(entry.getKey()), NotificationType.KEYWORD_POST_MATCHED, message,
+                    NotificationTarget.POST, post.getPostId())) {
                 sent++;
             }
         }
