@@ -46,7 +46,7 @@ Future<void> loadQaFonts() async {
   }
 }
 
-/// 화면 크기·글자 배율을 고정하고 오류 수집을 시작한다. 결과는 build/qa/<folder>/ 로
+/// 화면 크기·글자 배율을 고정하고 오류 수집을 시작한다. 결과는 `build/qa/<folder>/` 로
 void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder}) {
   tester.view.physicalSize = device.size * 3;
   tester.view.devicePixelRatio = 3;
