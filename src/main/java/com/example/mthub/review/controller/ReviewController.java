@@ -37,6 +37,14 @@ public class ReviewController {
         return ResponseEntity.ok(ApiResponse.ok(reviewService.getReviewsByHost(hostId, sort)));
     }
 
+    /** 한 서비스의 리뷰만 (정렬은 호스트 리뷰와 같은 ?sort=) */
+    @GetMapping("/service/{serviceId}")
+    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getReviewsByService(
+            @PathVariable Long serviceId,
+            @RequestParam(defaultValue = "LATEST") ReviewSort sort) {
+        return ResponseEntity.ok(ApiResponse.ok(reviewService.getReviewsByService(serviceId, sort)));
+    }
+
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<List<ReviewResponse>>> getMyReviews(
             @AuthenticationPrincipal Long userId) {

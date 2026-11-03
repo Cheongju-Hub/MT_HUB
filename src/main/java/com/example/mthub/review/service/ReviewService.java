@@ -8,6 +8,7 @@ import com.example.mthub.notification.service.NotificationService;
 import com.example.mthub.reservation.entity.Reservation;
 import com.example.mthub.reservation.entity.ReservationStatus;
 import com.example.mthub.reservation.repository.ReservationRepository;
+import com.example.mthub.service.repository.HostServiceRepository;
 import com.example.mthub.review.dto.ReviewCreateRequest;
 import com.example.mthub.review.dto.ReviewResponse;
 import com.example.mthub.review.entity.Review;
@@ -30,6 +31,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
     private final NotificationService notificationService;
+    private final HostServiceRepository hostServiceRepository;
 
     @Transactional
     public ReviewResponse createReview(Long guestId, ReviewCreateRequest request) {
@@ -78,6 +80,16 @@ public class ReviewService {
 
     public List<ReviewResponse> getReviewsByHost(Long hostId, ReviewSort sort) {
         return reviewRepository.findByHost_UserId(hostId, sort.toSort()).stream()
+                .map(ReviewResponse::new)
+                .toList();
+    }
+
+    /** 한 서비스의 리뷰만 — 호스트가 서비스를 여러 개 운영해도 다른 서비스의 리뷰가 섞이지 않는다 */
+    public List<ReviewResponse> getReviewsByService(Long serviceId, ReviewSort sort) {
+        if (!hostServiceRepository.existsById(serviceId)) {
+            throw new CustomException(ErrorCode.SERVICE_NOT_FOUND);
+        }
+        return reviewRepository.findByReservation_ServiceOption_HostService_ServiceId(serviceId, sort.toSort()).stream()
                 .map(ReviewResponse::new)
                 .toList();
     }

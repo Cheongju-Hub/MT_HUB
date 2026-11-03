@@ -147,6 +147,15 @@
 
 ---
 
+## 리뷰를 서비스별로 보기 (11/3 추가)
+
+호스트가 서비스를 여러 개 운영할 때 서비스 상세에 다른 서비스의 리뷰가 섞이던 문제를 위해 두 가지를 추가했습니다.
+
+- **`GET /api/reviews/service/{serviceId}`**: 그 서비스의 리뷰만 줍니다. 정렬은 호스트 리뷰와 같은 `?sort=LATEST|RATING_DESC|RATING_ASC`입니다. 없는 서비스면 404이고, 리뷰가 없으면 빈 배열입니다.
+- **리뷰 응답에 `serviceId`, `serviceTitle` 추가**: `GET /api/reviews/host/{hostId}`, `/me`를 포함한 모든 리뷰 응답에 들어갑니다. 견적 수락으로 생긴 예약의 리뷰는 서비스가 없어 둘 다 `null`이고, 서비스별 목록에는 나오지 않습니다(호스트 리뷰에는 나옵니다).
+
+서비스 응답의 `averageRating`과 옵션 상세의 `service.averageRating`, `service.reviewCount`는 **지금도 호스트 전체 기준**입니다. 서비스별 리뷰 목록과 숫자가 다를 수 있으니, 서비스 기준 평점과 개수가 필요하면 알려 주세요.
+
 ## 프론트 체크리스트
 
 - [ ] 알림 클릭 시 `targetType`, `targetId`로 이동 (모르는 값이면 이동하지 않음)
@@ -155,3 +164,4 @@
 - [ ] 사진 추가는 파트 이름 `images`, 등록과 함께 올릴 때는 `request` 파트를 `application/json`으로
 - [ ] `paymentStatus`의 `REFUNDED`, `PARTIAL_REFUNDED` 처리, 취소 전 `refund-preview` 안내
 - [ ] 토스 결제창 연동 시 `paymentKey`로 confirm 호출
+- [ ] 서비스 상세의 리뷰는 `GET /api/reviews/service/{serviceId}`로 (호스트 전체 리뷰와 섞이지 않게)
