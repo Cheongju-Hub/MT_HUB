@@ -51,7 +51,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   String _svcSort = '추천순';
   bool _loadingServices = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
-  static const _popularKeywords = ['가평', '바베큐', '독채', '45인승', '단체 회식', '빔프로젝터', '파티룸'];
+  static const _popularKeywords = ['가평', '바비큐', '독채', '45인승', '단체 회식', '빔프로젝터', '파티룸'];
 
   // 요청 보드
   bool? _mineSel; // null = 자동 (내 요청이 있으면 내 요청부터)

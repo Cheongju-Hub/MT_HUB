@@ -257,7 +257,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     // 켜고 끄는 항목
     if (fieldOf('bbq') != null && (t.contains('바베큐') || t.contains('바비큐') || t.contains('bbq'))) {
       pre['bbq'] = true;
-      labels.add('바베큐');
+      labels.add('바비큐');
     }
     if (fieldOf('alcohol') != null && (t.contains('술') || t.contains('주류') || t.contains('소주') || t.contains('맥주'))) {
       pre['alcohol'] = true;
@@ -340,7 +340,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.text, height: 1.65),
                         decoration: const InputDecoration(
                           hintText: '예) 10월 15일~16일 1박, 대전 근처로 찾고 있어요. 인원은 20명 정도이고 1인당 3~5만원 선이면 좋겠어요. '
-                              '바베큐장이랑 노래방이 있으면 더 좋고, 주차 공간도 넉넉했으면 해요!',
+                              '바비큐장이랑 노래방이 있으면 더 좋고, 주차 공간도 넉넉했으면 해요!',
                           hintMaxLines: 8,
                           hintStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.faint, height: 1.65),
                           border: InputBorder.none,

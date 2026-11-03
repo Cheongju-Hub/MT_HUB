@@ -209,7 +209,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
     return _buildAlarmSection('키워드 알림', [
       const Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-        child: Text('등록한 키워드가 들어간 새 요청글이 올라오면 알려드려요 (최대 10개)', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+        child: Text('키워드가 들어간 새 요청글이 올라오면 알려드려요 · 최대 10개', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
       ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),

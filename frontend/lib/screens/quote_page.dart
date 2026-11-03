@@ -91,7 +91,7 @@ class _QuotePageState extends State<QuotePage> {
   int get _nights => (_startDate != null && _endDate != null) ? _endDate!.difference(_startDate!).inDays.clamp(0, 99) : 0;
 
   final Map<String, bool> tagsState = {
-    '바베큐 가능': true,
+    '바비큐 가능': true,
     '수영장': true,
     '노래방': false,
     '취사 가능': false,
@@ -639,7 +639,7 @@ class _QuotePageState extends State<QuotePage> {
             maxLength: 500,
             style: const TextStyle(fontSize: 13, color: AppColors.dark, height: 1.6),
             decoration: const InputDecoration(
-              hintText: '요청 사항을 자유롭게 작성해주세요\n예) 바베큐 필수, 독채 펜션 선호...',
+              hintText: '요청 사항을 자유롭게 작성해주세요\n예) 바비큐 필수, 독채 펜션 선호...',
               hintStyle: TextStyle(fontSize: 13, color: AppColors.light),
               border: InputBorder.none,
               contentPadding: EdgeInsets.all(13),

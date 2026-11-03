@@ -26,6 +26,8 @@ class ChatSocketService {
   /// 연결만 수행 (구독은 별도). 실패해도 조용히 무시 — REST 기반 기능은 그대로 동작.
   Future<bool> connect() async {
     if (_connected) return true;
+    if (ApiService.isMockMode) return false; // Mock 모드에는 서버가 없다 — 채팅은 REST(Mock) 경로로 동작
+
     _connectedCompleter = Completer<bool>();
     // 연결할 때만 토큰을 확인하므로, 만료됐거나 곧 만료될 토큰이면 먼저 새로 받아 둔다
     await ApiService.ensureFreshToken();

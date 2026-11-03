@@ -227,7 +227,7 @@ void _markAllRead() {
     final notif = kNotifs[i];
     // ✅ _syncReadState는 didUpdateWidget/initState에서만 호출 — build() 내 사이드이펙트 제거
     final isRead = i < _readState.length ? _readState[i] : true;
-    final color = _colorFor(notif.type);
+    final color = notif.kind.startsWith('RESERVATION') ? AppColors.green : _colorFor(notif.type);
 
     return GestureDetector(
       onTap: () {
@@ -254,7 +254,7 @@ void _markAllRead() {
                 color: color.withAlpha(31),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(_iconFor(notif.type), size: 20, color: color),
+              child: Icon(notif.kind.startsWith('RESERVATION') ? Icons.event_available_rounded : _iconFor(notif.type), size: 20, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(

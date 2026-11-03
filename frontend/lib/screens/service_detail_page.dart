@@ -33,6 +33,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   String _reviewSort = '최신순'; // ✅ 리뷰 정렬 방식
   static const _reviewSorts = ['최신순', '별점 높은순', '별점 낮은순'];
 
+  bool get _hasSimilar => kServices.any((s) => s.category == widget.item.category && s.id != widget.item.id);
+
   // ✅ 백엔드 ReviewSort와 같은 규칙 — 같은 별점이면 최신순. date는 'yyyy.MM.dd'라 문자열 비교로 날짜순 정렬 가능
   List<ReviewItem> get _sortedReviews {
     int newer(ReviewItem a, ReviewItem b) {
@@ -541,7 +543,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           IconData ico;
 if (h.contains('주차')) { // 👈 중괄호 추가
     ico = Icons.local_parking_rounded;
-  } else if (h.contains('바베큐') || h.contains('취사')) { // 👈 중괄호 추가
+  } else if (h.contains('바비큐') || h.contains('바베큐') || h.contains('취사')) { // 👈 중괄호 추가
     ico = Icons.outdoor_grill_rounded;
   } else if (h.contains('수영') || h.contains('풀')) { // 👈 중괄호 추가
     ico = Icons.pool_rounded;
@@ -596,25 +598,16 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(item.price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                                    // 백엔드 옵션 상세의 priceUnit과 같은 기준
                                     Text(
-                                      item.category == '숙소' ? '1박 기준' :
-                                      item.category == '버스' ? '왕복 기준' :
-                                      item.category == '케이터링' ? '1인 기준' :
-                                      item.category == '액티비티' ? '1인 기준' : '기본 패키지',
+                                      item.category == '펜션' ? '1박 기준' :
+                                      item.category == '전세버스' ? '1대 기준' :
+                                      item.category == '식당' ? '1인 기준' :
+                                      item.category == '워크숍' || item.category == '파티룸' ? '1일 기준' : '기본 패키지',
                                       style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Container(height: 1, color: AppColors.border),
-                            const SizedBox(height: 6),
-                            const Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('서비스 수수료 (5%)', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
-                                Text('별도', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
                               ],
                             ),
                             const SizedBox(height: 10),
@@ -650,16 +643,33 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                               ),
                             ],
                           ),
-                          Row(
-                            children: [
-                              const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
-                              const SizedBox(width: 3),
-                              Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                            ],
-                          ),
+                          if (item.reviews.isNotEmpty)
+                            Row(
+                              children: [
+                                const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
+                                const SizedBox(width: 3),
+                                Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                              ],
+                            ),
                         ],
                       ),
                       const SizedBox(height: 12),
+                      // ✅ 리뷰가 없을 때 빈 칸 대신 안내
+                      if (item.reviews.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 22),
+                          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+                          child: const Column(
+                            children: [
+                              Icon(Icons.rate_review_outlined, size: 26, color: AppColors.light),
+                              SizedBox(height: 8),
+                              Text('아직 리뷰가 없어요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
+                              SizedBox(height: 2),
+                              Text('이용 후 첫 리뷰를 남겨주세요', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
                       // ✅ 별점 평균 + 분포 바
                       if (item.reviews.isNotEmpty) Builder(builder: (ctx) {
                         final avg = item.reviews.map((r) => r.rating).reduce((a, b) => a + b) / item.reviews.length;
@@ -743,7 +753,8 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                         ),
                       ..._sortedReviews.map((r) => _buildReviewCard(r, item.tagColor)),
 
-                      // ── 유사 서비스 추천 ──────────────
+                      // ── 유사 서비스 추천 (없으면 섹션째 숨김) ──────────────
+                      if (_hasSimilar) ...[
                       const SizedBox(height: 24),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -826,6 +837,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                           ),
                         ));
                       }(),
+                      ],
 
                       const SizedBox(height: 100), // 하단 버튼 공간
                     ],

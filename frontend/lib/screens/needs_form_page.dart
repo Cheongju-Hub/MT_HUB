@@ -97,7 +97,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   bool _showValidation = false;
   bool _submitting = false;
 
-  static const _toggleTag = {'bbq': '바베큐', 'room': '단독 룸', 'alcohol': '주류 가능'};
+  static const _toggleTag = {'bbq': '바비큐', 'room': '단독 룸', 'alcohol': '주류 가능'};
 
   @override
   void initState() {

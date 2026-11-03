@@ -781,6 +781,7 @@ class ApiService {
 
   /// 내가(호스트로서) 제출한 견적 목록
   static Future<List<Map<String, dynamic>>> fetchMyQuotes() async {
+    if (isMockMode) return [];
     final list = await _request('GET', '/quotes/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
@@ -924,6 +925,7 @@ class ApiService {
 
   /// 내가(호스트로서) 등록한 서비스 목록 — 실패 시 예외를 던져 호출부가 "없음"과 "로딩 실패"를 구분할 수 있게 함
   static Future<List<ServiceItem>> fetchMyServices() async {
+    if (isMockMode) return _mockServices.take(2).toList(); // 데모 계정은 호스트 화면도 둘러볼 수 있게 서비스 2개를 가진 것으로
     final list = await _request('GET', '/services/me') as List<dynamic>;
     return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
   }
@@ -1350,6 +1352,7 @@ class ApiService {
 
   /// 내(호스트)가 받은 예약 요청 목록
   static Future<List<Map<String, dynamic>>> fetchHostReservations() async {
+    if (isMockMode) return [];
     try {
       final list = await _request('GET', '/reservations/host/me') as List<dynamic>;
       return list.cast<Map<String, dynamic>>();
