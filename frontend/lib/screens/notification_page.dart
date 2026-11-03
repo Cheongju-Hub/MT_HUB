@@ -6,7 +6,8 @@ import '../services/api_service.dart';
 class NotificationPage extends StatefulWidget {
   final VoidCallback onBack;
   final void Function(int count)? onUnreadChanged; // ✅ 읽음 처리 후 뱃지 업데이트
-  const NotificationPage({super.key, required this.onBack, this.onUnreadChanged});
+  final void Function(NotifItem n)? onOpenTarget; // ✅ 알림 탭 → 관련 화면으로 이동 (targetType/targetId)
+  const NotificationPage({super.key, required this.onBack, this.onUnreadChanged, this.onOpenTarget});
 
   @override
   State<NotificationPage> createState() => _NotificationPageState();
@@ -236,6 +237,7 @@ void _markAllRead() {
           widget.onUnreadChanged?.call(remaining);
         });
         ApiService.markNotifRead(notif.id); // 🔄 PATCH /notifications/:id/read
+        if (notif.targetId != null) widget.onOpenTarget?.call(notif);
       },
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
@@ -281,6 +283,12 @@ void _markAllRead() {
                 width: 8, height: 8,
                 margin: const EdgeInsets.only(left: 8, top: 4),
                 decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+              ),
+            // 눌러서 이동할 곳이 있는 알림
+            if (notif.targetId != null)
+              const Padding(
+                padding: EdgeInsets.only(left: 4, top: 12),
+                child: Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),
               ),
           ],
         ),

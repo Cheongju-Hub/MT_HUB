@@ -508,7 +508,9 @@ class ApiService {
   static Future<List<NotifItem>> fetchNotifications() async {
     if (isMockMode) {
       return const [
-        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 견적이 도착했어요!', body: '단체 숙소 요청에 견적이 도착했습니다.', time: '20분 전', isRead: false),
+        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 견적이 도착했어요!', body: '단체 숙소 요청에 견적이 도착했습니다.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'post-1'),
+        NotifItem(id: 'mock-notif-3', type: 'review', title: '새 리뷰가 달렸어요!', body: '가평 숲속 독채 펜션에 새 리뷰가 등록됐어요.', time: '1시간 전', isRead: false, kind: 'REVIEW_RECEIVED', targetType: 'SERVICE', targetId: 'svc-1'),
+        NotifItem(id: 'mock-notif-4', type: 'quote', title: '예약이 취소됐어요', body: '예약 내역에서 환불 내용을 확인해 보세요.', time: '3시간 전', isRead: true, kind: 'RESERVATION_CANCELLED', targetType: 'RESERVATION', targetId: 'mock-res-1'),
         NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),
       ];
     }
@@ -527,6 +529,8 @@ class ApiService {
       time: _relativeTime(m['createdAt'] as String? ?? ''),
       isRead: m['isRead'] as bool? ?? false,
       kind: type,
+      targetType: m['targetType'] as String?,
+      targetId: m['targetId'] == null ? null : '${m['targetId']}',
     );
   }
 

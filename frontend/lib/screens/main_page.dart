@@ -24,6 +24,7 @@ class MainPage extends StatefulWidget {
   final VoidCallback onNavigateToAiPick;
   final VoidCallback onNavigateToMyPage;
   final VoidCallback? onOpenReservations; // 마이 > 예약 내역 (결제하기)
+  final Future<bool> Function(NotifItem n)? onOpenNotifTarget; // 알림 탭 → 관련 화면 (true: 탭 이동함)
   final ValueChanged<String>? onSearch; // 검색창 → 탐색 > 서비스 예약 검색 결과
   final void Function(String hostName)? onNavigateToChat;
   const MainPage({
@@ -33,6 +34,7 @@ class MainPage extends StatefulWidget {
     required this.onNavigateToAiPick,
     required this.onNavigateToMyPage,
     this.onOpenReservations,
+    this.onOpenNotifTarget,
     this.onSearch,
     this.onNavigateToChat,
   });
@@ -280,6 +282,10 @@ class _MainPageState extends State<MainPage> {
       return NotificationPage(
         onBack: () => setState(() => _showNotifications = false),
         onUnreadChanged: (_) => setState(() {}),
+        onOpenTarget: (n) async {
+          final moved = await widget.onOpenNotifTarget?.call(n) ?? false;
+          if (moved && mounted) setState(() => _showNotifications = false); // 다른 탭으로 갔으면 알림 목록은 닫아 둔다
+        },
       );
     }
     if (_selectedPost != null) {

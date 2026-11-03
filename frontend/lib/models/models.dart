@@ -10,7 +10,9 @@ class NotifItem {
   final String time;
   final bool isRead;
   final String kind; // 백엔드 원본 타입 (예: AI_PICK_REQUEST) — 로컬에서 만든 알림은 ''
-  const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead, this.kind = ''});
+  final String? targetType; // 눌렀을 때 이동할 곳: POST | RESERVATION | CHAT_ROOM | SERVICE (없으면 null)
+  final String? targetId;
+  const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead, this.kind = '', this.targetType, this.targetId});
 
   factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(
     id: j['id'] as String,

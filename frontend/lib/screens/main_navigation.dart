@@ -13,6 +13,8 @@ import 'ai_pick_page.dart';
 import 'chat_page.dart';
 import 'my_page.dart';
 import 'needs_form_page.dart';
+import 'post_detail_page.dart';
+import 'service_detail_page.dart';
 import '../models/reverse_data.dart';
 
 class MainNavigationScreen extends StatefulWidget {
@@ -106,6 +108,112 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _pendingMyPageSubPage = null);
     });
+  }
+
+  // ✅ 알림 탭 → 관련 화면으로 이동 (알림 목록·상단 배너 공용)
+  // targetType: POST | RESERVATION | CHAT_ROOM | SERVICE — 이동 대상이 없거나 모르는 값이면 아무것도 하지 않고 false
+  // true를 돌려주면 탭이 바뀐 것(채팅·마이) — 알림 목록은 닫아도 된다
+  Future<bool> _openNotifTarget(NotifItem n) async {
+    final id = n.targetId;
+    if (id == null) return false;
+    switch (n.targetType) {
+      case 'POST':
+        var post = kPosts.where((p) => p.id == id).firstOrNull;
+        if (post == null) {
+          try {
+            kPosts..clear()..addAll(await ApiService.fetchPosts());
+            post = kPosts.where((p) => p.id == id).firstOrNull;
+          } catch (_) {}
+        }
+        if (post == null) return _notFound('요청글');
+        _pushPost(post);
+        return false;
+      case 'SERVICE':
+        var service = kServices.where((s) => s.id == id).firstOrNull;
+        if (service == null) {
+          try {
+            kServices..clear()..addAll(await ApiService.fetchServices());
+            service = kServices.where((s) => s.id == id).firstOrNull;
+          } catch (_) {}
+        }
+        if (service == null) return _notFound('서비스');
+        _pushService(service, isOwnerView: n.kind == 'REVIEW_RECEIVED'); // 리뷰 알림은 호스트 본인 서비스
+        return false;
+      case 'CHAT_ROOM':
+        var room = kChatRooms.where((r) => r.id == id).firstOrNull;
+        if (room == null) {
+          try {
+            kChatRooms..clear()..addAll(await ApiService.fetchChatRooms());
+            room = kChatRooms.where((r) => r.id == id).firstOrNull;
+          } catch (_) {}
+        }
+        if (room == null) return _notFound('채팅방');
+        await _navigateToChat(room.hostName);
+        return true;
+      case 'RESERVATION':
+        // 확정 알림은 호스트에게만 간다. 취소 알림은 게스트·호스트 둘 다 받을 수 있어 내 예약에 있는지로 구분
+        var sub = 'hostReservations';
+        if (n.kind != 'RESERVATION_CONFIRMED') {
+          try {
+            final mine = await ApiService.fetchMyReservations();
+            if (mine.any((r) => '${r['reservationId']}' == id)) sub = 'reservations';
+          } catch (_) {}
+        }
+        if (!mounted) return false;
+        _openMySubPage(sub);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  bool _notFound(String what) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$what을(를) 찾을 수 없어요. 삭제됐거나 마감됐을 수 있어요.'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+        duration: const Duration(seconds: 2),
+      ));
+    }
+    return false;
+  }
+
+  void _pushPost(PostData post) {
+    if (!mounted) return;
+    Navigator.of(context).push(SlideRoute(
+      page: PostDetailPage(
+        post: post,
+        onBack: () => Navigator.of(context).pop(),
+        onNavigateToQuote: () {
+          Navigator.of(context).pop();
+          _openNeeds(post.cat);
+        },
+        onNavigateToChat: (hostName) {
+          Navigator.of(context).pop();
+          _navigateToChat(hostName);
+        },
+      ),
+    ));
+  }
+
+  void _pushService(ServiceItem service, {bool isOwnerView = false}) {
+    if (!mounted) return;
+    Navigator.of(context).push(SlideRoute(
+      page: ServiceDetailPage(
+        item: service,
+        isOwnerView: isOwnerView,
+        onBack: () => Navigator.of(context).pop(),
+        onRequestQuote: () {
+          Navigator.of(context).pop();
+          _openNeeds(service.category);
+        },
+        onNavigateToChat: (hostName) {
+          Navigator.of(context).pop();
+          _navigateToChat(hostName);
+        },
+      ),
+    ));
   }
 
   // ✅ 조건 올리기 — 카테고리를 먼저 정하고(없으면 선택 시트), 카테고리별 조건 화면으로 이동
@@ -248,7 +356,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       context,
       title: n.title,
       body: n.body,
-      onTap: () => _onTabTapped(0), // 홈 상단 종 아이콘에서 알림 목록 확인
+      onTap: () {
+        ApiService.markNotifRead(n.id);
+        _openNotifTarget(n).then((moved) { if (!moved && n.targetId == null) _onTabTapped(0); }); // 이동 대상이 없으면 홈(종 아이콘)으로
+      },
     );
   }
 
@@ -278,6 +389,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onNavigateToAiPick: () => _onTabTapped(2),
       onNavigateToMyPage: () => _onTabTapped(4),
       onOpenReservations: () => _openMySubPage('reservations'),
+      onOpenNotifTarget: _openNotifTarget,
       onSearch: (q) {
         _onTabTapped(1);
         _searchPageKey.currentState?.updateCategory('전체', query: q, mode: 'services');
