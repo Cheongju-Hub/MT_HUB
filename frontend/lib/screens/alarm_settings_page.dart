@@ -64,12 +64,13 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   Future<void> _deleteKeyword(KeywordAlertItem k) async {
+    final index = _keywords.indexOf(k);
     setState(() => _keywords.remove(k));
     try {
       await ApiService.deleteKeywordAlert(k.id);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _keywords.add(k)); // 실패 시 되돌림
+      setState(() => _keywords.insert(index.clamp(0, _keywords.length), k)); // 실패 시 원래 자리로 되돌림
       _showError('키워드 삭제에 실패했어요: $e');
     }
   }

@@ -116,61 +116,62 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Future<bool> _openNotifTarget(NotifItem n) async {
     final id = n.targetId;
     if (id == null) return false;
-    switch (n.targetType) {
-      case 'POST':
-        var post = kPosts.where((p) => p.id == id).firstOrNull;
-        if (post == null) {
-          try {
-            kPosts..clear()..addAll(await ApiService.fetchPosts());
-            post = kPosts.where((p) => p.id == id).firstOrNull;
-          } catch (_) {}
-        }
-        if (post == null) return _notFound('요청글');
-        _pushPost(post);
-        return false;
-      case 'SERVICE':
-        var service = kServices.where((s) => s.id == id).firstOrNull;
-        if (service == null) {
-          try {
-            kServices..clear()..addAll(await ApiService.fetchServices());
-            service = kServices.where((s) => s.id == id).firstOrNull;
-          } catch (_) {}
-        }
-        if (service == null) return _notFound('서비스');
-        _pushService(service, isOwnerView: n.kind == 'REVIEW_RECEIVED'); // 리뷰 알림은 호스트 본인 서비스
-        return false;
-      case 'CHAT_ROOM':
-        var room = kChatRooms.where((r) => r.id == id).firstOrNull;
-        if (room == null) {
-          try {
-            kChatRooms..clear()..addAll(await ApiService.fetchChatRooms());
-            room = kChatRooms.where((r) => r.id == id).firstOrNull;
-          } catch (_) {}
-        }
-        if (room == null) return _notFound('채팅방');
-        await _navigateToChat(room.hostName);
-        return true;
-      case 'RESERVATION':
-        // 확정 알림은 호스트에게만 간다. 취소 알림은 게스트·호스트 둘 다 받을 수 있어 내 예약에 있는지로 구분
-        var sub = 'hostReservations';
-        if (n.kind != 'RESERVATION_CONFIRMED') {
-          try {
+    try {
+      switch (n.targetType) {
+        case 'POST':
+          final post = await _findOrRefresh(kPosts, (p) => p.id == id, ApiService.fetchPosts);
+          if (post == null) return _notFound('요청글');
+          _pushPost(post);
+          return false;
+        case 'SERVICE':
+          final service = await _findOrRefresh(kServices, (s) => s.id == id, ApiService.fetchServices);
+          if (service == null) return _notFound('서비스');
+          _pushService(service, isOwnerView: n.kind == 'REVIEW_RECEIVED'); // 리뷰 알림은 호스트 본인 서비스
+          return false;
+        case 'CHAT_ROOM':
+          final room = await _findOrRefresh(kChatRooms, (r) => r.id == id, ApiService.fetchChatRooms);
+          if (room == null) return _notFound('채팅방');
+          await _navigateToChat(room.hostName);
+          return true;
+        case 'RESERVATION':
+          // 확정 알림은 호스트에게만 간다. 취소 알림은 게스트·호스트 둘 다 받을 수 있어 내 예약에 있는지로 구분
+          var sub = 'hostReservations';
+          if (n.kind != 'RESERVATION_CONFIRMED') {
             final mine = await ApiService.fetchMyReservations();
             if (mine.any((r) => '${r['reservationId']}' == id)) sub = 'reservations';
-          } catch (_) {}
-        }
-        if (!mounted) return false;
-        _openMySubPage(sub);
-        return true;
-      default:
-        return false;
+          }
+          if (!mounted) return false;
+          _openMySubPage(sub);
+          return true;
+        default:
+          return false;
+      }
+    } catch (_) {
+      return _showNotifError('불러오지 못했어요. 네트워크 상태를 확인하고 다시 눌러주세요.');
     }
   }
 
-  bool _notFound(String what) {
+  /// 캐시에서 찾고, 없으면 서버에서 다시 받아 찾는다.
+  /// 캐시는 받아오기에 성공했을 때만 바꾼다 — 먼저 비우면 실패 시 홈 목록까지 사라진다.
+  /// fetchServices처럼 실패를 빈 목록으로 돌려주는 경우도 있어 빈 결과로는 덮어쓰지 않는다.
+  Future<T?> _findOrRefresh<T>(List<T> cache, bool Function(T) match, Future<List<T>> Function() fetch) async {
+    final cached = cache.where(match).firstOrNull;
+    if (cached != null) return cached;
+    final fresh = await fetch();
+    if (fresh.isNotEmpty) {
+      cache
+        ..clear()
+        ..addAll(fresh);
+    }
+    return fresh.where(match).firstOrNull;
+  }
+
+  bool _notFound(String what) => _showNotifError('$what을(를) 찾을 수 없어요. 삭제됐거나 마감됐을 수 있어요.');
+
+  bool _showNotifError(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('$what을(를) 찾을 수 없어요. 삭제됐거나 마감됐을 수 있어요.'),
+        content: Text(message),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 2),
