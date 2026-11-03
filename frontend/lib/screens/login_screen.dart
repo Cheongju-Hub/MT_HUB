@@ -124,10 +124,14 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                             _fadeUp(0.0, _buildCopy()),
                           ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: _fadeUp(0.15, _StickerStage(float: _float)),
-                        ),
+                        // 작은 폰(높이 700 미만)에서는 장식 그림을 빼서 로그인 버튼이 첫 화면에 다 보이게
+                        if (c.maxHeight >= 700)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 24),
+                            child: _fadeUp(0.15, _StickerStage(float: _float)),
+                          )
+                        else
+                          const SizedBox(height: 24),
                         _fadeUp(0.3, _buildActions()),
                       ],
                     ),
@@ -363,7 +367,8 @@ class _OfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // 로그인 화면 장식용 미리보기 카드 — 그림처럼 고정 크기로 둔다
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.0, child: Container(
       width: 252,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -407,7 +412,7 @@ class _OfferCard extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

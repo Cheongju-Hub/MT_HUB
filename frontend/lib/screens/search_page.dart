@@ -727,7 +727,8 @@ class _ServiceRow extends StatelessWidget {
     final meta = catMeta(item.category);
     final reviews = int.tryParse(item.reviewCount) ?? 0;
     final capacity = item.options.isEmpty ? 0 : item.options.map((o) => o.capacity).reduce(math.max);
-    return GestureDetector(
+    // 사진과 정보 높이를 맞춘 고정 높이 카드 — 시스템 글씨 확대는 1.15배까지만
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
@@ -844,7 +845,7 @@ class _ServiceRow extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 
   static Widget _thumb(CatMeta meta) => DecoratedBox(

@@ -1027,7 +1027,10 @@ class _Ticket extends StatelessWidget {
     final urgent = left != null && left >= 0 && left <= 3;
     final hosts = post.bids.map((b) => b.hostName).toList();
 
-    return SizedBox(
+    // 절취선·양옆 홈 위치 때문에 높이가 고정된 카드 — 시스템 글씨 확대는 1.15배까지만
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.15,
+      child: SizedBox(
       width: 268,
       child: Stack(
         children: [
@@ -1167,6 +1170,7 @@ class _Ticket extends StatelessWidget {
           Positioned(left: -9, top: _notchTop, child: _notch()),
           Positioned(right: -9, top: _notchTop, child: _notch()),
         ],
+      ),
       ),
     );
   }
@@ -1388,13 +1392,16 @@ class _HowItWorks extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Row(
+        // 높이를 고정하지 않고 세 칸 중 가장 큰 높이에 맞춘다 — 시스템 글씨를 키워도 넘치지 않게
+        IntrinsicHeight(
+          child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < _steps.length; i++) ...[
               if (i > 0) const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.border),
               Expanded(
                 child: Container(
-                  height: 112,
+                  constraints: const BoxConstraints(minHeight: 112),
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
                   decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16)),
                   child: Column(
@@ -1442,6 +1449,7 @@ class _HowItWorks extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
         const SizedBox(height: 14),
         // 시작 버튼 — 브랜드 그라디언트 + 얻는 것(제안 받기)을 문구에 + 흰 원 화살표

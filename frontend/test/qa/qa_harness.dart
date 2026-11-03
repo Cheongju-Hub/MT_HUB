@@ -1,6 +1,6 @@
 // QA 투어 공용 도구 — 휴대폰 크기로 앱을 띄우고, 화면을 PNG로 저장하고, Flutter 오류(overflow 등)를 모은다.
-// 실행: flutter test test/qa --dart-define=MOCK_MODE=true
-// 결과: build/qa/*.png, build/qa/errors.txt
+// 실행: flutter test test/qa/qa_tour_test.dart --dart-define=MOCK_MODE=true
+// 결과: build/qa/<설정>/*.png, build/qa/<설정>/errors.txt
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -8,10 +8,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:space_hub/main.dart';
+import 'package:space_hub/models/user_session.dart';
 
 final qaRootKey = GlobalKey();
 final qaErrors = <String>[];
-final _outDir = Directory('build/qa');
+Directory _outDir = Directory('build/qa');
+String? _currentStep;
+
+/// 투어를 돌릴 화면 설정 — 기본 폰, 작은 폰, 큰 글씨
+class QaDevice {
+  final String name;
+  final Size size; // 논리 픽셀
+  final double textScale;
+  const QaDevice(this.name, this.size, {this.textScale = 1.0});
+}
+
+const qaPhone = QaDevice('phone', Size(390, 844));
+const qaSmall = QaDevice('small', Size(360, 640));
+const qaLargeText = QaDevice('large_text', Size(390, 844), textScale: 1.3);
 
 /// 한글 글꼴·Material 아이콘을 실제처럼 불러온다 (안 하면 글자가 네모로 나온다)
 Future<void> loadQaFonts() async {
@@ -30,23 +46,61 @@ Future<void> loadQaFonts() async {
   }
 }
 
-/// 390x844(아이폰 14 크기) @3x 로 고정하고 오류 수집을 시작한다
-void setUpQaView(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1170, 2532);
+/// 화면 크기·글자 배율을 고정하고 오류 수집을 시작한다. 결과는 build/qa/<folder>/ 로
+void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder}) {
+  tester.view.physicalSize = device.size * 3;
   tester.view.devicePixelRatio = 3;
+  tester.platformDispatcher.textScaleFactorTestValue = device.textScale;
   addTearDown(tester.view.reset);
-  _outDir.createSync(recursive: true);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  _outDir = Directory('build/qa/${folder ?? device.name}')..createSync(recursive: true);
+  qaErrors.clear();
+  _currentStep = 'start';
+  UserSession.instance.clear(); // 앞 테스트의 데모 로그인이 남아 있지 않게
   final original = FlutterError.onError;
   addTearDown(() => FlutterError.onError = original); // 안 돌려놓으면 테스트 프레임워크가 실패로 처리한다
   FlutterError.onError = (details) {
-    final msg = details.exceptionAsString().split('\n').first;
+    final text = details.exceptionAsString();
+    final msg = text.split('\n').first;
     // 테스트 환경에서는 네트워크 이미지가 항상 실패하므로 제외
     if (msg.contains('HTTP request failed') || msg.contains('NetworkImage')) return;
-    qaErrors.add('[${_currentStep ?? '-'}] $msg');
+    // overflow는 어느 위젯인지 알 수 있게 앱 코드 위치(lib/…dart:줄)를 같이 남긴다
+    final where = RegExp(r'lib/[\w/]+\.dart:\d+').firstMatch(details.toString())?.group(0);
+    final line = '[${_currentStep ?? '-'}] $msg${where == null ? '' : '  ↳ $where'}';
+    if (!qaErrors.contains(line)) qaErrors.add(line); // 같은 위치에서 여러 번 나는 오류는 한 번만
   };
 }
 
-String? _currentStep;
+/// 데모 계정으로 로그인한 상태에서 시작 (온보딩 건너뜀)
+Future<void> startLoggedIn(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+  await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+  await settle(tester);
+  await skipOnboarding(tester);
+  await tapText(tester, '데모로 둘러보기');
+  await settle(tester, const Duration(seconds: 3));
+}
+
+/// 온보딩이 보이면 건너뛴다 (테스트는 main()을 거치지 않아 "온보딩 봤음" 값을 읽지 않는다)
+Future<void> skipOnboarding(WidgetTester tester) async {
+  final skip = find.text('건너뛰기');
+  if (skip.evaluate().isNotEmpty) {
+    await tester.tap(skip.first, warnIfMissed: false);
+    await settle(tester);
+  }
+}
+
+/// 입력칸이 있으면 글자를 넣는다. 없으면 기록만 하고 넘어간다
+Future<bool> typeInto(WidgetTester tester, String text, {int index = 0}) async {
+  final f = find.byType(TextField);
+  if (f.evaluate().length <= index) {
+    qaErrors.add('[${_currentStep ?? '-'}] 입력칸 없음');
+    return false;
+  }
+  await tester.enterText(f.at(index), text);
+  await settle(tester);
+  return true;
+}
 
 /// 애니메이션이 끝날 때까지 프레임을 조금씩 넘긴다 (무한 애니메이션이 있어도 멈추지 않게 시간 제한)
 Future<void> settle(WidgetTester tester, [Duration total = const Duration(milliseconds: 1500)]) async {
@@ -56,7 +110,7 @@ Future<void> settle(WidgetTester tester, [Duration total = const Duration(millis
   }
 }
 
-/// 현재 화면을 `build/qa/<name>.png` 로 저장
+/// 현재 화면을 `build/qa/<설정>/<name>.png` 로 저장
 Future<void> shot(WidgetTester tester, String name) async {
   _currentStep = name;
   await settle(tester, const Duration(milliseconds: 600));
@@ -69,27 +123,67 @@ Future<void> shot(WidgetTester tester, String name) async {
 }
 
 /// 글자가 보이면 누른다. 없으면 기록만 하고 넘어간다 (투어가 중간에 멈추지 않게)
-Future<bool> tapText(WidgetTester tester, String text, {bool contains = true}) async {
+Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bool last = false}) async {
   final f = contains ? find.textContaining(text) : find.text(text);
   if (f.evaluate().isEmpty) {
     qaErrors.add('[${_currentStep ?? '-'}] 찾을 수 없음: "$text"');
     return false;
   }
-  await tester.ensureVisible(f.first);
-  await tester.tap(f.first, warnIfMissed: false);
+  final target = last ? f.last : f.first;
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target, warnIfMissed: false);
   await settle(tester);
   return true;
 }
 
-Future<bool> tapIcon(WidgetTester tester, IconData icon) async {
+Future<bool> tapIcon(WidgetTester tester, IconData icon, {bool last = false}) async {
   final f = find.byIcon(icon);
   if (f.evaluate().isEmpty) {
     qaErrors.add('[${_currentStep ?? '-'}] 아이콘 없음: $icon');
     return false;
   }
-  await tester.tap(f.first, warnIfMissed: false);
+  await tester.tap(last ? f.last : f.first, warnIfMissed: false);
   await settle(tester);
   return true;
+}
+
+/// 하단 탭 이동
+Future<void> tab(WidgetTester tester, String label) async {
+  final f = find.text(label);
+  if (f.evaluate().isEmpty) return;
+  await tester.tap(f.last, warnIfMissed: false); // 하단 탭바가 마지막에 그려진다
+  await settle(tester);
+}
+
+/// 화면 안의 첫 스크롤 영역을 밀어 아래쪽을 캡처
+Future<void> scrollShot(WidgetTester tester, String name, {double by = 700}) async {
+  final s = find.byType(Scrollable);
+  if (s.evaluate().isEmpty) return;
+  await tester.drag(s.first, Offset(0, -by), warnIfMissed: false);
+  await shot(tester, name);
+}
+
+Future<void> scrollToTop(WidgetTester tester) async {
+  final s = find.byType(Scrollable);
+  if (s.evaluate().isEmpty) return;
+  await tester.drag(s.first, const Offset(0, 3000), warnIfMissed: false);
+  await settle(tester);
+}
+
+/// 뒤로 가기 — 화면의 뒤로 버튼을 먼저 찾고, 없으면 Navigator pop
+Future<void> back(WidgetTester tester) async {
+  for (final icon in [Icons.chevron_left, Icons.chevron_left_rounded, Icons.arrow_back_ios_new_rounded, Icons.arrow_back_rounded, Icons.arrow_back, Icons.close_rounded, Icons.close]) {
+    final f = find.byIcon(icon);
+    if (f.evaluate().isNotEmpty) {
+      await tester.tap(f.last, warnIfMissed: false);
+      await settle(tester);
+      return;
+    }
+  }
+  final nav = tester.state<NavigatorState>(find.byType(Navigator).last);
+  await nav.maybePop();
+  await settle(tester);
 }
 
 void writeQaReport() {
