@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
@@ -34,6 +35,19 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   late VoidCallback _wishListener;
   String _reviewSort = '최신순'; // ✅ 리뷰 정렬 방식
   static const _reviewSorts = ['최신순', '별점 높은순', '별점 낮은순'];
+
+  /// 서비스 이름·지역을 클립보드로 복사 (앱 내 링크가 없어서 글자로 공유한다)
+  Future<void> _shareService() async {
+    final item = widget.item;
+    await Clipboard.setData(ClipboardData(text: 'SPACE HUB · ${item.title}${item.location.isEmpty ? '' : ' (${item.location})'} ${item.price}'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('서비스 정보를 복사했어요'),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.primary,
+      duration: Duration(seconds: 2),
+    ));
+  }
 
   bool get _hasSimilar => kServices.any((s) => s.category == widget.item.category && s.id != widget.item.id);
 
@@ -447,7 +461,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                       decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
                                       child: const Icon(Icons.share_outlined, color: Colors.white, size: 18),
                                     ),
-                                    onPressed: () { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('공유 링크가 복사됐어요 🔗'), behavior: SnackBarBehavior.floating, backgroundColor: AppColors.primary, duration: Duration(seconds: 2))); },
+                                    onPressed: _shareService,
                                   ),
                                 ],
                               ),
@@ -560,8 +574,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 3),
-                                  Text('응답률 98% · 평균 응답시간 1시간', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),

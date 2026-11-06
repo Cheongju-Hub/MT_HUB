@@ -586,14 +586,6 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
                 }),
                 child: const Text('🧪 데모 계정 채우기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A6B00))),
               ),
-            const Spacer(),
-            TextButton(
-              onPressed: () => setState(() {
-                _mode = _SheetMode.reset;
-                _error = null;
-              }),
-              child: const Text('비밀번호를 잊었어요', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
-            ),
           ],
         ),
         const SizedBox(height: 4),

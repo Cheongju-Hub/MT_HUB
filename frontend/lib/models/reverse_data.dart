@@ -191,8 +191,17 @@ const kListings = <Listing>[
 
 const kSortOptions = ['인기순', '최신순', '높은가격순', '낮은가격순', '가까운순'];
 
-List<Listing> listingsFor(String cat, String sort) {
-  final list = kListings.where((l) => l.cat == cat).toList();
+/// 등록된 실제 서비스를 카테고리 목록 형식으로 — 샘플 시세(kListings)는 Mock 전용
+Listing listingFromService(ServiceItem s) {
+  final low = s.options.isEmpty ? 0 : s.options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+  final unit = priceUnitOf(s.category);
+  return Listing(s.id, s.category, s.title, s.location, 0, low, unit.isEmpty ? '' : '$unit 기준',
+      double.tryParse(s.score) ?? 0, int.tryParse(s.reviewCount) ?? 0, int.tryParse(s.reviewCount) ?? 0, 0, s.chips);
+}
+
+/// source를 주면 그 목록을, 없으면 샘플 시세를 정렬한다
+List<Listing> listingsFor(String cat, String sort, {List<Listing>? source}) {
+  final list = (source ?? kListings).where((l) => l.cat == cat).toList();
   switch (sort) {
     case '최신순':
       list.sort((a, b) => a.daysAgo.compareTo(b.daysAgo));

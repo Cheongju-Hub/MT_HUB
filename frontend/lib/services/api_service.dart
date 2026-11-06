@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
+import '../models/reverse_data.dart' show PriceStats, statsFor;
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
 
@@ -1630,8 +1631,46 @@ class ApiService {
   }
 
   static Future<List<Map<String, dynamic>>> fetchMyReviews() async {
+    if (isMockMode) return [];
     final list = await _request('GET', '/reviews/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
+  }
+
+  /// 호스트인 내가 받은 리뷰 전체 — (리뷰, 서비스 이름). 견적 수락 예약의 리뷰는 서비스 이름이 없다
+  static Future<List<(ReviewItem, String?)>> fetchReceivedReviews() async {
+    if (isMockMode) {
+      return [for (final s in _mockServices.take(2)) for (final r in s.reviews) (r, s.title)];
+    }
+    final list = await _request('GET', '/reviews/host/${UserSession.instance.userId}') as List<dynamic>;
+    return list.map((r) {
+      final m = r as Map<String, dynamic>;
+      return (reviewFromJson(m), m['serviceTitle'] as String?);
+    }).toList();
+  }
+
+  /// 카테고리 평균 시세 — 집계할 옵션이 없으면 null
+  static Future<PriceStats?> fetchPriceStats(String categoryLabel) async {
+    if (isMockMode) return statsFor(categoryLabel);
+    final m = await _request('GET', '/stats/prices?category=${_categoryToBackend[categoryLabel] ?? 'PARTY_ROOM'}') as Map<String, dynamic>;
+    if ((m['count'] as num? ?? 0) == 0 || m['avg'] == null) return null;
+    return PriceStats(m['min'] as int, m['max'] as int, m['avg'] as int, m['unitLabel'] as String? ?? '');
+  }
+
+  /// 내 요청글 마감 — 더 이상 제안을 받지 않는다
+  static Future<void> closePost(String postId) async {
+    if (isMockMode) {
+      final i = _mockPosts.indexWhere((p) => p.id == postId);
+      if (i >= 0) {
+        final p = _mockPosts[i];
+        _mockPosts[i] = PostData(
+          id: p.id, title: p.title, cat: p.cat, catEmoji: p.catEmoji, loc: p.loc, count: p.count, budget: p.budget,
+          bidCount: p.bidCount, authorName: p.authorName, authorBadge: p.authorBadge, detail: p.detail, deadline: p.deadline,
+          schedule: p.schedule, tags: p.tags, bids: p.bids, status: 'CLOSED', userId: p.userId,
+        );
+      }
+      return;
+    }
+    await _request('PATCH', '/posts/$postId/close');
   }
 
   // ── 계정 설정 ──────────────────────────────────

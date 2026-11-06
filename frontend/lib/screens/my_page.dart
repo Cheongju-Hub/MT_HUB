@@ -14,6 +14,7 @@ import 'alarm_settings_page.dart';
 import 'host_services_page.dart';
 import 'host_reservations_page.dart';
 import 'host_quotes_page.dart';
+import 'host_reviews_page.dart';
 
 class _ProfileEditSheet extends StatefulWidget {
   final String initialName;
@@ -382,6 +383,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     if (_subPage == 'hostServices') return HostServicesPage(onBack: () => setState(() => _subPage = null));
     if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () => setState(() => _subPage = null));
     if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null));
+    if (_subPage == 'hostReviews') return HostReviewsPage(onBack: () => setState(() => _subPage = null));
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -585,6 +587,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
               _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', onTap: () => setState(() => _subPage = 'hostServices')),
               _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
               _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
+              _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),
             ],
           ),
 
@@ -624,7 +627,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             iconColor: AppColors.mid,
             children: [
               _buildMenuItem(icon: Icons.help_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '자주 묻는 질문', onTap: _showFaq),
-              _buildMenuItem(icon: Icons.chat_outlined, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '1:1 문의', onTap: _showInquiry),
               _buildMenuItem(icon: Icons.info_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '서비스 이용약관', onTap: () => _showTextSheet('서비스 이용약관', _termsText)),
             ],
           ),
@@ -778,48 +780,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                 children: [Text(f[1], style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.mid, fontWeight: FontWeight.w400))],
               ),
             )).toList(),
-      ),
-    );
-  }
-
-  void _showInquiry() {
-    final ctrl = TextEditingController();
-    _showSheet(
-      title: '1:1 문의',
-      keyboard: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('궁금한 점을 남겨주세요. 확인 후 알림으로 답변드려요.', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w400)),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            maxLines: 5,
-            decoration: InputDecoration(
-              hintText: '문의 내용을 입력해주세요',
-              filled: true,
-              fillColor: AppColors.bg,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                if (ctrl.text.trim().isEmpty) return;
-                Navigator.pop(context);
-                _toast('문의가 접수됐어요. 곧 답변드릴게요');
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: const Text('보내기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1692,7 +1652,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                     const SizedBox(height: 24),
 
                     _buildEditField('이름', nameCtrl, Icons.person_outline_rounded, TextInputType.name),
-                    _buildEditField('이메일', emailCtrl, Icons.email_outlined, TextInputType.emailAddress),
+                    _buildEditField('이메일', emailCtrl, Icons.email_outlined, TextInputType.emailAddress, readOnly: true),
                     _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone),
                     _buildEditField('생년월일', birthCtrl, Icons.cake_outlined, TextInputType.datetime, readOnly: true),
 

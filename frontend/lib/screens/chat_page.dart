@@ -164,12 +164,6 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
                       ],
                     ],
                   ),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.edit_outlined, color: AppColors.mid, size: 18),
-                  ),
                 ],
               ),
             ),

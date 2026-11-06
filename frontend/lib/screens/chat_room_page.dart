@@ -165,26 +165,6 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       ],
                     ),
                   ),
-                  IconButton(icon: const Icon(Icons.more_vert, color: AppColors.mid, size: 20), onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      builder: (ctx) => Container(
-                        decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-                            const SizedBox(height: 16),
-                            _buildSheetItem(ctx, Icons.notifications_off_outlined, AppColors.mid, '알림 끄기'),
-                            _buildSheetItem(ctx, Icons.block_outlined, AppColors.orange, '차단하기'),
-                            _buildSheetItem(ctx, Icons.delete_outline_rounded, AppColors.pink, '채팅방 나가기'),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
                 ],
               ),
             ),
@@ -250,39 +230,6 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // ✅ 첨부 버튼
-                GestureDetector(
-                  onTap: () => showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    builder: (ctx) => Container(
-                      decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 40),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: [
-                              _buildAttachItem(ctx, Icons.photo_library_rounded, AppColors.primary3, AppColors.primary, '앨범'),
-                              _buildAttachItem(ctx, Icons.camera_alt_rounded, AppColors.green3, AppColors.green, '카메라'),
-                              _buildAttachItem(ctx, Icons.insert_drive_file_rounded, AppColors.blue3, AppColors.blue, '파일'),
-                              _buildAttachItem(ctx, Icons.location_on_rounded, AppColors.orangeBg, AppColors.orange, '위치'),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  child: Container(
-                    width: 40, height: 40,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border, width: 1.5)),
-                    child: const Icon(Icons.add_rounded, color: AppColors.mid, size: 20),
-                  ),
-                ),
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(24), border: Border.all(color: AppColors.border, width: 1.5)),
@@ -535,31 +482,6 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
-  Widget _buildSheetItem(BuildContext ctx, IconData icon, Color color, String label) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('$label 기능은 곧 추가될 예정이에요 🔜'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.primary,
-          duration: const Duration(seconds: 2),
-        ));
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            Container(width: 38, height: 38, decoration: BoxDecoration(color: color.withAlpha(26), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: color, size: 18)),
-            const SizedBox(width: 12),
-            Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color == AppColors.mid ? AppColors.dark : color)),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildDateDivider(String label) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
     child: Row(children: [
@@ -617,31 +539,6 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               padding: const EdgeInsets.only(left: 6, bottom: 2),
               child: Text(msg['time'] as String, style: const TextStyle(fontSize: 10, color: AppColors.light)),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttachItem(BuildContext ctx, IconData icon, Color bg, Color color, String label) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.pop(ctx);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('$label 첨부는 곧 지원될 예정이에요 🔜'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.primary,
-          duration: const Duration(seconds: 2),
-        ));
-      },
-      child: Column(
-        children: [
-          Container(
-            width: 56, height: 56,
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withAlpha(51), width: 1.5)),
-            child: Icon(icon, color: color, size: 26),
-          ),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
         ],
       ),
     );

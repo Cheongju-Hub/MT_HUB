@@ -45,6 +45,48 @@ class _PostDetailPageState extends State<PostDetailPage> {
   // ✅ 이 게시글의 작성자(게스트)가 나 자신인지 — 아니면 호스트로서 견적 제출 가능
   bool get _isOwner => widget.post.userId != null && widget.post.userId == UserSession.instance.userId;
 
+  void _confirmClosePost() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('요청 마감', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: const Text('마감하면 더 이상 제안을 받을 수 없어요. 마감할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ApiService.closePost(widget.post.id);
+                final posts = await ApiService.fetchPosts();
+                kPosts..clear()..addAll(posts);
+                postsRevision.value++;
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('요청을 마감했어요'),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: AppColors.mid,
+                  duration: Duration(seconds: 2),
+                ));
+                widget.onBack();
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(e is ApiException ? e.message : '요청을 마감하지 못했어요. 다시 시도해주세요'),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: AppColors.orange,
+                  duration: const Duration(seconds: 3),
+                ));
+              }
+            },
+            child: const Text('마감하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toggleWish() {
     final next = Set<String>.from(wishedPostIds.value);
     if (_isWished) {
@@ -144,6 +186,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 내 요청이 아직 모집 중이면 직접 마감할 수 있다
+                      if (_isOwner && post.isOpen)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _confirmClosePost,
+                            child: const Text('요청 마감하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.orange)),
+                          ),
+                        ),
                       // ── 상태 + 마감 ───────────────
                       Builder(builder: (ctx) {
                         // D-day 계산

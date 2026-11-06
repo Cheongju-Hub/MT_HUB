@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../models/models.dart';
 import '../models/reverse_data.dart';
+import '../services/api_service.dart';
 
 // ════════════════════════════════════════════════
 // 카테고리 화면 — 대략적인 시세를 보고, 내 조건을 올리러 간다
@@ -17,6 +19,23 @@ class CategoryPage extends StatefulWidget {
 class _CategoryPageState extends State<CategoryPage> {
   late final CatMeta _meta = catMeta(widget.category);
   String _sort = '인기순';
+  PriceStats? _stats; // 서버 시세 (Mock은 샘플) — 없으면 표시하지 않는다
+  List<Listing>? _realListings; // 등록된 실제 서비스 (Mock은 샘플 시세)
+
+  // 실제 서비스에는 거리 정보가 없어 가까운순을 뺀다
+  List<String> get _sortOptions => _realListings == null ? kSortOptions : kSortOptions.where((s) => s != '가까운순').toList();
+
+  @override
+  void initState() {
+    super.initState();
+    ApiService.fetchPriceStats(widget.category).then((s) { if (mounted) setState(() => _stats = s); }).catchError((_) {});
+    if (!ApiService.isMockMode) {
+      _realListings = kServices.map(listingFromService).toList();
+      ApiService.fetchServices().then((list) { if (mounted && list.isNotEmpty) setState(() => _realListings = list.map(listingFromService).toList()); });
+    }
+  }
+
+  String _areaLabel(Listing l) => l.km > 0 ? '${l.area} · ${l.km.round()}km' : l.area;
 
   void _openListing(Listing l) {
     showModalBottomSheet<void>(
@@ -39,7 +58,7 @@ class _CategoryPageState extends State<CategoryPage> {
               const SizedBox(height: 18),
               Text(l.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
               const SizedBox(height: 4),
-              Text('${l.area} · ${l.km.round()}km', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid)),
+              Text(_areaLabel(l), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid)),
               const SizedBox(height: 16),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -92,8 +111,8 @@ class _CategoryPageState extends State<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final stats = statsFor(widget.category);
-    final list = listingsFor(widget.category, _sort);
+    final stats = _stats;
+    final list = listingsFor(widget.category, _sort, source: _realListings);
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -124,16 +143,16 @@ class _CategoryPageState extends State<CategoryPage> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  _PriceBand(stats: stats, meta: _meta),
+                  if (stats != null) _PriceBand(stats: stats, meta: _meta),
                   const SizedBox(height: 22),
                   SizedBox(
                     height: 38,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      itemCount: kSortOptions.length,
+                      itemCount: _sortOptions.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (_, i) {
-                        final s = kSortOptions[i];
+                        final s = _sortOptions[i];
                         final on = s == _sort;
                         return GestureDetector(
                           onTap: () => setState(() => _sort = s),
@@ -200,7 +219,7 @@ class _PriceBand extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('청주 ${meta.name} 평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: meta.color)),
+          Text('${meta.name} 평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: meta.color)),
           const SizedBox(height: 6),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -295,10 +314,10 @@ class _ListingTile extends StatelessWidget {
                     children: [
                       const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
                       const SizedBox(width: 2),
-                      Text('${l.rating} (${l.reviews})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                      Text(l.reviews == 0 ? '리뷰 없음' : '${l.rating} (${l.reviews})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
                       const SizedBox(width: 8),
                       Flexible(
-                        child: Text('${l.area} · ${l.km.round()}km', maxLines: 1, overflow: TextOverflow.ellipsis,
+                        child: Text(l.km > 0 ? '${l.area} · ${l.km.round()}km' : l.area, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid)),
                       ),
                     ],

@@ -96,12 +96,14 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   final _noteCtrl = TextEditingController();
   bool _showValidation = false;
   bool _submitting = false;
+  PriceStats? _stats; // 서버 시세 (Mock은 샘플) — 없으면 표시하지 않는다
 
   static const _toggleTag = {'bbq': '바비큐', 'room': '단독 룸', 'alcohol': '주류 가능'};
 
   @override
   void initState() {
     super.initState();
+    ApiService.fetchPriceStats(widget.category).then((s) { if (mounted) setState(() => _stats = s); }).catchError((_) {});
     for (final f in _fields) {
       switch (f.type) {
         case NeedType.date:
@@ -516,7 +518,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final stats = statsFor(widget.category);
+    final stats = _stats;
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -587,16 +589,18 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      const Text('청주 평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
-                      const SizedBox(width: 8),
-                      Text(won(stats.avg), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                      const SizedBox(width: 6),
-                      Text(stats.unitLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light)),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
+                  if (stats != null) ...[
+                    Row(
+                      children: [
+                        const Text('평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                        const SizedBox(width: 8),
+                        Text(won(stats.avg), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(stats.unitLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light))),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   SizedBox(
                     width: double.infinity,
                     height: 52,

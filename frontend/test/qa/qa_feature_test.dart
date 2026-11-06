@@ -63,6 +63,19 @@ void main() {
     writeQaReport();
   });
 
+  testWidgets('호스트 받은 리뷰 · 카테고리 시세', (tester) async {
+    setUpQaView(tester, folder: 'feature_misc');
+    await startLoggedIn(tester);
+    await tapText(tester, '식당');
+    await shot(tester, '01_category');
+    await back(tester);
+    await tab(tester, '마이');
+    await tapText(tester, '받은 리뷰');
+    await shot(tester, '02_host_reviews');
+    expect(find.text('리뷰 3개'), findsOneWidget);
+    writeQaReport();
+  });
+
   testWidgets('리뷰 정렬', (tester) async {
     setUpQaView(tester, folder: 'feature_reviews');
     await startLoggedIn(tester);
