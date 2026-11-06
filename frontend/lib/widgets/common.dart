@@ -13,6 +13,32 @@ String formatWon(int v) {
   return buf.toString();
 }
 
+/// 사진 주소 → 이미지. Mock 모드의 사진은 data URI라 네트워크를 타지 않는다
+ImageProvider appImageProvider(String url) =>
+    url.startsWith('data:') ? MemoryImage(UriData.parse(url).contentAsBytes()) : NetworkImage(url);
+
+/// 사진 한 장 — 불러오지 못해도 빈칸 대신 자리표시를 보여준다
+class AppImage extends StatelessWidget {
+  final String url;
+  final BoxFit fit;
+  const AppImage(this.url, {super.key, this.fit = BoxFit.cover});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image(
+      image: appImageProvider(url),
+      fit: fit,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) => Container(
+        color: AppColors.bg,
+        alignment: Alignment.center,
+        child: const Icon(Icons.image_not_supported_outlined, size: 24, color: AppColors.light),
+      ),
+    );
+  }
+}
+
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;

@@ -5,7 +5,9 @@ import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 import '../models/payment.dart';
+import '../widgets/photo_widgets.dart';
 import 'checkout_page.dart';
+import 'option_detail_page.dart';
 
 class ServiceDetailPage extends StatefulWidget {
   final ServiceItem item;
@@ -69,7 +71,57 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
   bool get _isWished => wishedServiceIds.value.contains(widget.item.id);
 
-  void _showBookingSheet() {
+  List<String> get _photos {
+    final item = widget.item;
+    if (item.images.isNotEmpty) return item.images.map((i) => i.url).toList();
+    return item.imageUrl != null ? [item.imageUrl!] : const [];
+  }
+
+  /// 옵션 상세로 이동 — "이 옵션으로 예약하기"를 누르고 돌아오면 그 옵션으로 예약 시트를 연다
+  Future<void> _openOption(ServiceOptionData option) async {
+    final chosen = await Navigator.of(context).push<ServiceOptionData>(SlideRoute(
+      page: OptionDetailPage(service: widget.item, option: option, isOwnerView: widget.isOwnerView),
+    ));
+    if (chosen != null && mounted) _showBookingSheet(preselected: chosen);
+  }
+
+  void _toast(BuildContext ctx, String message) {
+    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.orange,
+      duration: const Duration(seconds: 3),
+    ));
+  }
+
+  /// 예약 일정 고르기 — 이미 예약된 날은 달력에서 고를 수 없게 한다.
+  /// 예약 현황을 못 불러와도 일정은 고를 수 있게 둔다 (달력에서만 못 막을 뿐)
+  Future<DateTimeRange?> _pickDates(BuildContext ctx, ServiceOptionData option) async {
+    OptionDetail? detail;
+    try {
+      detail = await ApiService.fetchOptionDetail(widget.item.id, option.id);
+    } catch (_) {}
+    if (!ctx.mounted) return null;
+    final now = DateTime.now();
+    final booked = detail;
+    final range = await showDateRangePicker(
+      context: ctx,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+      selectableDayPredicate: booked == null ? null : (day, _, _) => !booked.isBooked(day),
+    );
+    if (range == null || booked == null || !ctx.mounted) return range;
+    // 시작·끝은 비어 있어도 사이에 예약된 날이 끼면 안 된다
+    for (var d = range.start; !d.isAfter(range.end); d = d.add(const Duration(days: 1))) {
+      if (booked.isBooked(d)) {
+        _toast(ctx, '선택한 기간에 이미 예약된 날이 있어요. 다른 날짜를 골라주세요');
+        return null;
+      }
+    }
+    return range;
+  }
+
+  void _showBookingSheet({ServiceOptionData? preselected}) {
     final item = widget.item;
     if (item.options.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -80,7 +132,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       ));
       return;
     }
-    ServiceOptionData selectedOption = item.options.first;
+    ServiceOptionData selectedOption = preselected ?? item.options.first;
     DateTime? startDate;
     DateTime? endDate;
     int headcount = 10.clamp(1, selectedOption.capacity);
@@ -111,7 +163,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   decoration: BoxDecoration(
                     color: item.tagColor.withAlpha(31),
                     borderRadius: BorderRadius.circular(12),
-                    image: item.imageUrl != null ? DecorationImage(image: NetworkImage(item.imageUrl!), fit: BoxFit.cover) : null,
+                    image: item.imageUrl != null ? DecorationImage(image: appImageProvider(item.imageUrl!), fit: BoxFit.cover) : null,
                   ),
                   child: item.imageUrl == null ? Icon(item.icon, color: item.tagColor, size: 20) : null,
                 ),
@@ -127,6 +179,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             const SizedBox(height: 8),
             ...item.options.map((o) => GestureDetector(
               onTap: () => setSheetState(() {
+                if (selectedOption.id != o.id) {
+                  // 옵션마다 예약 현황이 달라서 고른 일정을 다시 받는다
+                  startDate = null;
+                  endDate = null;
+                }
                 selectedOption = o;
                 if (headcount > o.capacity) headcount = o.capacity; // ✅ 옵션 변경 시 정원 초과 방지
               }),
@@ -146,7 +203,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       width: 36, height: 36,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        image: DecorationImage(image: NetworkImage(o.imageUrl!), fit: BoxFit.cover),
+                        image: DecorationImage(image: appImageProvider(o.imageUrl!), fit: BoxFit.cover),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -169,11 +226,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             const SizedBox(height: 8),
             GestureDetector(
               onTap: () async {
-                final range = await showDateRangePicker(
-                  context: sheetCtx,
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365)),
-                );
+                final range = await _pickDates(sheetCtx, selectedOption);
                 if (range != null) {
                   setSheetState(() { startDate = range.start; endDate = range.end; });
                 }
@@ -233,22 +286,17 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     return;
                   }
                   setSheetState(() => isSubmitting = true);
-                  final reservationId = await ApiService.createReservation(
-                    optionId: selectedOption.id,
-                    startDate: startDate!,
-                    endDate: endDate!,
-                    headcount: headcount,
-                  );
-                  if (reservationId == null) {
+                  final String reservationId;
+                  try {
+                    reservationId = await ApiService.createReservation(
+                      optionId: selectedOption.id,
+                      startDate: startDate!,
+                      endDate: endDate!,
+                      headcount: headcount,
+                    );
+                  } catch (e) {
                     setSheetState(() => isSubmitting = false);
-                    if (sheetCtx.mounted) {
-                      ScaffoldMessenger.of(sheetCtx).showSnackBar(const SnackBar(
-                        content: Text('예약에 실패했어요. 다시 시도해주세요'),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: AppColors.orange,
-                        duration: Duration(seconds: 2),
-                      ));
-                    }
+                    if (sheetCtx.mounted) _toast(sheetCtx, e is ApiException ? e.message : '예약에 실패했어요. 다시 시도해주세요');
                     return;
                   }
                   // 예약이 만들어지면 시트를 닫고 결제 화면으로
@@ -291,7 +339,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                 child: isSubmitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('예약하고 결제하기 →', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                    : const Text('예약하고 결제하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
               )),
             ]),
           ],
@@ -342,22 +390,23 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           colors: [item.tagColor.withAlpha(217), item.tagColor],
                         )
                       : null,
-                    image: item.imageUrl != null
-                      ? DecorationImage(image: NetworkImage(item.imageUrl!), fit: BoxFit.cover)
-                      : null,
                   ),
                   child: Stack(
                     children: [
+                      if (_photos.isNotEmpty) Positioned.fill(child: PhotoCarousel(urls: _photos)),
                       // 사진이 있으면 상단 아이콘/텍스트 대비를 위한 어두운 그라데이션
+                      // (터치는 통과시켜야 아래 사진을 넘길 수 있다)
                       if (item.imageUrl != null)
                         Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.black.withAlpha(90), Colors.transparent, Colors.black.withAlpha(70)],
-                                stops: const [0.0, 0.5, 1.0],
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.black.withAlpha(90), Colors.transparent, Colors.black.withAlpha(70)],
+                                  stops: const [0.0, 0.5, 1.0],
+                                ),
                               ),
                             ),
                           ),
@@ -529,7 +578,16 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
                       const SizedBox(height: 18),
 
+                      // ── 옵션(세부 서비스) — 눌러서 사진·인원·편의시설을 예약 전에 확인 ──────────────
+                      if (item.options.isNotEmpty) ...[
+                        const Text('옵션', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        const SizedBox(height: 12),
+                        ...item.options.map(_buildOptionCard),
+                        const SizedBox(height: 10),
+                      ],
+
                       // ── 주요 시설/특징 ──────────────
+                      if (item.highlights.isNotEmpty) ...[
                       const Text('주요 시설 및 특징', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                       const SizedBox(height: 12),
                       GridView.count(
@@ -574,6 +632,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                         }).toList(),
                       ),
 
+                      ],
                       const SizedBox(height: 18),
 
                       // ── 가격 안내 ──────────────────
@@ -805,7 +864,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                                     color: s.cardColor,
                                     borderRadius: BorderRadius.circular(12),
                                     image: s.imageUrl != null
-                                      ? DecorationImage(image: NetworkImage(s.imageUrl!), fit: BoxFit.cover)
+                                      ? DecorationImage(image: appImageProvider(s.imageUrl!), fit: BoxFit.cover)
                                       : null,
                                   ),
                                   child: s.imageUrl == null ? Center(child: Icon(s.icon, color: s.tagColor, size: 24)) : null,
@@ -904,6 +963,47 @@ if (h.contains('주차')) { // 👈 중괄호 추가
       ),
       ), // Scaffold
     ); // PopScope
+  }
+
+  Widget _buildOptionCard(ServiceOptionData o) {
+    final unit = priceUnitOf(widget.item.category);
+    return GestureDetector(
+      onTap: () => _openOption(o),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+        child: Row(
+          children: [
+            Container(
+              width: 64, height: 64,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(color: widget.item.cardColor, borderRadius: BorderRadius.circular(10)),
+              child: o.imageUrl != null ? AppImage(o.imageUrl!) : Icon(widget.item.icon, size: 26, color: widget.item.tagColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                  const SizedBox(height: 2),
+                  Text(
+                    [if (o.baseCapacity != null) '기준 ${o.baseCapacity}명', '최대 ${o.capacity}명', ...o.amenities.take(2)].join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('₩${formatWon(o.price)}${unit.isEmpty ? '' : ' / $unit'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.light),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildReviewCard(ReviewItem review, Color accentColor) {

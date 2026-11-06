@@ -1,0 +1,96 @@
+// 백엔드 응답 형식 검사 — docs/frontend-handoff-2026-11.md의 예시 JSON을 그대로 넣어 파싱을 확인한다.
+// 서버가 꺼져 있어도 형식이 어긋나는 것을 잡기 위한 테스트.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/models/models.dart';
+import 'package:space_hub/services/api_service.dart';
+
+void main() {
+  final serviceJson = <String, dynamic>{
+    'serviceId': 12,
+    'hostId': 7,
+    'hostName': '홍길동',
+    'title': '가평 숲속 펜션',
+    'description': '설명',
+    'region': '경기 가평',
+    'category': 'PENSION',
+    'imageUrl': 'https://x/a.png',
+    'images': [
+      {'imageId': 31, 'url': 'https://x/a.png', 'sortOrder': 0},
+      {'imageId': 32, 'url': 'https://x/b.png', 'sortOrder': 1},
+    ],
+    'options': [
+      {
+        'optionId': 5, 'name': '큰방 (복층)', 'description': '...', 'price': 250000, 'capacity': 20,
+        'baseCapacity': 12, 'amenities': ['바비큐', '주차'],
+        'imageUrl': 'https://x/c.png',
+        'images': [{'imageId': 51, 'url': 'https://x/c.png', 'sortOrder': 0}],
+      },
+      {'optionId': 6, 'name': '작은방', 'description': null, 'price': 100000, 'capacity': 6, 'baseCapacity': null, 'amenities': <String>[], 'imageUrl': null, 'images': <dynamic>[]},
+    ],
+    'averageRating': 4.6,
+  };
+
+  test('서비스 응답: 사진 목록·옵션 필드를 읽는다', () {
+    final s = ApiService.serviceFromJson(serviceJson, const []);
+    expect(s.id, '12');
+    expect(s.images.map((i) => i.id), ['31', '32']);
+    expect(s.imageUrl, 'https://x/a.png');
+    expect(s.options.first.baseCapacity, 12);
+    expect(s.options.first.amenities, ['바비큐', '주차']);
+    expect(s.options.first.images.single.id, '51');
+    expect(s.options.last.baseCapacity, isNull);
+    expect(s.options.last.images, isEmpty);
+    expect(s.price, '₩100,000~');
+    expect(s.highlights, ['바비큐', '주차']);
+  });
+
+  test('평점은 호스트 전체 averageRating이 아니라 서비스 리뷰로 계산한다', () {
+    final empty = ApiService.serviceFromJson(serviceJson, const []);
+    expect(empty.score, '0.0');
+    expect(empty.reviewCount, '0');
+
+    final reviews = [
+      ApiService.reviewFromJson({'reviewId': 1, 'guestName': '가', 'rating': 5, 'content': '좋아요', 'createdAt': '2026-11-01T10:00:00'}),
+      ApiService.reviewFromJson({'reviewId': 2, 'guestName': '나', 'rating': 4, 'content': null, 'createdAt': '2026-11-02T10:00:00'}),
+    ];
+    final s = ApiService.serviceFromJson(serviceJson, reviews);
+    expect(s.score, '4.5');
+    expect(s.reviewCount, '2');
+    expect(reviews.first.date, '2026.11.01');
+  });
+
+  test('옵션 상세 응답: 가격 단위·예약된 기간·다른 옵션을 읽는다', () {
+    final d = ApiService.optionDetailFromJson({
+      'optionId': 5, 'name': '큰방 (복층)', 'description': '...',
+      'price': 250000, 'priceUnit': '1박', 'capacity': 20, 'baseCapacity': 12,
+      'amenities': ['바비큐', '주차'],
+      'imageUrl': '...', 'images': [{'imageId': 51, 'url': '...', 'sortOrder': 0}],
+      'service': {'serviceId': 12, 'title': '...', 'category': 'PENSION', 'categoryLabel': '펜션'},
+      'bookedPeriods': [{'startDate': '2026-12-20', 'endDate': '2026-12-21'}],
+      'otherOptions': [{'optionId': 6, 'name': '작은방', 'price': 300000, 'capacity': 6, 'imageUrl': '...'}],
+    });
+    expect(d.priceUnit, '1박');
+    expect(d.option.baseCapacity, 12);
+    expect(d.otherOptions.single.id, '6');
+    expect(d.isBooked(DateTime(2026, 12, 20)), isTrue);
+    expect(d.isBooked(DateTime(2026, 12, 21, 15, 30)), isTrue); // 시각이 있어도 날짜로 비교
+    expect(d.isBooked(DateTime(2026, 12, 22)), isFalse); // 퇴실일은 비어 있다
+    expect(d.isBooked(DateTime(2026, 12, 19)), isFalse);
+  });
+
+  test('알림 응답: 이동 대상을 읽고, 없으면 null', () {
+    final n = ApiService.notifFromServer({'notificationId': 31, 'type': 'QUOTE_RECEIVED', 'message': 'm', 'isRead': false, 'createdAt': '2026-11-03T14:20:00', 'targetType': 'POST', 'targetId': 3});
+    expect(n.targetType, 'POST');
+    expect(n.targetId, '3');
+    final old = ApiService.notifFromServer({'notificationId': 1, 'type': 'AI_PICK_REQUEST', 'message': 'm', 'isRead': true, 'createdAt': '2026-11-03T14:20:00', 'targetType': null, 'targetId': null});
+    expect(old.targetId, isNull);
+  });
+
+  test('가격 단위는 백엔드 priceUnit과 같은 기준', () {
+    expect(priceUnitOf('펜션'), '1박');
+    expect(priceUnitOf('전세버스'), '1대');
+    expect(priceUnitOf('식당'), '1인');
+    expect(priceUnitOf('워크숍'), '1일');
+    expect(priceUnitOf('파티룸'), '1일');
+  });
+}

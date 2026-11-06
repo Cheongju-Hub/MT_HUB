@@ -49,14 +49,26 @@ class ApiService {
   static final List<ServiceItem> _mockServices = [
     ServiceItem(
       id: 'svc-1', title: '가평 숲속 독채 펜션', location: '경기 가평',
-      price: '₩250,000~', score: '4.9', reviewCount: '128',
+      price: '₩150,000~', score: '4.7', reviewCount: '3',
       tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
       hostName: '숲속스테이', hostBadge: '인증 호스트',
       description: '단체 모임에 적합한 넓은 독채 숙소입니다.',
       highlights: const ['최대 20명', '바비큐 시설', '주차 가능'],
-      reviews: const [], options: const [
-        ServiceOptionData(id: 'opt-1', name: '독채 1박', price: 250000, capacity: 20),
+      reviews: const [
+        ReviewItem(id: '3', name: '김서연', date: '2026.10.24', rating: 5, comment: '동아리 MT로 다녀왔는데 넓고 깨끗했어요. 바비큐장도 바로 앞이라 편했습니다.'),
+        ReviewItem(id: '2', name: '이도윤', date: '2026.10.11', rating: 4, comment: '주차 공간이 넉넉해서 좋았어요. 저녁에는 조금 추웠습니다.'),
+        ReviewItem(id: '1', name: '박지호', date: '2026.09.27', rating: 5, comment: '사장님이 친절하시고 인원 추가도 잘 맞춰 주셨어요.'),
+      ],
+      options: const [
+        ServiceOptionData(
+          id: 'opt-1', name: '독채 전체 (복층)', description: '거실과 침실 3개, 바비큐 테라스를 함께 쓰는 독채입니다.',
+          price: 250000, capacity: 20, baseCapacity: 12, amenities: ['바비큐', '주차', '와이파이', '취사 가능', '노래방'],
+        ),
+        ServiceOptionData(
+          id: 'opt-1b', name: '별채 (소규모)', description: '10명 이하 소규모 모임에 맞는 별채입니다.',
+          price: 150000, capacity: 10, baseCapacity: 6, amenities: ['주차', '와이파이', '취사 가능'],
+        ),
       ],
     ),
     ServiceItem(
@@ -859,52 +871,65 @@ class ApiService {
     }
   }
 
+  static List<ImageItem> imagesFromJson(dynamic images) =>
+      (images as List<dynamic>? ?? []).map((i) {
+        final im = i as Map<String, dynamic>;
+        return ImageItem(id: '${im['imageId']}', url: im['url'] as String);
+      }).toList();
+
+  static ServiceOptionData optionFromJson(Map<String, dynamic> om) => ServiceOptionData(
+    id: '${om['optionId']}',
+    name: om['name'] as String,
+    description: om['description'] as String?,
+    price: om['price'] as int,
+    capacity: om['capacity'] as int? ?? 1,
+    baseCapacity: om['baseCapacity'] as int?,
+    amenities: (om['amenities'] as List<dynamic>? ?? []).cast<String>(),
+    imageUrl: om['imageUrl'] as String?,
+    images: imagesFromJson(om['images']),
+  );
+
+  static ReviewItem reviewFromJson(Map<String, dynamic> rm) => ReviewItem(
+    id: '${rm['reviewId']}',
+    name: rm['guestName'] as String,
+    date: _formatDate(rm['createdAt'] as String),
+    rating: (rm['rating'] as num).toDouble(),
+    comment: rm['content'] as String? ?? '',
+  );
+
   static Future<ServiceItem> _toServiceItem(Map<String, dynamic> m) async {
+    List<ReviewItem> reviews = [];
+    try {
+      // 서비스별 리뷰 — 호스트 전체 리뷰(/reviews/host)는 다른 서비스 리뷰가 섞인다
+      final reviewList = await _request('GET', '/reviews/service/${m['serviceId']}') as List<dynamic>;
+      reviews = reviewList.map((r) => reviewFromJson(r as Map<String, dynamic>)).toList();
+    } catch (_) {
+      // 리뷰 조회 실패해도 서비스 자체는 표시
+    }
+    return serviceFromJson(m, reviews);
+  }
+
+  /// 서비스 응답 + 그 서비스의 리뷰 → ServiceItem
+  static ServiceItem serviceFromJson(Map<String, dynamic> m, List<ReviewItem> reviews) {
     final hostId = m['hostId'] as int;
     final category = m['category'] as String? ?? 'ETC';
     final style = _categoryStyle(category);
 
-    final options = (m['options'] as List<dynamic>? ?? []).map((o) {
-      final om = o as Map<String, dynamic>;
-      return ServiceOptionData(
-        id: '${om['optionId']}',
-        name: om['name'] as String,
-        description: om['description'] as String?,
-        price: om['price'] as int,
-        capacity: om['capacity'] as int? ?? 1,
-        imageUrl: om['imageUrl'] as String?,
-      );
-    }).toList();
+    final options = (m['options'] as List<dynamic>? ?? []).map((o) => optionFromJson(o as Map<String, dynamic>)).toList();
     final prices = options.map((o) => o.price).toList();
     final priceLabel = prices.isEmpty
         ? '가격 문의'
         : '₩${_formatWon(prices.reduce((a, b) => a < b ? a : b))}${prices.length > 1 ? '~' : ''}';
 
-    List<ReviewItem> reviews = [];
-    try {
-      final reviewList = await _request('GET', '/reviews/host/$hostId') as List<dynamic>;
-      reviews = reviewList.map((r) {
-        final rm = r as Map<String, dynamic>;
-        return ReviewItem(
-          id: '${rm['reviewId']}',
-          name: rm['guestName'] as String,
-          date: _formatDate(rm['createdAt'] as String),
-          rating: (rm['rating'] as num).toDouble(),
-          comment: rm['content'] as String? ?? '',
-        );
-      }).toList();
-    } catch (_) {
-      // 리뷰 조회 실패해도 서비스 자체는 표시
-    }
-
-    final avgRating = m['averageRating'] as num?;
+    // 응답의 averageRating은 호스트 전체 기준이라, 화면의 리뷰 목록과 맞게 서비스 리뷰로 계산한다
+    final avg = reviews.isEmpty ? 0.0 : reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
 
     return ServiceItem(
       id: '${m['serviceId']}',
       title: m['title'] as String,
       location: m['region'] as String? ?? '',
       price: priceLabel,
-      score: avgRating != null ? avgRating.toStringAsFixed(1) : '0.0',
+      score: avg.toStringAsFixed(1),
       reviewCount: '${reviews.length}',
       tag: '',
       tagColor: style.$1,
@@ -915,11 +940,12 @@ class ApiService {
       hostName: m['hostName'] as String,
       hostBadge: '호스트',
       description: m['description'] as String? ?? '',
-      highlights: options.map((o) => '${o.name} · ₩${_formatWon(o.price)}').toList(),
+      highlights: options.expand((o) => o.amenities).toSet().take(6).toList(), // 옵션들의 편의시설을 대표 특징으로
       reviews: reviews,
       options: options,
       hostId: hostId,
       imageUrl: m['imageUrl'] as String?,
+      images: imagesFromJson(m['images']),
     );
   }
 
@@ -930,13 +956,85 @@ class ApiService {
     return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
   }
 
-  /// 서비스 등록 — categoryLabel: '숙소'/'버스'/'장비'/'기타' — 성공 시 새 serviceId 반환
+  // ── Mock 모드: 서비스·옵션·사진을 메모리에서 바꾼다 (전시회 백업 APK에서 호스트 화면도 시연할 수 있게)
+  static int _mockSeq = 100;
+  static String _mockId(String prefix) => '$prefix-${_mockSeq++}';
+
+  static ServiceItem _mockService(String serviceId) =>
+      _mockServices.firstWhere((s) => s.id == serviceId, orElse: () => throw ApiException('서비스를 찾을 수 없어요'));
+
+  static void _mockPut(ServiceItem next) {
+    final i = _mockServices.indexWhere((s) => s.id == next.id);
+    if (i >= 0) _mockServices[i] = next;
+  }
+
+  static ServiceOptionData _mockOption(String serviceId, String optionId) =>
+      _mockService(serviceId).options.firstWhere((o) => o.id == optionId, orElse: () => throw ApiException('옵션을 찾을 수 없어요'));
+
+  static void _mockPutOption(String serviceId, ServiceOptionData next) {
+    final s = _mockService(serviceId);
+    final options = s.options.map((o) => o.id == next.id ? next : o).toList();
+    _mockPut(s.copyWith(options: options, price: _priceLabel(options)));
+  }
+
+  static String _priceLabel(List<ServiceOptionData> options) {
+    if (options.isEmpty) return '가격 문의';
+    final low = options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+    return '₩${_formatWon(low)}${options.length > 1 ? '~' : ''}';
+  }
+
+  /// 사진 파일 → Mock용 data URI (서버 없이도 화면에 보이게)
+  static Future<List<ImageItem>> _mockImages(List<XFile> files) async {
+    final out = <ImageItem>[];
+    for (final f in files) {
+      final bytes = await f.readAsBytes();
+      out.add(ImageItem(id: _mockId('img'), url: Uri.dataFromBytes(bytes, mimeType: 'image/jpeg').toString()));
+    }
+    return out;
+  }
+
+  static const maxImages = 10; // 서비스·옵션 각각 최대 장수 (백엔드 규칙과 같음)
+
+  /// 옵션 상세 페이지 — 사진·편의시설·이미 예약된 기간·다른 옵션을 한 번에 받는다
+  static Future<OptionDetail> fetchOptionDetail(String serviceId, String optionId) async {
+    if (isMockMode) {
+      final s = _mockService(serviceId);
+      return OptionDetail(
+        option: _mockOption(serviceId, optionId),
+        priceUnit: priceUnitOf(s.category),
+        otherOptions: s.options.where((o) => o.id != optionId).toList(),
+      );
+    }
+    return optionDetailFromJson(await _request('GET', '/services/$serviceId/options/$optionId') as Map<String, dynamic>);
+  }
+
+  static OptionDetail optionDetailFromJson(Map<String, dynamic> m) => OptionDetail(
+    option: optionFromJson(m),
+    priceUnit: m['priceUnit'] as String? ?? '',
+    bookedPeriods: (m['bookedPeriods'] as List<dynamic>? ?? []).map((p) {
+      final pm = p as Map<String, dynamic>;
+      return DateTimeRange(start: DateTime.parse(pm['startDate'] as String), end: DateTime.parse(pm['endDate'] as String));
+    }).toList(),
+    otherOptions: (m['otherOptions'] as List<dynamic>? ?? []).map((o) => optionFromJson(o as Map<String, dynamic>)).toList(),
+  );
+
+  /// 서비스 등록 — 성공 시 새 serviceId 반환
   static Future<String?> createService({
     required String title,
     required String description,
     required String region,
     required String categoryLabel,
   }) async {
+    if (isMockMode) {
+      final style = _categoryStyle(_categoryToBackend[categoryLabel] ?? 'PARTY_ROOM');
+      final id = _mockId('svc');
+      _mockServices.insert(0, ServiceItem(
+        id: id, title: title, location: region, price: '가격 문의', score: '0.0', reviewCount: '0', tag: '',
+        tagColor: style.$1, cardColor: style.$2, icon: style.$3, category: categoryLabel, chips: const [],
+        hostName: UserSession.instance.name, hostBadge: '호스트', description: description, highlights: const [], reviews: const [],
+      ));
+      return id;
+    }
     try {
       final data = await _request('POST', '/services', body: {
         'title': title,
@@ -957,6 +1055,10 @@ class ApiService {
     required String region,
     required String categoryLabel,
   }) async {
+    if (isMockMode) {
+      _mockPut(_mockService(serviceId).copyWith(title: title, description: description, location: region, category: categoryLabel));
+      return true;
+    }
     try {
       await _request('PATCH', '/services/$serviceId', body: {
         'title': title,
@@ -971,6 +1073,10 @@ class ApiService {
   }
 
   static Future<bool> deleteService(String serviceId) async {
+    if (isMockMode) {
+      _mockServices.removeWhere((s) => s.id == serviceId);
+      return true;
+    }
     try {
       await _request('DELETE', '/services/$serviceId');
       return true;
@@ -979,28 +1085,68 @@ class ApiService {
     }
   }
 
-  /// 옵션 추가 — 성공 시 새 optionId 반환
-  static Future<String?> addServiceOption({
+  /// 옵션 추가 — 새 optionId 반환. 실패하면 ApiException (서버 메시지를 그대로 보여주면 된다)
+  static Future<String> addServiceOption({
     required String serviceId,
     required String name,
     required String description,
     required int price,
     required int capacity,
+    int? baseCapacity,
+    List<String> amenities = const [],
   }) async {
-    try {
-      final data = await _request('POST', '/services/$serviceId/options', body: {
-        'name': name,
-        'description': description,
-        'price': price,
-        'capacity': capacity,
-      }) as Map<String, dynamic>;
-      return data['optionId'].toString();
-    } catch (_) {
-      return null;
+    if (isMockMode) {
+      final s = _mockService(serviceId);
+      final option = ServiceOptionData(id: _mockId('opt'), name: name, description: description, price: price, capacity: capacity, baseCapacity: baseCapacity, amenities: amenities);
+      final options = [...s.options, option];
+      _mockPut(s.copyWith(options: options, price: _priceLabel(options)));
+      return option.id;
     }
+    final data = await _request('POST', '/services/$serviceId/options', body: {
+      'name': name,
+      'description': description,
+      'price': price,
+      'capacity': capacity,
+      'baseCapacity': baseCapacity,
+      'amenities': amenities,
+    }) as Map<String, dynamic>;
+    return data['optionId'].toString();
+  }
+
+  /// 옵션 수정 — 모든 값을 새 값으로 바꾼다(사진은 그대로). 실패하면 ApiException.
+  /// 끝나지 않은 예약이 있으면 가격을 바꿀 수 없고(409), 그 안내가 예외 메시지로 온다.
+  static Future<void> updateServiceOption({
+    required String serviceId,
+    required String optionId,
+    required String name,
+    required String description,
+    required int price,
+    required int capacity,
+    int? baseCapacity,
+    List<String> amenities = const [],
+  }) async {
+    if (isMockMode) {
+      final o = _mockOption(serviceId, optionId);
+      _mockPutOption(serviceId, ServiceOptionData(id: o.id, name: name, description: description, price: price, capacity: capacity, baseCapacity: baseCapacity, amenities: amenities, imageUrl: o.imageUrl, images: o.images));
+      return;
+    }
+    await _request('PATCH', '/services/$serviceId/options/$optionId', body: {
+      'name': name,
+      'description': description,
+      'price': price,
+      'capacity': capacity,
+      'baseCapacity': baseCapacity,
+      'amenities': amenities,
+    });
   }
 
   static Future<bool> deleteServiceOption({required String serviceId, required String optionId}) async {
+    if (isMockMode) {
+      final s = _mockService(serviceId);
+      final options = s.options.where((o) => o.id != optionId).toList();
+      _mockPut(s.copyWith(options: options, price: _priceLabel(options)));
+      return true;
+    }
     try {
       await _request('DELETE', '/services/$serviceId/options/$optionId');
       return true;
@@ -1009,45 +1155,101 @@ class ApiService {
     }
   }
 
-  /// 멀티파트 이미지 업로드 공통 헬퍼 — 실패 시 예외를 던져 호출부가 메시지를 보여줄 수 있게 함
-  static Future<void> _uploadImage(String path, XFile file, {bool retried = false}) async {
+  /// 사진 여러 장 업로드 공통 — 파트 이름은 images. 응답(서비스 또는 옵션 전체)을 돌려준다.
+  /// 실패하면 ApiException. 하나라도 형식이 맞지 않으면 서버가 한 장도 저장하지 않는다.
+  static Future<Map<String, dynamic>> _uploadImages(String path, List<XFile> files, {bool retried = false}) async {
     await _ensureFreshToken();
-    final uri = Uri.parse('$_base$path');
-    final request = http.MultipartRequest('POST', uri);
+    final request = http.MultipartRequest('POST', Uri.parse('$_base$path'));
     final token = UserSession.instance.token;
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
-    final bytes = await file.readAsBytes();
-    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: file.name));
+    for (final file in files) {
+      request.files.add(http.MultipartFile.fromBytes('images', await file.readAsBytes(), filename: file.name));
+    }
 
-    final streamed = await request.send();
-    final res = await http.Response.fromStream(streamed);
+    final res = await http.Response.fromStream(await request.send());
     if (res.statusCode == 401 && !retried && UserSession.instance.refreshToken != null) {
       if (await _refreshSession() == _RefreshResult.ok) {
-        return _uploadImage(path, file, retried: true);
+        return _uploadImages(path, files, retried: true);
       }
     }
-    final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    // 413은 앞단 프록시가 JSON이 아닌 응답을 줄 수 있다
+    if (res.statusCode == 413) throw ApiException('사진 용량이 너무 커요. 한 장에 10MB 이하로 올려주세요.');
+    final Map<String, dynamic> decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    } on FormatException {
+      throw ApiException('사진 업로드에 실패했어요. 잠시 후 다시 시도해주세요.');
+    }
     if (decoded['success'] != true) {
-      throw ApiException(decoded['message'] as String? ?? '이미지 업로드에 실패했어요');
+      throw ApiException(decoded['message'] as String? ?? '사진 업로드에 실패했어요');
     }
+    return decoded['data'] as Map<String, dynamic>;
   }
 
-  static Future<bool> uploadServiceImage(String serviceId, XFile file) async {
-    try {
-      await _uploadImage('/services/$serviceId/image', file);
-      return true;
-    } catch (_) {
-      return false;
+  /// 서비스 사진 추가 — 바뀐 뒤의 사진 목록을 돌려준다
+  static Future<List<ImageItem>> addServiceImages(String serviceId, List<XFile> files) async {
+    if (isMockMode) {
+      final s = _mockService(serviceId);
+      final images = [...s.images, ...await _mockImages(files)];
+      _mockPut(s.copyWith(images: images));
+      return images;
     }
+    return imagesFromJson((await _uploadImages('/services/$serviceId/images', files))['images']);
   }
 
-  static Future<bool> uploadServiceOptionImage({required String serviceId, required String optionId, required XFile file}) async {
-    try {
-      await _uploadImage('/services/$serviceId/options/$optionId/image', file);
-      return true;
-    } catch (_) {
-      return false;
+  static Future<List<ImageItem>> deleteServiceImage(String serviceId, String imageId) async {
+    if (isMockMode) {
+      final s = _mockService(serviceId);
+      final images = s.images.where((i) => i.id != imageId).toList();
+      _mockPut(s.copyWith(images: images));
+      return images;
     }
+    final data = await _request('DELETE', '/services/$serviceId/images/$imageId') as Map<String, dynamic>;
+    return imagesFromJson(data['images']);
+  }
+
+  /// 사진 순서 변경 — 현재 사진 전부를 원하는 순서로 보낸다. 맨 앞이 대표 사진이 된다
+  static Future<List<ImageItem>> reorderServiceImages(String serviceId, List<ImageItem> ordered) async {
+    if (isMockMode) {
+      _mockPut(_mockService(serviceId).copyWith(images: ordered));
+      return ordered;
+    }
+    final data = await _request('PUT', '/services/$serviceId/images/order', body: {
+      'imageIds': ordered.map((i) => int.parse(i.id)).toList(),
+    }) as Map<String, dynamic>;
+    return imagesFromJson(data['images']);
+  }
+
+  static Future<List<ImageItem>> addOptionImages(String serviceId, String optionId, List<XFile> files) async {
+    if (isMockMode) {
+      final o = _mockOption(serviceId, optionId);
+      final images = [...o.images, ...await _mockImages(files)];
+      _mockPutOption(serviceId, o.withImages(images));
+      return images;
+    }
+    return imagesFromJson((await _uploadImages('/services/$serviceId/options/$optionId/images', files))['images']);
+  }
+
+  static Future<List<ImageItem>> deleteOptionImage(String serviceId, String optionId, String imageId) async {
+    if (isMockMode) {
+      final o = _mockOption(serviceId, optionId);
+      final images = o.images.where((i) => i.id != imageId).toList();
+      _mockPutOption(serviceId, o.withImages(images));
+      return images;
+    }
+    final data = await _request('DELETE', '/services/$serviceId/options/$optionId/images/$imageId') as Map<String, dynamic>;
+    return imagesFromJson(data['images']);
+  }
+
+  static Future<List<ImageItem>> reorderOptionImages(String serviceId, String optionId, List<ImageItem> ordered) async {
+    if (isMockMode) {
+      _mockPutOption(serviceId, _mockOption(serviceId, optionId).withImages(ordered));
+      return ordered;
+    }
+    final data = await _request('PUT', '/services/$serviceId/options/$optionId/images/order', body: {
+      'imageIds': ordered.map((i) => int.parse(i.id)).toList(),
+    }) as Map<String, dynamic>;
+    return imagesFromJson(data['images']);
   }
 
   // ── 찜 ────────────────────────────────────────
@@ -1208,8 +1410,8 @@ class ApiService {
   }
 
   // ── 예약 ──────────────────────────────────────
-  /// 예약 생성 — 성공 시 새 reservationId 반환 (결제 단계로 이어감), 실패 시 null
-  static Future<String?> createReservation({
+  /// 예약 생성 — 새 reservationId 반환 (결제 단계로 이어감). 실패하면 ApiException
+  static Future<String> createReservation({
     required String optionId,
     required DateTime startDate,
     required DateTime endDate,
@@ -1241,17 +1443,13 @@ class ApiService {
       });
       return id;
     }
-    try {
-      final data = await _request('POST', '/reservations', body: {
-        'optionId': int.parse(optionId),
-        'startDate': _isoDate(startDate),
-        'endDate': _isoDate(endDate),
-        'headcount': headcount,
-      }) as Map<String, dynamic>;
-      return '${data['reservationId']}';
-    } catch (_) {
-      return null;
-    }
+    final data = await _request('POST', '/reservations', body: {
+      'optionId': int.parse(optionId),
+      'startDate': _isoDate(startDate),
+      'endDate': _isoDate(endDate),
+      'headcount': headcount,
+    }) as Map<String, dynamic>;
+    return '${data['reservationId']}';
   }
 
   // ── 결제 ──────────────────────────────────────

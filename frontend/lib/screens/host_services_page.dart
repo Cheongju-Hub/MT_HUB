@@ -5,9 +5,12 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
+import '../widgets/photo_widgets.dart';
 import 'service_detail_page.dart';
 
 const _kCategoryLabels = ['펜션', '식당', '전세버스', '워크숍', '파티룸'];
+const _amenitySuggestions = ['바비큐', '주차', '와이파이', '취사 가능', '노래방', '빔프로젝터'];
+const _maxAmenities = 20; // 백엔드 규칙과 같음
 
 class HostServicesPage extends StatefulWidget {
   final VoidCallback onBack;
@@ -21,6 +24,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
   bool _loading = true;
   bool _loadError = false;
   final ImagePicker _picker = ImagePicker();
+  final Set<String> _photoBusy = {}; // 사진 업로드·삭제 중인 서비스
 
   @override
   void initState() {
@@ -51,38 +55,57 @@ class _HostServicesPageState extends State<HostServicesPage> {
     ));
   }
 
-  Future<void> _pickAndUploadServiceImage(ServiceItem s) async {
-    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (file == null) return;
-    final ok = await ApiService.uploadServiceImage(s.id, file);
+  void _snack(String message, {Color color = AppColors.orange}) {
     if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('이미지 업로드에 실패했어요'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.orange,
-        duration: Duration(seconds: 2),
-      ));
-      return;
-    }
-    await _load();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: color,
+      duration: const Duration(seconds: 3),
+    ));
   }
 
-  Future<void> _pickAndUploadOptionImage(ServiceItem s, ServiceOptionData o) async {
-    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (file == null) return;
-    final ok = await ApiService.uploadServiceOptionImage(serviceId: s.id, optionId: o.id, file: file);
-    if (!mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('이미지 업로드에 실패했어요'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.orange,
-        duration: Duration(seconds: 2),
-      ));
-      return;
+  /// 서버가 준 안내는 그대로, 네트워크 오류 등은 일반 문구로
+  String _messageOf(Object e, String fallback) => e is ApiException ? e.message : fallback;
+
+  /// 갤러리에서 여러 장 고른다 — 남은 장수까지만
+  Future<List<XFile>> _pickImages(int remaining) async {
+    if (remaining <= 0) {
+      _snack('사진은 최대 ${ApiService.maxImages}장까지 올릴 수 있어요');
+      return [];
     }
-    await _load();
+    // pickMultiImage의 limit은 2 이상이어야 한다
+    final files = remaining == 1
+        ? [?await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85)]
+        : await _picker.pickMultiImage(imageQuality: 85, limit: remaining);
+    if (files.length > remaining) {
+      _snack('최대 ${ApiService.maxImages}장까지라 앞의 $remaining장만 올릴게요');
+      return files.take(remaining).toList();
+    }
+    return files;
+  }
+
+  /// 서비스 사진을 바꾸는 공통 흐름 — 서버가 돌려준 목록으로 카드만 갱신한다
+  Future<void> _runServicePhotoOp(ServiceItem s, Future<List<ImageItem>> Function() op) async {
+    setState(() => _photoBusy.add(s.id));
+    try {
+      final images = await op();
+      if (!mounted) return;
+      setState(() {
+        final i = _services.indexWhere((e) => e.id == s.id);
+        if (i >= 0) _services[i] = _services[i].copyWith(images: images);
+      });
+    } catch (e) {
+      _snack(_messageOf(e, '사진을 저장하지 못했어요. 다시 시도해주세요'));
+    } finally {
+      if (mounted) setState(() => _photoBusy.remove(s.id));
+    }
+  }
+
+  Future<void> _addServicePhotos(ServiceItem s) async {
+    final files = await _pickImages(ApiService.maxImages - s.images.length);
+    if (files.isEmpty) return;
+    await _runServicePhotoOp(s, () => ApiService.addServiceImages(s.id, files));
   }
 
   @override
@@ -187,27 +210,11 @@ class _HostServicesPageState extends State<HostServicesPage> {
           children: [
             Row(
               children: [
-                GestureDetector(
-                  onTap: () => _pickAndUploadServiceImage(s),
-                  child: Container(
-                    width: 48, height: 48,
-                    decoration: BoxDecoration(
-                      color: s.cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                      image: s.imageUrl != null ? DecorationImage(image: NetworkImage(s.imageUrl!), fit: BoxFit.cover) : null,
-                    ),
-                    child: s.imageUrl == null
-                      ? Icon(s.icon, color: s.tagColor, size: 22)
-                      : Align(
-                          alignment: Alignment.bottomRight,
-                          child: Container(
-                            margin: const EdgeInsets.all(2),
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.edit, color: Colors.white, size: 10),
-                          ),
-                        ),
-                  ),
+                Container(
+                  width: 48, height: 48,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(color: s.cardColor, borderRadius: BorderRadius.circular(12)),
+                  child: s.imageUrl != null ? AppImage(s.imageUrl!) : Icon(s.icon, color: s.tagColor, size: 22),
                 ),
                 const SizedBox(width: 10),
                 // ✅ 제목 영역 탭 → 게스트에게 보이는 서비스 상세 페이지
@@ -247,6 +254,15 @@ class _HostServicesPageState extends State<HostServicesPage> {
               Text(s.description, style: const TextStyle(fontSize: 12, color: AppColors.mid, height: 1.5)),
             ],
             const SizedBox(height: 12),
+            PhotoStrip(
+              images: s.images,
+              maxCount: ApiService.maxImages,
+              busy: _photoBusy.contains(s.id),
+              onAdd: () => _addServicePhotos(s),
+              onDelete: (image) => _runServicePhotoOp(s, () => ApiService.deleteServiceImage(s.id, image.id)),
+              onReorder: (ordered) => _runServicePhotoOp(s, () => ApiService.reorderServiceImages(s.id, ordered)),
+            ),
+            const SizedBox(height: 12),
             const Divider(height: 1, color: AppColors.border),
             const SizedBox(height: 12),
             Row(
@@ -269,31 +285,42 @@ class _HostServicesPageState extends State<HostServicesPage> {
             if (s.options.isEmpty)
               const Text('등록된 옵션이 없어요', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600))
             else
-              ...s.options.map((o) => Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => _pickAndUploadOptionImage(s, o),
-                      child: Container(
-                        width: 28, height: 28,
-                        decoration: BoxDecoration(
-                          color: AppColors.bg,
-                          borderRadius: BorderRadius.circular(8),
-                          image: o.imageUrl != null ? DecorationImage(image: NetworkImage(o.imageUrl!), fit: BoxFit.cover) : null,
-                        ),
-                        child: o.imageUrl == null ? const Icon(Icons.add_photo_alternate_outlined, size: 14, color: AppColors.light) : null,
+              ...s.options.map((o) => InkWell(
+                onTap: () => _showOptionForm(s, existing: o),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40, height: 40,
+                        clipBehavior: Clip.antiAlias,
+                        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(10)),
+                        child: o.imageUrl != null ? AppImage(o.imageUrl!) : const Icon(Icons.image_outlined, size: 18, color: AppColors.light),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text('${o.name} · ₩${formatWon(o.price)} · 최대 ${o.capacity}명', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.dark)),
-                    ),
-                    GestureDetector(
-                      onTap: () => _confirmDeleteOption(s, o),
-                      child: const Icon(Icons.close_rounded, size: 16, color: AppColors.light),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(o.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                            const SizedBox(height: 1),
+                            Text(
+                              ['₩${formatWon(o.price)}', if (o.baseCapacity != null) '기준 ${o.baseCapacity}명', '최대 ${o.capacity}명', if (o.images.isNotEmpty) '사진 ${o.images.length}장'].join(' · '),
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.edit_outlined, size: 15, color: AppColors.light),
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: () => _confirmDeleteOption(s, o),
+                        child: const Icon(Icons.close_rounded, size: 17, color: AppColors.light),
+                      ),
+                    ],
+                  ),
                 ),
               )),
           ],
@@ -381,8 +408,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
     String category = existing?.category ?? _kCategoryLabels.first;
     bool submitting = false;
     String? error;
-    XFile? pickedImage;
-    Uint8List? pickedBytes;
+    final picked = <_PickedPhoto>[]; // 새 서비스 사진 — 등록 후 한 번에 올린다 (수정은 카드의 사진 칸에서)
 
     showModalBottomSheet(
       context: context,
@@ -403,47 +429,10 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 const SizedBox(height: 20),
                 Text(existing == null ? '새 서비스 등록' : '서비스 수정', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
                 const SizedBox(height: 18),
-                const Text('사진', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () async {
-                    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                    if (file == null) return;
-                    final bytes = await file.readAsBytes();
-                    setSheetState(() { pickedImage = file; pickedBytes = bytes; });
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    height: 120,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.bg,
-                      borderRadius: BorderRadius.circular(14),
-                      image: pickedBytes != null
-                        ? DecorationImage(image: MemoryImage(pickedBytes!), fit: BoxFit.cover)
-                        : (existing?.imageUrl != null ? DecorationImage(image: NetworkImage(existing!.imageUrl!), fit: BoxFit.cover) : null),
-                    ),
-                    child: (pickedBytes == null && existing?.imageUrl == null)
-                      ? const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add_photo_alternate_outlined, size: 28, color: AppColors.light),
-                            SizedBox(height: 6),
-                            Text('사진 추가', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w700)),
-                          ],
-                        )
-                      : Align(
-                          alignment: Alignment.bottomRight,
-                          child: Container(
-                            margin: const EdgeInsets.all(8),
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.edit, color: Colors.white, size: 14),
-                          ),
-                        ),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                if (existing == null) ...[
+                  _buildNewPhotos(picked, setSheetState),
+                  const SizedBox(height: 14),
+                ],
                 const Text('카테고리', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
                 const SizedBox(height: 8),
                 Wrap(
@@ -528,19 +517,23 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             setSheetState(() { submitting = false; error = '저장에 실패했어요. 다시 시도해주세요'; });
                             return;
                           }
-                          if (pickedImage != null) {
-                            await ApiService.uploadServiceImage(serviceId, pickedImage!);
+                          // 서비스는 이미 저장됐으니, 사진이 실패해도 폼을 닫고 이유만 알려준다
+                          String? photoError;
+                          if (picked.isNotEmpty) {
+                            try {
+                              await ApiService.addServiceImages(serviceId, picked.map((p) => p.file).toList());
+                            } catch (e) {
+                              photoError = _messageOf(e, '사진을 올리지 못했어요');
+                            }
                           }
                           if (!sheetCtx.mounted) return;
                           Navigator.pop(sheetCtx);
                           await _load();
-                          if (!mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text(existing == null ? '서비스를 등록했어요' : '서비스를 수정했어요'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: AppColors.successGreen,
-                            duration: const Duration(seconds: 2),
-                          ));
+                          if (photoError != null) {
+                            _snack('서비스는 등록했지만 사진은 올리지 못했어요. $photoError');
+                          } else {
+                            _snack(existing == null ? '서비스를 등록했어요' : '서비스를 수정했어요', color: AppColors.successGreen);
+                          }
                         },
                         style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                         child: submitting
@@ -559,25 +552,133 @@ class _HostServicesPageState extends State<HostServicesPage> {
     );
   }
 
-  // ── 옵션 추가 폼 ─────────────────────────────────
-  void _showOptionForm(ServiceItem s) {
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final priceCtrl = TextEditingController();
-    final capacityCtrl = TextEditingController();
+  // ── 새로 고른 사진 미리보기 (아직 서버에 올리기 전) ──────────
+  Widget _buildNewPhotos(List<_PickedPhoto> picked, StateSetter setSheetState) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('사진 ${picked.length}/${ApiService.maxImages}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 72,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              if (picked.length < ApiService.maxImages)
+                GestureDetector(
+                  onTap: () async {
+                    final files = await _pickImages(ApiService.maxImages - picked.length);
+                    final added = <_PickedPhoto>[];
+                    for (final f in files) {
+                      added.add(_PickedPhoto(f, await f.readAsBytes()));
+                    }
+                    setSheetState(() => picked.addAll(added));
+                  },
+                  child: Container(
+                    width: 72,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border, width: 1.5)),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.add_photo_alternate_outlined, size: 22, color: AppColors.mid),
+                        SizedBox(height: 2),
+                        Text('사진 추가', style: TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ),
+              ...picked.map((p) => Container(
+                width: 72,
+                margin: const EdgeInsets.only(right: 8),
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(p.bytes, fit: BoxFit.cover))),
+                    Positioned(
+                      right: 2, top: 2,
+                      child: GestureDetector(
+                        onTap: () => setSheetState(() => picked.remove(p)),
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                          child: const Icon(Icons.close_rounded, size: 12, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _fieldDecoration(String hint, {String? suffix, EdgeInsets? padding}) => InputDecoration(
+    hintText: hint,
+    suffixText: suffix,
+    filled: true, fillColor: AppColors.bg,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+    contentPadding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+  );
+
+  Widget _fieldLabel(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+  );
+
+  // ── 옵션 추가·수정 폼 ─────────────────────────────
+  void _showOptionForm(ServiceItem s, {ServiceOptionData? existing}) {
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    final descCtrl = TextEditingController(text: existing?.description ?? '');
+    final priceCtrl = TextEditingController(text: existing?.price.toString() ?? '');
+    final capacityCtrl = TextEditingController(text: existing?.capacity.toString() ?? '');
+    final baseCtrl = TextEditingController(text: existing?.baseCapacity?.toString() ?? '');
+    final amenityCtrl = TextEditingController();
+    final amenities = <String>[...?existing?.amenities];
+    final picked = <_PickedPhoto>[]; // 새 옵션 사진 — 등록 후 한 번에 올린다
+    var images = existing?.images ?? const <ImageItem>[]; // 기존 옵션 사진 — 바로 서버에 반영한다
     bool submitting = false;
+    bool photoBusy = false;
     String? error;
-    XFile? pickedImage;
-    Uint8List? pickedBytes;
+
+    void addAmenity(StateSetter setSheetState, String raw) {
+      final value = raw.trim();
+      amenityCtrl.clear();
+      if (value.isEmpty) return;
+      // 서버 규칙과 같게: 최대 20개, 30자, 대소문자 무시 중복 제거
+      if (amenities.length >= _maxAmenities) {
+        setSheetState(() => error = '편의시설은 최대 $_maxAmenities개까지 넣을 수 있어요');
+        return;
+      }
+      if (amenities.any((a) => a.toLowerCase() == value.toLowerCase())) return;
+      setSheetState(() { error = null; amenities.add(value.length > 30 ? value.substring(0, 30) : value); });
+    }
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => StatefulBuilder(
-        builder: (sheetCtx, setSheetState) => Padding(
+        builder: (sheetCtx, setSheetState) {
+          // 기존 옵션 사진 조작 — 서버가 돌려준 목록으로 폼과 카드를 함께 갱신
+          Future<void> photoOp(Future<List<ImageItem>> Function() op) async {
+            setSheetState(() => photoBusy = true);
+            try {
+              final next = await op();
+              if (sheetCtx.mounted) setSheetState(() => images = next);
+            } catch (e) {
+              _snack(_messageOf(e, '사진을 저장하지 못했어요. 다시 시도해주세요'));
+            } finally {
+              if (sheetCtx.mounted) setSheetState(() => photoBusy = false);
+            }
+          }
+
+          return Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
           child: Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.9),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
             child: SingleChildScrollView(
@@ -587,92 +688,110 @@ class _HostServicesPageState extends State<HostServicesPage> {
               children: [
                 Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 20),
-                Text('${s.title} · 옵션 추가', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                Text('${s.title} · ${existing == null ? '옵션 추가' : '옵션 수정'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
                 const SizedBox(height: 18),
-                const Text('사진', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () async {
-                    final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                    if (file == null) return;
-                    final bytes = await file.readAsBytes();
-                    setSheetState(() { pickedImage = file; pickedBytes = bytes; });
-                  },
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.bg,
-                      borderRadius: BorderRadius.circular(14),
-                      image: pickedBytes != null ? DecorationImage(image: MemoryImage(pickedBytes!), fit: BoxFit.cover) : null,
+                if (existing == null)
+                  _buildNewPhotos(picked, setSheetState)
+                else
+                  PhotoStrip(
+                    images: images,
+                    maxCount: ApiService.maxImages,
+                    busy: photoBusy,
+                    onAdd: () async {
+                      final files = await _pickImages(ApiService.maxImages - images.length);
+                      if (files.isEmpty) return;
+                      await photoOp(() => ApiService.addOptionImages(s.id, existing.id, files));
+                    },
+                    onDelete: (image) => photoOp(() => ApiService.deleteOptionImage(s.id, existing.id, image.id)),
+                    onReorder: (ordered) => photoOp(() => ApiService.reorderOptionImages(s.id, existing.id, ordered)),
+                  ),
+                const SizedBox(height: 14),
+                _fieldLabel('옵션명'),
+                TextField(controller: nameCtrl, decoration: _fieldDecoration('예: 큰방 (복층)')),
+                const SizedBox(height: 14),
+                _fieldLabel('가격 (${priceUnitOf(s.category).isEmpty ? '기본' : priceUnitOf(s.category)} 기준)'),
+                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 300000', suffix: '원')),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _fieldLabel('기준 인원 (선택)'),
+                          TextField(controller: baseCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 12', suffix: '명')),
+                        ],
+                      ),
                     ),
-                    child: pickedBytes == null
-                      ? const Icon(Icons.add_photo_alternate_outlined, size: 24, color: AppColors.light)
-                      : Align(
-                          alignment: Alignment.bottomRight,
-                          child: Container(
-                            margin: const EdgeInsets.all(6),
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
-                            child: const Icon(Icons.edit, color: Colors.white, size: 12),
-                          ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _fieldLabel('최대 인원'),
+                          TextField(controller: capacityCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 20', suffix: '명')),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _fieldLabel('편의시설 (선택)'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: amenityCtrl,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (v) => addAmenity(setSheetState, v),
+                        decoration: _fieldDecoration('직접 입력 후 추가'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () => addAmenity(setSheetState, amenityCtrl.text),
+                        style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                        child: const Text('추가', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ...amenities.map((a) => GestureDetector(
+                      onTap: () => setSheetState(() => amenities.remove(a)),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(10, 5, 7, 5),
+                        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(a, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                            const SizedBox(width: 3),
+                            const Icon(Icons.close_rounded, size: 13, color: AppColors.primary),
+                          ],
                         ),
-                  ),
+                      ),
+                    )),
+                    // 자주 쓰는 항목은 눌러서 바로 추가
+                    ..._amenitySuggestions.where((a) => !amenities.contains(a)).map((a) => GestureDetector(
+                      onTap: () => addAmenity(setSheetState, a),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)),
+                        child: Text('+ $a', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                      ),
+                    )),
+                  ],
                 ),
                 const SizedBox(height: 14),
-                const Text('옵션명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: InputDecoration(
-                    hintText: '예: 기본 1박 (최대 20인)',
-                    filled: true, fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('가격', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: '예: 300000',
-                    suffixText: '원',
-                    filled: true, fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('최대 수용 인원', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: capacityCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: '예: 20',
-                    suffixText: '명',
-                    filled: true, fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('설명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    hintText: '포함 내역 등을 적어주세요 (선택)',
-                    filled: true, fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.all(14),
-                  ),
-                ),
+                _fieldLabel('설명'),
+                TextField(controller: descCtrl, maxLines: 3, decoration: _fieldDecoration('포함 내역 등을 적어주세요 (선택)', padding: const EdgeInsets.all(14))),
                 if (error != null) ...[
                   const SizedBox(height: 10),
                   Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
@@ -684,15 +803,17 @@ class _HostServicesPageState extends State<HostServicesPage> {
                       child: OutlinedButton(
                         onPressed: submitting ? null : () => Navigator.pop(sheetCtx),
                         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), side: const BorderSide(color: AppColors.border, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                        child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
+                        child: Text(existing == null ? '취소' : '닫기', style: const TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: submitting ? null : () async {
-                          final price = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'[^\d]'), ''));
-                          final capacity = int.tryParse(capacityCtrl.text.replaceAll(RegExp(r'[^\d]'), ''));
+                        onPressed: submitting || photoBusy ? null : () async {
+                          int? digits(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^\d]'), ''));
+                          final price = digits(priceCtrl);
+                          final capacity = digits(capacityCtrl);
+                          final base = baseCtrl.text.trim().isEmpty ? null : digits(baseCtrl);
                           if (nameCtrl.text.trim().isEmpty) {
                             setSheetState(() => error = '옵션명을 입력해주세요');
                             return;
@@ -702,33 +823,46 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             return;
                           }
                           if (capacity == null || capacity <= 0) {
-                            setSheetState(() => error = '최대 수용 인원을 올바르게 입력해주세요');
+                            setSheetState(() => error = '최대 인원을 올바르게 입력해주세요');
+                            return;
+                          }
+                          if (base != null && (base <= 0 || base > capacity)) {
+                            setSheetState(() => error = '기준 인원은 1명 이상, 최대 인원 이하로 입력해주세요');
                             return;
                           }
                           setSheetState(() { submitting = true; error = null; });
-                          final optionId = await ApiService.addServiceOption(serviceId: s.id, name: nameCtrl.text.trim(), description: descCtrl.text.trim(), price: price, capacity: capacity);
-                          if (optionId == null) {
-                            setSheetState(() { submitting = false; error = '옵션 추가에 실패했어요. 다시 시도해주세요'; });
+                          String? photoError;
+                          try {
+                            if (existing == null) {
+                              final optionId = await ApiService.addServiceOption(serviceId: s.id, name: nameCtrl.text.trim(), description: descCtrl.text.trim(), price: price, capacity: capacity, baseCapacity: base, amenities: amenities);
+                              if (picked.isNotEmpty) {
+                                try {
+                                  await ApiService.addOptionImages(s.id, optionId, picked.map((p) => p.file).toList());
+                                } catch (e) {
+                                  photoError = _messageOf(e, '사진을 올리지 못했어요');
+                                }
+                              }
+                            } else {
+                              await ApiService.updateServiceOption(serviceId: s.id, optionId: existing.id, name: nameCtrl.text.trim(), description: descCtrl.text.trim(), price: price, capacity: capacity, baseCapacity: base, amenities: amenities);
+                            }
+                          } catch (e) {
+                            // 예약이 있는 옵션의 가격 변경처럼, 서버가 준 이유를 폼에 그대로 보여준다
+                            setSheetState(() { submitting = false; error = _messageOf(e, '저장에 실패했어요. 다시 시도해주세요'); });
                             return;
-                          }
-                          if (pickedImage != null) {
-                            await ApiService.uploadServiceOptionImage(serviceId: s.id, optionId: optionId, file: pickedImage!);
                           }
                           if (!sheetCtx.mounted) return;
                           Navigator.pop(sheetCtx);
                           await _load();
-                          if (!mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                            content: Text('옵션을 추가했어요'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: AppColors.successGreen,
-                            duration: Duration(seconds: 2),
-                          ));
+                          if (photoError != null) {
+                            _snack('옵션은 추가했지만 사진은 올리지 못했어요. $photoError');
+                          } else {
+                            _snack(existing == null ? '옵션을 추가했어요' : '옵션을 수정했어요', color: AppColors.successGreen);
+                          }
                         },
                         style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                         child: submitting
                           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                          : const Text('추가하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                          : Text(existing == null ? '추가하기' : '수정하기', style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
                       ),
                     ),
                   ],
@@ -737,8 +871,19 @@ class _HostServicesPageState extends State<HostServicesPage> {
               ),
             ),
           ),
-        ),
+          );
+        },
       ),
-    );
+    ).whenComplete(() {
+      // 기존 옵션 사진은 폼에서 바로 저장되므로, 닫을 때 카드도 최신으로
+      if (existing != null && mounted) _load();
+    });
   }
+}
+
+/// 갤러리에서 고른 사진 — 미리보기용 바이트를 함께 들고 있는다
+class _PickedPhoto {
+  final XFile file;
+  final Uint8List bytes;
+  _PickedPhoto(this.file, this.bytes);
 }

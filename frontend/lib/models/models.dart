@@ -133,6 +133,13 @@ class ReviewItem {
   };
 }
 
+// ── ImageItem — 서비스·옵션 사진 한 장 (첫 번째가 대표 사진)
+class ImageItem {
+  final String id; // imageId — 삭제·순서 변경에 쓴다
+  final String url;
+  const ImageItem({required this.id, required this.url});
+}
+
 // ✅ 실제 예약(Reservation) 생성 시 사용 — HostService의 실제 ServiceOption
 class ServiceOptionData {
   final String id;
@@ -140,8 +147,41 @@ class ServiceOptionData {
   final String? description;
   final int price;
   final int capacity; // ✅ 이 옵션의 최대 수용 인원 (작은방/큰방, 소형/대형버스 등 옵션별로 다름)
-  final String? imageUrl;
-  const ServiceOptionData({required this.id, required this.name, this.description, required this.price, required this.capacity, this.imageUrl});
+  final int? baseCapacity; // 기준 인원 — 없으면 null
+  final List<String> amenities; // 편의시설
+  final String? imageUrl; // 대표 사진 (images의 첫 번째)
+  final List<ImageItem> images;
+  const ServiceOptionData({required this.id, required this.name, this.description, required this.price, required this.capacity, this.baseCapacity, this.amenities = const [], this.imageUrl, this.images = const []});
+
+  ServiceOptionData withImages(List<ImageItem> next) => ServiceOptionData(
+    id: id, name: name, description: description, price: price, capacity: capacity,
+    baseCapacity: baseCapacity, amenities: amenities,
+    imageUrl: next.isEmpty ? null : next.first.url, images: next,
+  );
+}
+
+/// 가격이 무엇의 가격인지 — 백엔드 옵션 상세의 priceUnit과 같은 기준
+String priceUnitOf(String category) => switch (category) {
+  '펜션' => '1박',
+  '전세버스' => '1대',
+  '식당' => '1인',
+  '워크숍' || '파티룸' => '1일',
+  _ => '',
+};
+
+// ── OptionDetail — 옵션 상세 페이지 (GET /services/{id}/options/{optionId})
+class OptionDetail {
+  final ServiceOptionData option;
+  final String priceUnit; // "1박", "1대", "1인", "1일"
+  final List<DateTimeRange> bookedPeriods; // 이미 예약된 기간 (끝 날짜 포함)
+  final List<ServiceOptionData> otherOptions; // 같은 서비스의 다른 옵션
+  const OptionDetail({required this.option, required this.priceUnit, this.bookedPeriods = const [], this.otherOptions = const []});
+
+  /// 그 날짜가 이미 예약되어 있으면 true
+  bool isBooked(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return bookedPeriods.any((p) => !d.isBefore(p.start) && !d.isAfter(p.end));
+  }
 }
 
 class ServiceItem {
@@ -164,7 +204,8 @@ class ServiceItem {
   final List<ReviewItem> reviews;
   final List<ServiceOptionData> options; // ✅ 실제 예약 가능한 옵션 (백엔드 연동 시 채워짐)
   final int? hostId;
-  final String? imageUrl;
+  final String? imageUrl; // 대표 사진 (images의 첫 번째)
+  final List<ImageItem> images;
 
   const ServiceItem({
     required this.id,
@@ -187,7 +228,21 @@ class ServiceItem {
     this.options = const [],
     this.hostId,
     this.imageUrl,
+    this.images = const [],
   });
+
+  /// 바뀐 값만 넣어 새 객체를 만든다 (Mock 모드의 서비스 수정·사진 변경용)
+  ServiceItem copyWith({String? title, String? location, String? price, String? category, String? description, List<ServiceOptionData>? options, List<ImageItem>? images}) {
+    final nextImages = images ?? this.images;
+    return ServiceItem(
+      id: id, title: title ?? this.title, location: location ?? this.location, price: price ?? this.price,
+      score: score, reviewCount: reviewCount, tag: tag, tagColor: tagColor, cardColor: cardColor, icon: icon,
+      category: category ?? this.category, chips: chips, hostName: hostName, hostBadge: hostBadge,
+      description: description ?? this.description, highlights: highlights, reviews: reviews,
+      options: options ?? this.options, hostId: hostId,
+      imageUrl: nextImages.isEmpty ? null : nextImages.first.url, images: nextImages,
+    );
+  }
 
   // ✅ 백엔드 연동 시 JSON 변환
   // tagColor, cardColor, icon은 category 기반으로 프론트에서 결정

@@ -1182,7 +1182,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                   color: s.tagColor.withAlpha(31),
                                   borderRadius: const BorderRadius.only(topLeft: Radius.circular(14), bottomLeft: Radius.circular(14)),
                                   image: s.imageUrl != null
-                                    ? DecorationImage(image: NetworkImage(s.imageUrl!), fit: BoxFit.cover)
+                                    ? DecorationImage(image: appImageProvider(s.imageUrl!), fit: BoxFit.cover)
                                     : null,
                                 ),
                                 child: s.imageUrl == null ? Center(child: Icon(s.icon, color: s.tagColor, size: 30)) : null,
