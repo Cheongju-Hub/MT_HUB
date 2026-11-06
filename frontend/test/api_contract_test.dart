@@ -86,6 +86,25 @@ void main() {
     expect(old.targetId, isNull);
   });
 
+  test('환불 미리보기: 결제함·미결제·취소 불가', () {
+    final paid = ApiService.refundPreviewFromJson({'reservationId': 1, 'cancellable': true, 'reason': null, 'paid': true, 'paidAmount': 100000, 'refundPercent': 70, 'refundAmount': 70000, 'daysBeforeStart': 5, 'cancelledByHost': false});
+    expect(paid.refundAmount, 70000);
+    expect(paid.daysBeforeStart, 5);
+    final unpaid = ApiService.refundPreviewFromJson({'reservationId': 1, 'cancellable': true, 'reason': null, 'paid': false, 'paidAmount': null, 'refundPercent': null, 'refundAmount': 0, 'daysBeforeStart': 5, 'cancelledByHost': false});
+    expect(unpaid.paid, isFalse);
+    expect(unpaid.paidAmount, 0);
+    final no = ApiService.refundPreviewFromJson({'reservationId': 1, 'cancellable': false, 'reason': '이미 취소된 예약이에요.', 'paid': false, 'paidAmount': null, 'refundPercent': null, 'refundAmount': null, 'daysBeforeStart': null, 'cancelledByHost': false});
+    expect(no.cancellable, isFalse);
+    expect(no.reason, '이미 취소된 예약이에요.');
+  });
+
+  test('결제 상태 문구: 환불 상태를 결제대기로 보이지 않는다', () {
+    expect(paymentStatusLabel('PAID'), '결제완료');
+    expect(paymentStatusLabel('REFUNDED'), '전액 환불');
+    expect(paymentStatusLabel('PARTIAL_REFUNDED'), '일부 환불');
+    expect(paymentStatusLabel('PENDING'), '결제대기');
+  });
+
   test('가격 단위는 백엔드 priceUnit과 같은 기준', () {
     expect(priceUnitOf('펜션'), '1박');
     expect(priceUnitOf('전세버스'), '1대');

@@ -61,7 +61,8 @@ class PaymentPrepare {
   final String orderName;
   final String? pgProvider; // 예) TOSS, PORTONE / null이면 PG 없이 서버 승인 (테스트)
   final String? clientKey;  // PG SDK용 공개 키
-  const PaymentPrepare({required this.paymentId, required this.amount, required this.orderName, this.pgProvider, this.clientKey});
+  final String? customerKey; // 결제창 구매자 식별 키 (서버가 만들어 준다)
+  const PaymentPrepare({required this.paymentId, required this.amount, required this.orderName, this.pgProvider, this.clientKey, this.customerKey});
 }
 
 /// POST /payments/confirm 응답 — 결제 완료 영수증

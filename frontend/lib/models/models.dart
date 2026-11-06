@@ -1,6 +1,27 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 
+// ── RefundPreview — 예약을 취소하면 얼마를 돌려받는지 (GET /reservations/{id}/refund-preview)
+class RefundPreview {
+  final bool cancellable;
+  final String? reason; // 취소할 수 없을 때의 이유
+  final bool paid;
+  final int paidAmount;
+  final int refundPercent;
+  final int refundAmount;
+  final int? daysBeforeStart;
+  final bool cancelledByHost; // 호스트가 취소하면 전액 환불
+  const RefundPreview({required this.cancellable, this.reason, this.paid = false, this.paidAmount = 0, this.refundPercent = 0, this.refundAmount = 0, this.daysBeforeStart, this.cancelledByHost = false});
+}
+
+/// 결제 상태 표시 문구. 환불 금액이 0이면 PAID로 남고 예약만 취소된다
+String paymentStatusLabel(String? status) => switch (status) {
+  'PAID' => '결제완료',
+  'REFUNDED' => '전액 환불',
+  'PARTIAL_REFUNDED' => '일부 환불',
+  _ => '결제대기',
+};
+
 // ── NotifItem
 class NotifItem {
   final String id;   // ✅ API 연동 기준 키

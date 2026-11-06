@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPACE HUB 결제</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-family: sans-serif; color: #1e2430; background: #f4f5f9; text-align: center; padding: 24px; box-sizing: border-box; }
+  </style>
+  <script src="https://js.tosspayments.com/v2/standard"></script>
+</head>
+<body>
+  <p id="status">결제창을 여는 중이에요...</p>
+  <script>
+    // 토스 결제창 전용 팝업 — 앱(opener)이 연 창에서 결제하고, 결과를 postMessage로 돌려준 뒤 닫는다.
+    // 결제창이 돌아오는 주소(successUrl/failUrl)를 이 페이지로 두어서, Flutter 앱은 새로고침되지 않는다.
+    var params = new URLSearchParams(location.search);
+    var statusEl = document.getElementById('status');
+
+    function finish(result) {
+      if (window.opener) {
+        result.type = 'spacehub-toss-result';
+        window.opener.postMessage(result, location.origin);
+        window.close();
+      } else {
+        statusEl.textContent = '결제 창이 앱과 연결되지 않았어요. 창을 닫고 다시 시도해주세요.';
+      }
+    }
+
+    function buildRequest(base, method) {
+      switch (method) {
+        case 'KAKAOPAY':
+        case 'NAVERPAY':
+        case 'TOSSPAY':
+          base.method = 'CARD';
+          base.card = { flowMode: 'DIRECT', easyPay: method };
+          return base;
+        case 'TRANSFER':
+          base.method = 'TRANSFER';
+          return base;
+        case 'MOBILE':
+          base.method = 'MOBILE_PHONE';
+          return base;
+        default:
+          base.method = 'CARD';
+          return base;
+      }
+    }
+
+    function start() {
+      var here = location.origin + location.pathname;
+      var request = buildRequest({
+        amount: { currency: 'KRW', value: Number(params.get('amount')) },
+        orderId: params.get('orderId'),
+        orderName: params.get('orderName'),
+        successUrl: here + '?result=success',
+        failUrl: here + '?result=fail'
+      }, params.get('method'));
+
+      TossPayments(params.get('clientKey'))
+        .payment({ customerKey: params.get('customerKey') })
+        .requestPayment(request)
+        .catch(function (e) {
+          finish({ status: 'fail', code: e && e.code, message: e && e.message });
+        });
+    }
+
+    var result = params.get('result');
+    if (result === 'success') {
+      finish({ status: 'success', paymentKey: params.get('paymentKey'), orderId: params.get('orderId'), amount: Number(params.get('amount')) });
+    } else if (result === 'fail') {
+      finish({ status: 'fail', code: params.get('code'), message: params.get('message') });
+    } else {
+      try {
+        start();
+      } catch (e) {
+        finish({ status: 'fail', code: 'SDK_ERROR', message: '결제창을 열지 못했어요.' });
+      }
+    }
+  </script>
+</body>
+</html>

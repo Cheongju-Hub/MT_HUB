@@ -3,6 +3,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../widgets/cancel_reservation_dialog.dart';
 import '../widgets/common.dart';
 import '../models/payment.dart';
 import 'checkout_page.dart';
@@ -184,6 +185,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             'status': _reservationStatusLabel[r['reservationStatus'] as String] ?? '대기중',
             'reservationStatus': r['reservationStatus'] as String,
             'paymentStatus': r['paymentStatus'] as String? ?? 'PENDING',
+            'refundAmount': r['refundAmount'] as int?,
             'cat': '📋 예약',
             'color': AppColors.primary,
             'hostId': r['hostId'],
@@ -208,54 +210,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     await _fetchReservations();
   }
 
-  void _showCancelReservationDialog(Map<String, dynamic> r) {
-    final reasonCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('예약 취소', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('정말 취소할까요? 취소 사유를 남기면 호스트에게 전달돼요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: '취소 사유 (선택)',
-                filled: true,
-                fillColor: AppColors.bg,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                contentPadding: const EdgeInsets.all(12),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await ApiService.cancelReservation(r['reservationId'] as String, reason: reasonCtrl.text);
-                await _fetchReservations();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('예약 취소에 실패했어요: $e'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.orange,
-                ));
-              }
-            },
-            child: const Text('취소하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
-          ),
-        ],
-      ),
-    );
+  Future<void> _cancelReservation(Map<String, dynamic> r) async {
+    final done = await showCancelReservationDialog(context, reservationId: r['reservationId'] as String);
+    if (!done || !mounted) return;
+    await _fetchReservations();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('예약을 취소했어요'),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.mid,
+      duration: Duration(seconds: 2),
+    ));
   }
 
   ServiceItem? _selectedWishItem; // ✅ 찜 목록 → 서비스 상세
@@ -1605,16 +1570,20 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                         Text(r['people'] as String, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                                         const SizedBox(width: 8),
                                         Text(r['price'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                                        if (r['paymentStatus'] == 'PAID') ...[
+                                        if (r['paymentStatus'] != 'PENDING') ...[
                                           const SizedBox(width: 6),
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                            decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(6)),
-                                            child: const Text('결제완료', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.green)),
+                                            decoration: BoxDecoration(color: r['paymentStatus'] == 'PAID' ? AppColors.green3 : AppColors.orangeBg, borderRadius: BorderRadius.circular(6)),
+                                            child: Text(paymentStatusLabel(r['paymentStatus'] as String?), style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: r['paymentStatus'] == 'PAID' ? AppColors.green : AppColors.orange)),
                                           ),
                                         ],
                                       ],
                                     ),
+                                    if (r['refundAmount'] != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text('환불 ₩${formatWon(r['refundAmount'] as int)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.orange)),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -1634,7 +1603,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                               ),
                             ],
                           ),
-                              if (r['paymentStatus'] != 'PAID' && r['reservationStatus'] != 'CANCELLED') ...[
+                              if (r['paymentStatus'] == 'PENDING' && r['reservationStatus'] != 'CANCELLED') ...[
                                 const SizedBox(height: 10),
                                 SizedBox(
                                   width: double.infinity,
@@ -1650,12 +1619,13 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                   ),
                                 ),
                               ],
-                              if (r['reservationStatus'] == 'PENDING') ...[
+                              // 결제해서 확정된 예약도 취소할 수 있다 (가능 여부는 환불 미리보기가 알려준다)
+                              if (r['reservationStatus'] != 'CANCELLED') ...[
                                 const SizedBox(height: 10),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
-                                    onPressed: () => _showCancelReservationDialog(r),
+                                    onPressed: () => _cancelReservation(r),
                                     child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
                                   ),
                                 ),

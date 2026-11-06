@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/api_service.dart';
+import '../models/models.dart';
+import '../widgets/cancel_reservation_dialog.dart';
 import '../widgets/common.dart';
 
 const _kStatusLabel = {
@@ -55,54 +57,10 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
     await _load();
   }
 
-  void _showRejectDialog(Map<String, dynamic> r) {
-    final reasonCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('예약 거절', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('이 예약 요청을 거절할까요? 사유를 남기면 게스트에게 전달돼요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 2,
-              decoration: InputDecoration(
-                hintText: '거절 사유 (선택)',
-                filled: true,
-                fillColor: AppColors.bg,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-                contentPadding: const EdgeInsets.all(12),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await ApiService.cancelReservation('${r['reservationId']}', reason: reasonCtrl.text);
-                await _load();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('예약 거절에 실패했어요: $e'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.orange,
-                ));
-              }
-            },
-            child: const Text('거절하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
-          ),
-        ],
-      ),
-    );
+  /// 대기 중인 예약은 거절, 확정된 예약은 취소 — 호스트가 취소하면 게스트에게 전액 환불된다
+  Future<void> _cancel(Map<String, dynamic> r, {required String title, required String actionLabel}) async {
+    final done = await showCancelReservationDialog(context, reservationId: '${r['reservationId']}', title: title, actionLabel: actionLabel);
+    if (done && mounted) await _load();
   }
 
   @override
@@ -205,14 +163,28 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
           const SizedBox(height: 6),
           _buildRow('금액', '₩${formatWon(r['price'] as int? ?? 0)}'),
           const SizedBox(height: 6),
-          _buildRow('결제', r['paymentStatus'] == 'PAID' ? '결제완료' : '결제대기'),
+          _buildRow('결제', paymentStatusLabel(r['paymentStatus'] as String?)),
+          if (r['refundAmount'] != null) ...[
+            const SizedBox(height: 6),
+            _buildRow('환불', '₩${formatWon(r['refundAmount'] as int)}'),
+          ],
+          if (r['reservationStatus'] == 'CONFIRMED') ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _cancel(r, title: '예약 취소', actionLabel: '취소하기'),
+                child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
+              ),
+            ),
+          ],
           if (actionable) ...[
             const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => _showRejectDialog(r),
+                    onPressed: () => _cancel(r, title: '예약 거절', actionLabel: '거절하기'),
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), side: const BorderSide(color: AppColors.border, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                     child: const Text('거절', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
                   ),

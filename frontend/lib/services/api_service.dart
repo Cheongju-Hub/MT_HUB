@@ -1485,6 +1485,7 @@ class ApiService {
         orderName: d['orderName'] as String? ?? 'SPACE HUB 예약',
         pgProvider: d['pgProvider'] as String?,
         clientKey: d['clientKey'] as String?,
+        customerKey: d['customerKey'] as String?,
       );
     } on ApiException catch (e) {
       throw PaymentException(e.message);
@@ -1542,7 +1543,48 @@ class ApiService {
     return list.cast<Map<String, dynamic>>();
   }
 
+  /// 게스트가 취소할 때의 환불 규정 — 백엔드 기본 규정과 같다 (Mock 모드 전용)
+  static int _mockRefundPercent(int daysBefore) => daysBefore >= 7 ? 100 : daysBefore >= 3 ? 70 : daysBefore >= 1 ? 50 : 0;
+
+  /// 취소하면 얼마를 돌려받는지 미리 본다
+  static Future<RefundPreview> fetchRefundPreview(String reservationId) async {
+    if (isMockMode) {
+      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId, orElse: () => throw ApiException('예약을 찾을 수 없어요'));
+      if (r['reservationStatus'] == 'CANCELLED') return const RefundPreview(cancellable: false, reason: '이미 취소된 예약이에요.');
+      final now = DateTime.now();
+      final days = DateTime.parse(r['startDate'] as String).difference(DateTime(now.year, now.month, now.day)).inDays;
+      if (days < 0) return const RefundPreview(cancellable: false, reason: '이용이 시작된 예약은 취소할 수 없어요.');
+      if (r['paymentStatus'] != 'PAID') return RefundPreview(cancellable: true, daysBeforeStart: days);
+      final paid = r['price'] as int;
+      final percent = _mockRefundPercent(days);
+      return RefundPreview(cancellable: true, paid: true, paidAmount: paid, refundPercent: percent, refundAmount: paid * percent ~/ 100, daysBeforeStart: days);
+    }
+    return refundPreviewFromJson(await _request('GET', '/reservations/$reservationId/refund-preview') as Map<String, dynamic>);
+  }
+
+  static RefundPreview refundPreviewFromJson(Map<String, dynamic> m) => RefundPreview(
+    cancellable: m['cancellable'] as bool? ?? false,
+    reason: m['reason'] as String?,
+    paid: m['paid'] as bool? ?? false,
+    paidAmount: m['paidAmount'] as int? ?? 0,
+    refundPercent: m['refundPercent'] as int? ?? 0,
+    refundAmount: m['refundAmount'] as int? ?? 0,
+    daysBeforeStart: (m['daysBeforeStart'] as num?)?.toInt(),
+    cancelledByHost: m['cancelledByHost'] as bool? ?? false,
+  );
+
   static Future<void> cancelReservation(String reservationId, {String? reason}) async {
+    if (isMockMode) {
+      final preview = await fetchRefundPreview(reservationId);
+      if (!preview.cancellable) throw ApiException(preview.reason ?? '취소할 수 없는 예약이에요.');
+      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId);
+      r['reservationStatus'] = 'CANCELLED';
+      if (preview.paid && preview.refundAmount > 0) {
+        r['refundAmount'] = preview.refundAmount;
+        r['paymentStatus'] = preview.refundPercent == 100 ? 'REFUNDED' : 'PARTIAL_REFUNDED';
+      }
+      return;
+    }
     await _request('PATCH', '/reservations/$reservationId/cancel', body: {
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     });

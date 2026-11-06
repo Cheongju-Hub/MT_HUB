@@ -3,6 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:space_hub/models/payment.dart';
+import 'package:space_hub/services/api_service.dart';
+
 import 'qa_harness.dart';
 
 void main() {
@@ -33,6 +36,30 @@ void main() {
     await tapText(tester, '독채 전체 (복층)');
     await shot(tester, '02_option_edit_form');
     await scrollShot(tester, '03_option_edit_form_bottom', by: 500);
+    writeQaReport();
+  });
+
+  testWidgets('예약 결제 → 환불 미리보기 → 취소', (tester) async {
+    setUpQaView(tester, folder: 'feature_cancel');
+    await startLoggedIn(tester);
+    // 5일 뒤 예약을 결제까지 끝낸 상태로 만든다 (환불 70% 구간)
+    final start = DateTime.now().add(const Duration(days: 5));
+    await tester.runAsync(() async {
+      final id = await ApiService.createReservation(optionId: 'opt-1', startDate: start, endDate: start.add(const Duration(days: 1)), headcount: 10);
+      final prepare = await ApiService.preparePayment(reservationId: id, method: PayMethod.card, amount: 250000);
+      await ApiService.confirmPayment(reservationId: id, prepare: prepare, method: PayMethod.card);
+    });
+    await tab(tester, '마이');
+    await tapText(tester, '예약 내역');
+    await settle(tester, const Duration(seconds: 1));
+    await shot(tester, '01_reservation_paid');
+    await tapText(tester, '예약 취소');
+    await shot(tester, '02_refund_preview');
+    await tapText(tester, '취소하기');
+    await settle(tester, const Duration(seconds: 1));
+    await shot(tester, '03_reservation_refunded');
+    expect(find.text('일부 환불'), findsOneWidget);
+    expect(find.text('환불 ₩175,000'), findsOneWidget);
     writeQaReport();
   });
 
