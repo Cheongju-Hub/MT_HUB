@@ -155,13 +155,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(widget.room.hostName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                        Row(
-                          children: [
-                            if (widget.room.isOnline)
-                              Container(width: 6, height: 6, margin: const EdgeInsets.only(right: 4), decoration: const BoxDecoration(color: AppColors.green, shape: BoxShape.circle)),
-                            Text(widget.room.isOnline ? '온라인' : '오프라인', style: TextStyle(fontSize: 10, color: widget.room.isOnline ? AppColors.green : AppColors.light, fontWeight: FontWeight.w700)),
-                          ],
-                        ),
+                        Text(widget.room.hostType, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),

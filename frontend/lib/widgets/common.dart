@@ -39,6 +39,14 @@ class AppImage extends StatelessWidget {
   }
 }
 
+/// 단어 뒤에 맞는 목적격 조사를 붙인다 — 체크인 날짜를, 인원을
+String withObjectParticle(String word) {
+  if (word.isEmpty) return word;
+  final code = word.codeUnitAt(word.length - 1);
+  final hangul = code >= 0xAC00 && code <= 0xD7A3;
+  return '$word${hangul && (code - 0xAC00) % 28 == 0 ? '를' : '을'}';
+}
+
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;

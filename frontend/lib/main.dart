@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme.dart';
 import 'models/user_session.dart';
@@ -47,6 +48,10 @@ class SpaceHubApp extends StatelessWidget {
       navigatorKey: rootNavigatorKey,
       title: 'SPACE HUB',
       debugShowCheckedModeBanner: false,
+      // 날짜 선택 등 기본 위젯도 한국어로
+      locale: const Locale('ko', 'KR'),
+      supportedLocales: const [Locale('ko', 'KR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         fontFamily: 'Noto Sans KR',
         scaffoldBackgroundColor: AppColors.bg,

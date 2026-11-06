@@ -54,6 +54,15 @@ class KeywordAlertItem {
   const KeywordAlertItem({required this.id, required this.keyword});
 }
 
+// ── PostEditData — 요청글 수정용 원본 값 (화면용 PostData는 "35명"처럼 가공돼 있다)
+class PostEditData {
+  final String title, content, region;
+  final DateTime? startDate, endDate;
+  final int? headcount, budget; // budget은 원 단위
+  final String? category; // 백엔드 enum 값 그대로
+  const PostEditData({required this.title, required this.content, required this.region, this.startDate, this.endDate, this.headcount, this.budget, this.category});
+}
+
 // ── PostData / BidItem
 class PostData {
   final String id; // ✅ API 연동 기준 키
@@ -68,6 +77,15 @@ class PostData {
 
   bool get isOpen => status == 'RECRUITING';
   bool get isCompleted => status == 'COMPLETED';
+
+  /// 바뀐 값만 넣어 새 객체를 만든다 (Mock 모드의 요청글 수정·마감용)
+  PostData copyWith({String? title, String? loc, String? count, String? budget, String? detail, String? deadline, String? schedule, String? status}) => PostData(
+    id: id, title: title ?? this.title, cat: cat, catEmoji: catEmoji, loc: loc ?? this.loc,
+    count: count ?? this.count, budget: budget ?? this.budget, bidCount: bidCount,
+    authorName: authorName, authorBadge: authorBadge, detail: detail ?? this.detail,
+    deadline: deadline ?? this.deadline, schedule: schedule ?? this.schedule,
+    tags: tags, bids: bids, status: status ?? this.status, userId: userId,
+  );
 
   const PostData({
     required this.id,

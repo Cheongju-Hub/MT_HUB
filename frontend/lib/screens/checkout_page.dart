@@ -357,7 +357,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
       children: [
         _amountRow('예약 금액', '₩${formatWon(_amount)}'),
         const SizedBox(height: 8),
-        _amountRow('할인', '-₩0'),
         const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: AppColors.border)),
         Row(
           children: [

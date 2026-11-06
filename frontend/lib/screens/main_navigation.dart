@@ -166,7 +166,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return fresh.where(match).firstOrNull;
   }
 
-  bool _notFound(String what) => _showNotifError('$what을(를) 찾을 수 없어요. 삭제됐거나 마감됐을 수 있어요.');
+  bool _notFound(String what) => _showNotifError('${withObjectParticle(what)} 찾을 수 없어요. 삭제됐거나 마감됐을 수 있어요.');
 
   bool _showNotifError(String message) {
     if (mounted) {
@@ -242,7 +242,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final budgetWon = int.tryParse(q['budget'] ?? '') ?? 0;
     final today = DateTime.now().toString().substring(0, 10).replaceAll('-', '.');
     final post = PostData(
-      id: 'post_new_$stamp',
+      id: q['postId'] ?? 'post_new_$stamp',
       title: q['title'] ?? '$catName 제안 요청',
       cat: catName,
       catEmoji: meta.emoji,
@@ -260,6 +260,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       userId: UserSession.instance.userId,
     );
     kPosts.insert(0, post);
+    if (ApiService.isMockMode) ApiService.mockPutPost(post);
     kMyQuotes.insert(0, {
       'title': post.title,
       'cat': '${meta.emoji} $catName',

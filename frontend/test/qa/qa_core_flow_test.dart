@@ -1,0 +1,92 @@
+// 핵심 시연 흐름 — 내 요청글 수정 → 제안 수락 → 채팅 → 결제 → 리뷰 (Mock 모드 전용)
+// flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --timeout 60s
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/models/models.dart';
+import 'package:space_hub/models/user_session.dart';
+import 'package:space_hub/services/api_service.dart';
+
+import 'qa_harness.dart';
+
+void main() {
+  setUpAll(loadQaFonts);
+
+  testWidgets('요청글 수정 → 제안 수락 → 채팅 → 결제 → 리뷰', (tester) async {
+    setUpQaView(tester, folder: 'core_flow');
+    await startLoggedIn(tester);
+    // 내 요청글 + 도착한 제안 2개
+    final start = DateTime.now().add(const Duration(days: 12));
+    String day(DateTime d) => '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+    final post = PostData(
+      id: 'post-mine', title: '20명 펜션 찾아요', cat: '펜션', catEmoji: '🏡', loc: '충북 청주', count: '20명', budget: '100만원',
+      bidCount: 2, authorName: UserSession.instance.name, authorBadge: '일반', detail: '바비큐 가능한 곳', deadline: day(start),
+      schedule: '${day(start)} — ${day(start)}', tags: const ['바비큐'],
+      bids: [
+        BidItem(id: 'b1', hostName: '청주 숲속펜션', badge: '호스트', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green),
+        BidItem(id: 'b2', hostName: '대청호 스테이', badge: '호스트', price: '₩900,000', message: '가능해요', time: '방금', color: Colors.blue),
+      ],
+    );
+    ApiService.mockPutPost(post);
+    kPosts.insert(0, post);
+
+    await tab(tester, '탐색');
+    await tapText(tester, '요청 보드');
+    await tapText(tester, '내 요청');
+    await shot(tester, '01_my_requests');
+    await tapText(tester, '20명 펜션 찾아요');
+    await shot(tester, '02_my_post');
+    expect(find.text('요청 마감하기'), findsOneWidget);
+
+    await tapText(tester, '요청 수정');
+    await shot(tester, '03_edit_sheet');
+    await tester.enterText(find.byType(TextField).first, '25명 펜션 찾아요');
+    await tapText(tester, '저장하기');
+    await settle(tester);
+    await shot(tester, '04_after_edit');
+
+    await tab(tester, '탐색');
+    if (find.text('25명 펜션 찾아요').evaluate().isEmpty) await tapText(tester, '내 요청');
+    await tapText(tester, '25명 펜션 찾아요');
+    await shot(tester, '05_post_edited');
+    await tapText(tester, '최저가 수락');
+    await shot(tester, '06_accept_sheet');
+    await tapText(tester, '견적 수락 ✓');
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '07_accepted');
+    await tapText(tester, '채팅하기', last: true);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '08_chat');
+
+    await tab(tester, '마이');
+    await tapText(tester, '예약 내역');
+    await settle(tester);
+    await shot(tester, '09_reservation');
+    await tapText(tester, '결제하기', contains: false);
+    await settle(tester);
+    await shot(tester, '10_checkout');
+    await tapText(tester, '카카오페이');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
+    await settle(tester);
+    await tapText(tester, '주문 내용을 확인했으며');
+    await tapText(tester, '결제', last: true);
+    await settle(tester, const Duration(seconds: 4));
+    await shot(tester, '11_paid');
+    // 결제 후 → 예약 내역 → 리뷰 작성
+    await tapText(tester, '확인', contains: false, last: true);
+    await settle(tester);
+    await shot(tester, '12_reservation_paid');
+    await back(tester);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500), warnIfMissed: false);
+    await settle(tester);
+    await tapText(tester, '리뷰 작성 대기');
+    await shot(tester, '13_review_pending');
+    await tapText(tester, '리뷰 쓰기');
+    await shot(tester, '14_review_sheet');
+    await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);
+    await settle(tester);
+    await tapText(tester, '리뷰 등록하기');
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '15_review_done');
+    writeQaReport();
+  });
+}

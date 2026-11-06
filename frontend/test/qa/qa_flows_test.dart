@@ -1,0 +1,158 @@
+// QA 흐름 테스트 — 실제 사용자가 하는 일을 끝까지 따라가며 캡처한다 (Mock 모드 전용)
+// flutter test test/qa --dart-define=MOCK_MODE=true
+// 결과: build/qa/flow_*/*.png, errors.txt
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:space_hub/main.dart';
+
+import 'qa_harness.dart';
+
+void main() {
+  setUpAll(loadQaFonts);
+
+  testWidgets('흐름: 이메일 로그인·가입 화면', (tester) async {
+    setUpQaView(tester, folder: 'flow_login');
+    SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+    await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+    await settle(tester);
+    await skipOnboarding(tester);
+    if (await tapText(tester, '이메일로 로그인')) {
+      await shot(tester, '01_email_login');
+      // 빈 칸으로 로그인 시도 → 안내가 나와야 한다
+      await tapText(tester, '로그인', contains: false, last: true);
+      await shot(tester, '02_email_login_empty_submit');
+      await back(tester);
+    }
+    if (await tapText(tester, '이메일로 가입')) {
+      await shot(tester, '03_signup');
+      await scrollShot(tester, '04_signup_scrolled');
+      await back(tester);
+    }
+    writeQaReport();
+  });
+
+  testWidgets('흐름: 조건 올리기(요청서 작성)', (tester) async {
+    setUpQaView(tester, folder: 'flow_request');
+    await startLoggedIn(tester);
+    await tapText(tester, '첫 조건 올리고 제안 받기');
+    await shot(tester, '01_category_sheet');
+    await tapText(tester, '펜션', last: true);
+    await shot(tester, '02_needs_form');
+    await scrollShot(tester, '03_needs_form_scrolled');
+    await scrollShot(tester, '04_needs_form_bottom', by: 1400);
+    // 아무것도 안 채우고 제출 → 무엇이 빠졌는지 알려줘야 한다
+    await tapText(tester, '사장님들께 제안 요청하기');
+    await shot(tester, '05_needs_form_empty_submit');
+    writeQaReport();
+  });
+
+  testWidgets('흐름: 카테고리 둘러보기', (tester) async {
+    setUpQaView(tester, folder: 'flow_category');
+    await startLoggedIn(tester);
+    await tapText(tester, '식당');
+    await shot(tester, '01_category_restaurant');
+    await scrollShot(tester, '02_category_scrolled');
+    writeQaReport();
+  });
+
+  testWidgets('흐름: 서비스 바로 예약 → 결제', (tester) async {
+    setUpQaView(tester, folder: 'flow_booking');
+    await startLoggedIn(tester);
+    await tab(tester, '탐색');
+    await tapText(tester, '가평 숲속 독채 펜션');
+    await shot(tester, '01_service_detail');
+    if (await tapText(tester, '예약하기', contains: false)) {
+      await shot(tester, '02_booking_sheet');
+      await tapText(tester, '날짜를 선택해주세요');
+      await shot(tester, '02b_date_picker');
+      await tapText(tester, '20', contains: false, last: true);
+      await tapText(tester, '21', contains: false, last: true);
+      await shot(tester, '02c_date_range');
+      await tapText(tester, '저장');
+      await shot(tester, '02d_booking_with_dates');
+      await tapText(tester, '예약하고 결제하기');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '03_checkout');
+      await tapText(tester, '카카오페이');
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
+      await shot(tester, '04_checkout_scrolled');
+      await tapText(tester, '주문 내용을 확인했으며');
+      await shot(tester, '04b_checkout_agreed');
+      await tapText(tester, '결제하기', last: true);
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '05_after_pay');
+    }
+    writeQaReport();
+  });
+
+  testWidgets('흐름: AI 픽 입력 → 결과 → 호스트 알림', (tester) async {
+    setUpQaView(tester, folder: 'flow_aipick');
+    await startLoggedIn(tester);
+    await tab(tester, 'AI픽');
+    await typeInto(tester, '11월 20일~21일 1박, 가평에서 20명. 1인당 3~5만원, 바비큐랑 주차 되는 곳');
+    await shot(tester, '01_aipick_filled');
+    await tapText(tester, 'AI 매칭 시작하기');
+    await settle(tester, const Duration(seconds: 4));
+    await shot(tester, '02_aipick_result');
+    await scrollShot(tester, '03_aipick_result_scrolled');
+    if (await tapText(tester, '알림 보내기')) {
+      await settle(tester, const Duration(seconds: 11)); // Mock 알림(4초)과 배너(5초) 타이머가 끝나길 기다린다
+      await shot(tester, '04_aipick_sent');
+    }
+    writeQaReport();
+  });
+
+  testWidgets('흐름: 요청 보드 → 요청글 상세', (tester) async {
+    setUpQaView(tester, folder: 'flow_board');
+    await startLoggedIn(tester);
+    await tab(tester, '탐색');
+    await tapText(tester, '요청 보드');
+    await shot(tester, '01_board');
+    await scrollShot(tester, '02_board_scrolled');
+    await scrollToTop(tester);
+    if (await tapText(tester, '단체 숙소 및 바비큐 견적 요청')) {
+      await shot(tester, '03_post_detail');
+      await scrollShot(tester, '04_post_detail_bids', by: 900);
+    }
+    writeQaReport();
+  });
+
+  testWidgets('흐름: 마이 — 프로필·비밀번호·호스트 등록·로그아웃', (tester) async {
+    setUpQaView(tester, folder: 'flow_my');
+    await startLoggedIn(tester);
+    await tab(tester, '마이');
+    if (await tapText(tester, '프로필 수정')) {
+      await shot(tester, '01_edit_profile');
+      await back(tester);
+    }
+    if (await tapIcon(tester, Icons.settings_outlined)) {
+      await shot(tester, '02_settings');
+      if (await tapText(tester, '비밀번호 변경')) {
+        await shot(tester, '03_change_pw');
+        await back(tester);
+      }
+    }
+    await tab(tester, '마이');
+    if (await tapText(tester, '내 서비스 관리')) {
+      if (await tapText(tester, '새 서비스')) {
+        await shot(tester, '04_new_service_form');
+        await back(tester);
+      }
+      if (await tapText(tester, '옵션 추가')) {
+        await shot(tester, '05_new_option_form');
+        await back(tester);
+      }
+      await back(tester);
+    }
+    await tab(tester, '마이');
+    await scrollShot(tester, '06_my_bottom', by: 2000);
+    if (await tapText(tester, '로그아웃')) {
+      await shot(tester, '07_logout_confirm');
+      await tapText(tester, '로그아웃', last: true);
+      await settle(tester, const Duration(seconds: 11)); // Mock 알림(4초)과 배너(5초) 타이머가 끝나길 기다린다
+      await shot(tester, '08_after_logout');
+    }
+    writeQaReport();
+  });
+}

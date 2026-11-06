@@ -1221,7 +1221,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                             onPressed: () => _showReviewSheet(
                               context,
                               serviceName: p['title'] as String,
-                              reservationId: int.parse(p['reservationId'] as String),
+                              reservationId: p['reservationId'] as String,
                             ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.primary,
@@ -1322,7 +1322,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
   }
 
   // ── 리뷰 작성 바텀시트 ────────────────────────
-  void _showReviewSheet(BuildContext context, {required String serviceName, required int reservationId}) {
+  void _showReviewSheet(BuildContext context, {required String serviceName, required String reservationId}) {
     int rating = 0;
     bool isSubmitting = false;
     final reviewCtrl = TextEditingController();
@@ -1448,7 +1448,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
           ),
         ),
       ),
-    ).whenComplete(() => reviewCtrl.dispose());
+    );
   }
 
   // ── 예약 내역 ──────────────────────────────────

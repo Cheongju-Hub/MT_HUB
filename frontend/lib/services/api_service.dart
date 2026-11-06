@@ -1614,13 +1614,18 @@ class ApiService {
   // ── 리뷰 ──────────────────────────────────────
   /// 호스트는 예약에서 서버가 파생하므로 클라이언트가 별도로 지정하지 않음
   static Future<bool> createReview({
-    required int reservationId,
+    required String reservationId,
     required int rating,
     required String content,
   }) async {
+    if (isMockMode) {
+      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId, orElse: () => const {});
+      _mockReviews.insert(0, {'reservationId': reservationId, 'hostName': r['optionName'] ?? '예약', 'rating': rating, 'content': content, 'createdAt': DateTime.now().toIso8601String()});
+      return true;
+    }
     try {
       await _request('POST', '/reviews', body: {
-        'reservationId': reservationId,
+        'reservationId': int.parse(reservationId),
         'rating': rating,
         'content': content,
       });
@@ -1630,8 +1635,10 @@ class ApiService {
     }
   }
 
+  static final List<Map<String, dynamic>> _mockReviews = []; // Mock 모드에서 쓴 리뷰
+
   static Future<List<Map<String, dynamic>>> fetchMyReviews() async {
-    if (isMockMode) return [];
+    if (isMockMode) return List.of(_mockReviews);
     final list = await _request('GET', '/reviews/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
@@ -1656,18 +1663,62 @@ class ApiService {
     return PriceStats(m['min'] as int, m['max'] as int, m['avg'] as int, m['unitLabel'] as String? ?? '');
   }
 
+  /// Mock 모드: 새 요청글·도착한 제안을 Mock 저장소에도 반영한다
+  static void mockPutPost(PostData post) {
+    final i = _mockPosts.indexWhere((p) => p.id == post.id);
+    if (i >= 0) {
+      _mockPosts[i] = post;
+    } else {
+      _mockPosts.insert(0, post);
+    }
+  }
+
+  /// 요청글 수정 폼을 채울 원본 값
+  static Future<PostEditData> fetchPostForEdit(String postId) async {
+    if (isMockMode) {
+      final p = _mockPosts.firstWhere((e) => e.id == postId, orElse: () => throw ApiException('요청글을 찾을 수 없어요'));
+      return PostEditData(title: p.title, content: p.detail, region: p.loc, headcount: _digits(p.count), budget: _digits(p.budget) * 10000);
+    }
+    return postEditFromJson(await _request('GET', '/posts/$postId') as Map<String, dynamic>);
+  }
+
+  static PostEditData postEditFromJson(Map<String, dynamic> m) => PostEditData(
+    title: m['title'] as String,
+    content: m['content'] as String? ?? '',
+    region: m['region'] as String? ?? '',
+    startDate: DateTime.tryParse(m['startDate'] as String? ?? ''),
+    endDate: DateTime.tryParse(m['endDate'] as String? ?? ''),
+    headcount: m['headcount'] as int?,
+    budget: m['budget'] as int?,
+    category: m['category'] as String?,
+  );
+
+  /// 요청글 수정 — 서버는 모든 값을 새 값으로 바꾼다. 모집 중인 글만 수정할 수 있다
+  static Future<void> updatePost(String postId, PostEditData d) async {
+    if (isMockMode) {
+      final i = _mockPosts.indexWhere((p) => p.id == postId);
+      if (i >= 0) {
+        _mockPosts[i] = _mockPosts[i].copyWith(title: d.title, detail: d.content, loc: d.region, count: '${d.headcount}명', budget: '${(d.budget ?? 0) ~/ 10000}만원');
+      }
+      return;
+    }
+    await _request('PATCH', '/posts/$postId', body: {
+      'title': d.title,
+      'content': d.content,
+      'region': d.region,
+      'startDate': d.startDate == null ? null : _isoDate(d.startDate!),
+      'endDate': d.endDate == null ? null : _isoDate(d.endDate!),
+      'headcount': d.headcount,
+      'budget': d.budget,
+      'category': d.category,
+    });
+  }
+
   /// 내 요청글 마감 — 더 이상 제안을 받지 않는다
   static Future<void> closePost(String postId) async {
     if (isMockMode) {
       final i = _mockPosts.indexWhere((p) => p.id == postId);
-      if (i >= 0) {
-        final p = _mockPosts[i];
-        _mockPosts[i] = PostData(
-          id: p.id, title: p.title, cat: p.cat, catEmoji: p.catEmoji, loc: p.loc, count: p.count, budget: p.budget,
-          bidCount: p.bidCount, authorName: p.authorName, authorBadge: p.authorBadge, detail: p.detail, deadline: p.deadline,
-          schedule: p.schedule, tags: p.tags, bids: p.bids, status: 'CLOSED', userId: p.userId,
-        );
-      }
+      if (i >= 0) _mockPosts[i] = _mockPosts[i].copyWith(status: 'CLOSED');
       return;
     }
     await _request('PATCH', '/posts/$postId/close');

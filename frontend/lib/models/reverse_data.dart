@@ -299,6 +299,6 @@ int? daysLeftOf(PostData p) {
 /// 내가 올린 요청인지 (userId 우선, 없으면 이름으로)
 bool isMyPost(PostData p) {
   final me = UserSession.instance;
-  if (p.userId != null && p.userId == me.userId) return true;
+  if (p.userId != null) return p.userId == me.userId; // ID가 있으면 ID로만 판단 (동명이인 구분)
   return me.name.isNotEmpty && p.authorName == me.name;
 }

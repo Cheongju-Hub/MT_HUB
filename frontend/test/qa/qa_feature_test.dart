@@ -1,6 +1,5 @@
 // 기능 흐름 확인 — 옵션 상세·예약 시트·호스트 옵션 폼 (Mock 모드 전용)
 // flutter test test/qa/qa_feature_test.dart --dart-define=MOCK_MODE=true --timeout 90s
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:space_hub/models/payment.dart';

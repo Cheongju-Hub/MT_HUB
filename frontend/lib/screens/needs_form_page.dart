@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../widgets/common.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 
@@ -216,12 +217,12 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
     for (final f in _fields) {
       if (f.type == NeedType.date && _v[f.key] == null) {
         setState(() => _showValidation = true);
-        _warn('${f.label}을(를) 선택해주세요');
+        _warn('${withObjectParticle(f.label)} 선택해주세요');
         return;
       }
       if (f.type == NeedType.text && _tc[f.key]!.text.trim().isEmpty) {
         setState(() => _showValidation = true);
-        _warn('${f.label}을(를) 입력해주세요');
+        _warn('${withObjectParticle(f.label)} 입력해주세요');
         return;
       }
     }
@@ -286,9 +287,10 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
     final detail = lines.join('\n');
 
     setState(() => _submitting = true);
+    String? serverPostId; // 서버가 준 진짜 ID — 목록에 넣을 때 써야 상세·마감·수정이 동작한다
     try {
       if (!ApiService.isMockMode) {
-        await ApiService.createPost({
+        final created = await ApiService.createPost({
         'title': title,
         'cat': widget.category,
         'region': region,
@@ -298,6 +300,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         'endDateIso': iso,
         'detail': detail,
       });
+        serverPostId = created.id;
       }
     } catch (e) {
       // 서버에 저장되지 않았으면 성공 처리하지 않는다 (내 화면에만 보이는 글이 생기지 않게)
@@ -321,6 +324,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
       'schedule': _fmtDate(date),
       'detail': detail,
       'tags': tags.take(8).join(','),
+      'postId': ?serverPostId,
     });
   }
 

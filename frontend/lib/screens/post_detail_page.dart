@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../widgets/post_edit_sheet.dart';
 
 class PostDetailPage extends StatefulWidget {
   final PostData post;
@@ -43,7 +44,30 @@ class _PostDetailPageState extends State<PostDetailPage> {
   bool get _isWished => wishedPostIds.value.contains(widget.post.id);
 
   // ✅ 이 게시글의 작성자(게스트)가 나 자신인지 — 아니면 호스트로서 견적 제출 가능
-  bool get _isOwner => widget.post.userId != null && widget.post.userId == UserSession.instance.userId;
+  bool get _isOwner => isMyPost(widget.post);
+
+  /// 목록을 다시 받아 수정·마감 결과를 모든 화면에 반영한다
+  Future<void> _refreshPosts() async {
+    final posts = await ApiService.fetchPosts();
+    kPosts..clear()..addAll(posts);
+    postsRevision.value++;
+  }
+
+  Future<void> _editPost() async {
+    final saved = await showPostEditSheet(context, widget.post);
+    if (!saved || !mounted) return;
+    try {
+      await _refreshPosts();
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('요청을 수정했어요'),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.successGreen,
+      duration: Duration(seconds: 2),
+    ));
+    widget.onBack(); // 이 화면은 받은 글 기준이라, 목록으로 돌아가 최신 내용을 보게 한다
+  }
 
   void _confirmClosePost() {
     showDialog(
@@ -59,9 +83,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Navigator.pop(ctx);
               try {
                 await ApiService.closePost(widget.post.id);
-                final posts = await ApiService.fetchPosts();
-                kPosts..clear()..addAll(posts);
-                postsRevision.value++;
+                await _refreshPosts();
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                   content: Text('요청을 마감했어요'),
@@ -188,12 +210,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     children: [
                       // 내 요청이 아직 모집 중이면 직접 마감할 수 있다
                       if (_isOwner && post.isOpen)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _confirmClosePost,
-                            child: const Text('요청 마감하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.orange)),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: _editPost,
+                              child: const Text('요청 수정', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mid)),
+                            ),
+                            TextButton(
+                              onPressed: _confirmClosePost,
+                              child: const Text('요청 마감하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.orange)),
+                            ),
+                          ],
                         ),
                       // ── 상태 + 마감 ───────────────
                       Builder(builder: (ctx) {
@@ -566,8 +594,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ),
                       ],
                     ),
-                    const Spacer(),
-                    if (_isOwner) ...[
+                  ],
+                ),
+                // 버튼은 가격 아래 줄에 둔다 — 한 줄에 다 넣으면 폭이 모자란다
+                if (_isOwner) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
                       // 채팅하기
                       if (widget.onNavigateToChat != null)
                         OutlinedButton(
@@ -608,8 +642,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         child: Text(isTop ? '수락하기 ✓' : '수락', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: isTop ? Colors.white : AppColors.mid)),
                       ),
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ),
           ),
