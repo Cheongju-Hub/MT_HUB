@@ -862,10 +862,12 @@ class _ServiceRow extends StatelessWidget {
                           valueListenable: wishedServiceIds,
                           builder: (_, wished, _) {
                             final on = wished.contains(item.id);
+                            // 하트가 작아 조금만 빗나가도 카드(상세)가 열렸다 — 빈 곳까지 눌리게 하고 왼쪽 여백을 넓힌다
                             return GestureDetector(
+                              behavior: HitTestBehavior.opaque,
                               onTap: () => _toggleWish(on),
                               child: Padding(
-                                padding: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.only(left: 16), // 위아래로 키우면 큰 글씨에서 카드 높이(116)를 넘는다
                                 child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                                     size: 20, color: on ? AppColors.pink : AppColors.light, semanticLabel: on ? '찜 해제' : '찜하기'),
                               ),
