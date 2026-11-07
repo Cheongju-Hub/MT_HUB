@@ -153,9 +153,9 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                   const SizedBox(height: 12),
                   // 활동 알림
                   _buildAlarmSection('활동 알림', [
-                    _buildAlarmTile('제안·견적 알림', '받은 제안, 보낸 견적의 수락·거절 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
+                    _buildAlarmTile('제안·견적 알림', '제안·견적, 예약 확정·취소, AI 픽·키워드 요청 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
                     _buildAlarmTile('채팅 알림', '새 메시지 도착 알림', _notiChat, (v) { setState(() => _notiChat = v); _syncAll(); }),
-                    _buildAlarmTile('리뷰 알림', '새 리뷰 도착 및 리뷰 작성 요청 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
+                    _buildAlarmTile('리뷰 알림', '내 서비스에 새 리뷰가 달리면 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
                   ]),
                   const SizedBox(height: 12),
                   _buildKeywordSection(),
