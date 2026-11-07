@@ -86,7 +86,7 @@ void main() {
     writeQaReport();
   });
 
-  testWidgets('흐름: AI 픽 입력 → 결과 → 호스트 알림', (tester) async {
+  testWidgets('흐름: AI 픽 입력 → 결과 → 사장님 알림', (tester) async {
     setUpQaView(tester, folder: 'flow_aipick');
     await startLoggedIn(tester);
     await tab(tester, 'AI픽');
@@ -118,7 +118,7 @@ void main() {
     writeQaReport();
   });
 
-  testWidgets('흐름: 마이 — 프로필·비밀번호·호스트 등록·로그아웃', (tester) async {
+  testWidgets('흐름: 마이 — 프로필·비밀번호·사장님 등록·로그아웃', (tester) async {
     setUpQaView(tester, folder: 'flow_my');
     await startLoggedIn(tester);
     await tab(tester, '마이');

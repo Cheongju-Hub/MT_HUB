@@ -22,8 +22,8 @@ void main() {
       bidCount: 2, authorName: UserSession.instance.name, authorBadge: '일반', detail: '바비큐 가능한 곳', deadline: day(start),
       schedule: '${day(start)} — ${day(start)}', tags: const ['바비큐'],
       bids: [
-        BidItem(id: 'b1', hostName: '청주 숲속펜션', badge: '호스트', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green),
-        BidItem(id: 'b2', hostName: '대청호 스테이', badge: '호스트', price: '₩900,000', message: '가능해요', time: '방금', color: Colors.blue),
+        BidItem(id: 'b1', hostName: '청주 숲속펜션', badge: '사장님', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green),
+        BidItem(id: 'b2', hostName: '대청호 스테이', badge: '사장님', price: '₩900,000', message: '가능해요', time: '방금', color: Colors.blue),
       ],
     );
     ApiService.mockPutPost(post);

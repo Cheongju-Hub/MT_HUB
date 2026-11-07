@@ -66,7 +66,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       if (!mounted) return;
       if (mine.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('견적은 호스트만 보낼 수 있어요. 마이 > 호스트 관리에서 서비스를 먼저 등록해주세요'),
+          content: Text('견적은 사장님만 보낼 수 있어요. 마이 > 사장님 메뉴에서 서비스를 먼저 등록해주세요'),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.orange,
           duration: Duration(seconds: 3),
@@ -883,7 +883,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 children: [
                   _buildAcceptRow('견적 금액', bid.price, highlight: true),
                   const Divider(height: 16, color: AppColors.border),
-                  _buildAcceptRow('호스트', bid.hostName),
+                  _buildAcceptRow('사장님', bid.hostName),
                   const Divider(height: 16, color: AppColors.border),
                   _buildAcceptRow('등록', bid.badge),
                 ],
@@ -897,7 +897,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 children: [
                   Icon(Icons.info_outline_rounded, size: 14, color: AppColors.successGreen),
                   SizedBox(width: 8),
-                  Expanded(child: Text('수락 시 호스트에게 예약 확정 알림이 전송됩니다.', style: TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600, height: 1.5))),
+                  Expanded(child: Text('수락 시 사장님에게 예약 확정 알림이 전송됩니다.', style: TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600, height: 1.5))),
                 ],
               ),
             ),

@@ -95,7 +95,7 @@ class _CancelDialogState extends State<_CancelDialog> {
         children: [
           _row('결제 금액', '₩${formatWon(p.paidAmount)}'),
           if (p.cancelledByHost)
-            _row('환불 규정', '호스트 취소 · 전액 환불')
+            _row('환불 규정', '사장님 취소 · 전액 환불')
           else
             _row('환불 규정', '${p.daysBeforeStart == null ? '' : '이용 ${p.daysBeforeStart}일 전 · '}${p.refundPercent}%'),
           const Divider(height: 14, color: AppColors.border),

@@ -52,7 +52,7 @@ void main() {
       // ignore: avoid_print
       print('로그인 직후 요청 ${server.requests.length}건: ${server.requests.toSet().join(', ')}');
       expect(UserSession.instance.userId, FakeBackend.guestId);
-      expect(find.textContaining('게스트'), findsWidgets);
+      expect(find.textContaining('손님'), findsWidgets);
 
       await tab(tester, '탐색');
       await tapText(tester, '요청 보드');
@@ -133,7 +133,7 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
-  testWidgets('호스트: 견적 제출 → 수정 → 보낸 견적 → 받은 예약 확정', (tester) async {
+  testWidgets('사장님: 견적 제출 → 수정 → 보낸 견적 → 받은 예약 확정', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');
     final server = FakeBackend(asHost: true);
     await http.runWithClient(() async {
@@ -175,7 +175,7 @@ void main() {
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '03b_host_chat');
       expect(find.text('20명 펜션 찾아요'), findsOneWidget);
-      expect(find.text('게스트'), findsOneWidget);
+      expect(find.text('손님'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await settle(tester);
       await shot(tester, '03c_chat_list');

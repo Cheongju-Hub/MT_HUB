@@ -95,7 +95,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               Text(_editing ? '견적 수정하기' : '견적 제출하기', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
               const SizedBox(height: 4),
               Text(
-                _editing ? '게스트가 수락하기 전까지 고칠 수 있어요.' : '제출과 동시에 게스트와의 채팅방이 열려요.',
+                _editing ? '손님이 수락하기 전까지 고칠 수 있어요.' : '제출과 동시에 손님과의 채팅방이 열려요.',
                 style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 18),

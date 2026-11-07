@@ -14,7 +14,7 @@ const _word = 'AVeryLongUnbrokenHostNameWithoutAnySpacesThatCouldBreakTheLayoutE
 
 List<BidItem> _bids() => [
   for (var i = 0; i < 6; i++)
-    BidItem(id: 'stress-bid-$i', hostName: i.isEven ? _long : _word, badge: '호스트', price: '₩${i + 1}9,999,000', message: _long * 3, time: '방금', color: Colors.blue),
+    BidItem(id: 'stress-bid-$i', hostName: i.isEven ? _long : _word, badge: '사장님', price: '₩${i + 1}9,999,000', message: _long * 3, time: '방금', color: Colors.blue),
 ];
 
 void main() {

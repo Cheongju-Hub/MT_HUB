@@ -80,7 +80,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!exists) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('채팅은 호스트가 견적을 보내야 열려요. 견적이 도착하면 자동으로 채팅방이 생겨요!'),
+        content: Text('채팅은 사장님이 견적을 보내야 열려요. 견적이 도착하면 자동으로 채팅방이 생겨요!'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: Duration(seconds: 3),
@@ -324,7 +324,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         post.bids.insert(0, BidItem(
           id: '${post.id}_bid$i',
           hostName: names[i],
-          badge: '호스트',
+          badge: '사장님',
           price: won(price),
           message: '조건 확인했어요. 인원·일정 기준으로 맞춘 견적이에요.',
           time: '방금',

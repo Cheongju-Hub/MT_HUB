@@ -26,7 +26,7 @@ void main() {
     writeQaReport();
   });
 
-  testWidgets('호스트: 옵션 수정 폼', (tester) async {
+  testWidgets('사장님: 옵션 수정 폼', (tester) async {
     setUpQaView(tester, folder: 'feature_host');
     await startLoggedIn(tester);
     await tab(tester, '마이');
@@ -62,7 +62,7 @@ void main() {
     writeQaReport();
   });
 
-  testWidgets('호스트 받은 리뷰 · 카테고리 시세', (tester) async {
+  testWidgets('사장님 받은 리뷰 · 카테고리 시세', (tester) async {
     setUpQaView(tester, folder: 'feature_misc');
     await startLoggedIn(tester);
     await tapText(tester, '식당');

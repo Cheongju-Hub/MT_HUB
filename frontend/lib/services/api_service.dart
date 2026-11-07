@@ -53,7 +53,7 @@ class ApiService {
       price: '₩150,000~', score: '4.7', reviewCount: '3',
       tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
-      hostName: '숲속스테이', hostBadge: '인증 호스트',
+      hostName: '숲속스테이', hostBadge: '인증 사장님',
       description: '단체 모임에 적합한 넓은 독채 숙소입니다.',
       highlights: const ['최대 20명', '바비큐 시설', '주차 가능'],
       reviews: const [
@@ -77,7 +77,7 @@ class ApiService {
       price: '₩350,000~', score: '4.8', reviewCount: '64',
       tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
-      hostName: '청주관광버스', hostBadge: '인증 호스트',
+      hostName: '청주관광버스', hostBadge: '인증 사장님',
       description: '단체 모임과 워크숍 이동을 위한 전세버스입니다.',
       highlights: const ['45인승', '보험 가입', '일정 협의 가능'],
       reviews: const [], options: const [
@@ -89,7 +89,7 @@ class ApiService {
       price: '₩80,000~', score: '4.7', reviewCount: '32',
       tag: '실속', tagColor: AppColors.orange, cardColor: AppColors.orangeBg,
       icon: Icons.speaker_rounded, category: '워크숍', chips: const ['음향', '프로젝터', '마이크'],
-      hostName: '올인원 렌탈', hostBadge: '인증 호스트',
+      hostName: '올인원 렌탈', hostBadge: '인증 사장님',
       description: '워크숍과 세미나에 필요한 장비를 대여합니다.',
       highlights: const ['장비 설치 지원', '마이크 포함', '당일 대여 가능'],
       reviews: const [], options: const [
@@ -101,7 +101,7 @@ class ApiService {
       price: '₩18,000~', score: '4.8', reviewCount: '51',
       tag: '모임 추천', tagColor: AppColors.green, cardColor: AppColors.green3,
       icon: Icons.outdoor_grill_rounded, category: '식당', chips: const ['단체식', '현장 배송', '바비큐'],
-      hostName: '맛있는 모임', hostBadge: '인증 호스트',
+      hostName: '맛있는 모임', hostBadge: '인증 사장님',
       description: '단체 인원에 맞춰 식사와 바비큐를 준비합니다.',
       highlights: const ['인원별 견적', '현장 배송', '메뉴 협의'],
       reviews: const [], options: const [
@@ -113,7 +113,7 @@ class ApiService {
       price: '₩200,000~', score: '4.9', reviewCount: '27',
       tag: '프로그램', tagColor: AppColors.pink, cardColor: AppColors.primary3,
       icon: Icons.celebration_rounded, category: '파티룸', chips: const ['단체 대관', '음향', '프로젝터'],
-      hostName: '플레이타임', hostBadge: '인증 호스트',
+      hostName: '플레이타임', hostBadge: '인증 사장님',
       description: '단체 모임과 행사를 위한 파티룸입니다.',
       highlights: const ['단체 이용 가능', '음향 시설', '시간 협의'],
       reviews: const [], options: const [
@@ -125,7 +125,7 @@ class ApiService {
       price: '₩150,000~', score: '4.6', reviewCount: '19',
       tag: '기록', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.photo_camera_rounded, category: '파티룸', chips: const ['스냅', '단체 사진', '원본 제공'],
-      hostName: '오늘의 기록', hostBadge: '인증 호스트',
+      hostName: '오늘의 기록', hostBadge: '인증 사장님',
       description: '친구·학과 모임을 위한 감성적인 공간입니다.',
       highlights: const ['감성 인테리어', '단체 이용', '예약 시간 협의'],
       reviews: const [], options: const [
@@ -143,8 +143,8 @@ class ApiService {
       deadline: '2026.11.03', schedule: '2026.11.03 — 2026.11.04',
       tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
       bids: [
-        BidItem(id: 'bid-1', hostName: '강릉 바다펜션', badge: '호스트', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
-        BidItem(id: 'bid-2', hostName: '솔향기 스테이', badge: '호스트', price: '₩1,350,000', message: '독채 전체 이용 기준입니다.', time: '1시간 전', color: AppColors.green),
+        BidItem(id: 'bid-1', hostName: '강릉 바다펜션', badge: '사장님', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
+        BidItem(id: 'bid-2', hostName: '솔향기 스테이', badge: '사장님', price: '₩1,350,000', message: '독채 전체 이용 기준입니다.', time: '1시간 전', color: AppColors.green),
       ],
     ),
     PostData(
@@ -155,7 +155,7 @@ class ApiService {
       deadline: '2026.11.12', schedule: '2026.11.12 — 2026.11.12',
       tags: const ['워크숍', '왕복', '전세버스'], status: 'RECRUITING',
       bids: [
-        BidItem(id: 'bid-3', hostName: '청주관광버스', badge: '호스트', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
+        BidItem(id: 'bid-3', hostName: '청주관광버스', badge: '사장님', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
       ],
     ),
     PostData(
@@ -525,14 +525,14 @@ class ApiService {
 
   static String _notifTitleFor(String backendType) {
     switch (backendType) {
-      case 'AI_PICK_REQUEST': return '게스트가 ${UserSession.instance.name}님을 기다려요!';
+      case 'AI_PICK_REQUEST': return '손님이 ${UserSession.instance.name}님을 기다려요!';
       case 'QUOTE_RECEIVED': return '새 견적이 도착했어요!';
       case 'QUOTE_ACCEPTED': return '견적이 수락됐어요!';
       case 'QUOTE_REJECTED': return '견적이 거절됐어요';
       case 'MESSAGE_RECEIVED': return '새 메시지가 도착했어요';
       case 'RESERVATION_CONFIRMED': return '예약이 확정됐어요!';
       case 'RESERVATION_CANCELLED': return '예약이 취소됐어요';
-      case 'HOST_INTEREST_RECEIVED': return '게스트가 관심을 보였어요!';
+      case 'HOST_INTEREST_RECEIVED': return '손님이 관심을 보였어요!';
       case 'REVIEW_RECEIVED': return '새 리뷰가 달렸어요!';
       case 'KEYWORD_POST_MATCHED': return '키워드에 맞는 새 요청이 올라왔어요!';
       default: return '알림';
@@ -635,7 +635,7 @@ class ApiService {
       incomingNotifs.add(notifFromServer({
         'notificationId': 'mock-aipick-${DateTime.now().millisecondsSinceEpoch}',
         'type': 'AI_PICK_REQUEST',
-        'message': '지금 확인하고 게스트와 매칭을 시작해보세요',
+        'message': '지금 확인하고 손님과 매칭을 시작해보세요',
         'createdAt': DateTime.now().toIso8601String(),
         'isRead': false,
       }));
@@ -691,7 +691,7 @@ class ApiService {
         id: '${qm['quoteId']}',
         hostId: qm['hostId'] as int?,
         hostName: qm['hostName'] as String,
-        badge: '호스트',
+        badge: '사장님',
         price: '₩${_formatWon(qm['price'] as int)}',
         message: qm['description'] as String? ?? '',
         time: _relativeTime(qm['createdAt'] as String),
@@ -813,7 +813,7 @@ class ApiService {
           postId: post.id,
           postTitle: post.title,
           hostName: bid.hostName,
-          hostType: '호스트',
+          hostType: '사장님',
           lastMessage: '제안을 수락하셨어요. 세부 일정을 조율해보세요!',
           time: '방금',
           color: bid.color,
@@ -855,7 +855,7 @@ class ApiService {
         final post = _mockPosts[i];
         _mockPosts[i] = post.copyWith(bids: [
           ...post.bids,
-          BidItem(id: quoteId, hostName: UserSession.instance.name, badge: '호스트', price: '₩${_formatWon(price)}', message: description, time: '방금', color: AppColors.primary, hostId: UserSession.instance.userId),
+          BidItem(id: quoteId, hostName: UserSession.instance.name, badge: '사장님', price: '₩${_formatWon(price)}', message: description, time: '방금', color: AppColors.primary, hostId: UserSession.instance.userId),
         ]);
       }
       return;
@@ -1038,7 +1038,7 @@ class ApiService {
       category: _catLabel(category),
       chips: options.take(3).map((o) => o.name).toList(),
       hostName: m['hostName'] as String,
-      hostBadge: '호스트',
+      hostBadge: '사장님',
       description: m['description'] as String? ?? '',
       highlights: options.expand((o) => o.amenities).toSet().take(6).toList(), // 옵션들의 편의시설을 대표 특징으로
       reviews: reviews,
@@ -1131,7 +1131,7 @@ class ApiService {
       _mockServices.insert(0, ServiceItem(
         id: id, title: title, location: region, price: '가격 문의', score: '0.0', reviewCount: '0', tag: '',
         tagColor: style.$1, cardColor: style.$2, icon: style.$3, category: categoryLabel, chips: const [],
-        hostName: UserSession.instance.name, hostBadge: '호스트', description: description, highlights: const [], reviews: const [],
+        hostName: UserSession.instance.name, hostBadge: '사장님', description: description, highlights: const [], reviews: const [],
       ));
       return id;
     }

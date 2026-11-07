@@ -200,8 +200,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '게스트가 견적을 수락했어요 ✓',
-                    'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '게스트가 견적을 거절했어요',
+                    'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
+                    'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '손님이 견적을 거절했어요',
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
@@ -346,9 +346,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                 child: Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => '게스트가 견적을 수락했어요 ✓',
-                    'REJECTED' => '게스트가 견적을 거절했어요',
-                    _ => '게스트의 응답을 기다리는 중이에요',
+                    'ACCEPTED' => '손님이 견적을 수락했어요 ✓',
+                    'REJECTED' => '손님이 견적을 거절했어요',
+                    _ => '손님의 응답을 기다리는 중이에요',
                   },
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),

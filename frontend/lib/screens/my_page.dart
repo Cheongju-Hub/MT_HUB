@@ -622,7 +622,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
           // ── 호스트 관리 ───────────────────────────
           _buildSectionCard(
-            title: '호스트 관리',
+            title: '사장님 메뉴',
             icon: Icons.storefront_outlined,
             iconColor: AppColors.primary,
             children: [
