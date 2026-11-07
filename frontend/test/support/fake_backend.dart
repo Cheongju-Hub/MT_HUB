@@ -22,6 +22,7 @@ class FakeBackend {
   /// 등록된 요청글 — 앱이 서버 ID로 다룰 수 있어야 한다
   Map<String, dynamic>? createdPost;
   Map<String, dynamic>? _paying;
+  bool _wished = false;
   bool _quoteSent = false;
   String _hostReservationStatus = 'PENDING';
 
@@ -73,6 +74,26 @@ class FakeBackend {
       case 'POST /users/login':
         if (body['password'] != 'password123') return _error(401, '이메일 또는 비밀번호가 올바르지 않습니다.');
         return _ok({'userId': asHost ? hostId : guestId, 'email': body['email'], 'name': asHost ? '청주 숲속펜션' : '게스트', 'token': 'access', 'refreshToken': 'refresh', 'expiresIn': 1800});
+      case 'POST /users/signup':
+        if (body['email'] == 'dup@test.com') return _error(409, '이미 가입된 이메일입니다.');
+        return _ok({'userId': guestId, 'email': body['email'], 'name': body['name']});
+      case 'POST /wishes/10':
+        _wished = true;
+        return _ok({'wishId': 1, 'serviceId': 10, 'serviceTitle': _service['title'], 'postId': null, 'postTitle': null});
+      case 'DELETE /wishes/10':
+        _wished = false;
+        return _ok(null);
+      case 'POST /keyword-alerts':
+        return _ok({'alertId': 7, 'keyword': body['keyword']});
+      case 'POST /ai-pick/matches':
+        return _ok([
+          {
+            'serviceId': 10, 'category': 'PENSION', 'title': _service['title'], 'region': '충북 청주', 'minPrice': 500000, 'priceUnit': '1박',
+            'averageRating': 4.5, 'reviewCount': 3, 'score': 0.9, 'matchPercent': 90, 'matchedKeywords': ['바비큐'], 'missedKeywords': <String>[],
+          },
+        ]);
+      case 'POST /ai-pick/notifications':
+        return _ok({'sentCount': (body['serviceIds'] as List).length});
       case 'POST /auth/refresh':
         return _ok({'token': 'access2', 'refreshToken': 'refresh2', 'expiresIn': 1800});
       case 'GET /posts':
@@ -158,6 +179,7 @@ class FakeBackend {
       case 'GET /reviews/service/10':
         return _ok(<dynamic>[]);
       case 'GET /wishes/me':
+        return _ok(_wished ? [{'wishId': 1, 'serviceId': 10, 'serviceTitle': _service['title'], 'postId': null, 'postTitle': null}] : <dynamic>[]);
       case 'GET /keyword-alerts':
         return _ok(<dynamic>[]);
       case 'GET /notifications':

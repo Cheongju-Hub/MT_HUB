@@ -63,6 +63,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
 
   // 요청 보드
   bool? _mineSel; // null = 자동 (내 요청이 있으면 내 요청부터)
+  bool _matchOnly = false; // 호스트: 내 서비스에 맞는 요청만 보기
   String _cat = '전체';
   final _searchCtrl = TextEditingController();
   String _sort = '최신순';
@@ -221,8 +222,16 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     return [p.title, p.loc, p.cat, p.detail, ...p.tags].any((s) => s.toLowerCase().contains(q));
   }
 
+  /// 호스트가 아직 견적을 보내지 않은, 내 서비스와 같은 카테고리의 모집 중인 요청
+  bool _matchesMyService(PostData p, Set<String> categories) {
+    final me = UserSession.instance.userId;
+    return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me);
+  }
+
   List<PostData> get _visible {
+    final categories = ApiService.myServiceCategories();
     final list = kPosts
+        .where((p) => !_matchOnly || _mine || _matchesMyService(p, categories))
         .where((p) => (_mine ? isMyPost(p) : !isMyPost(p)) && (_cat == '전체' || p.cat == _cat) && _matchesQuery(p))
         .toList();
     if (_sort == '제안 많은순') {
@@ -415,6 +424,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     final othersCount = kPosts.length - mine.length;
     final items = _visible;
     final showTools = !_mine || mine.length > 3;
+    final categories = ApiService.myServiceCategories();
+    final matchCount = kPosts.where((p) => _matchesMyService(p, categories)).length;
     return [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
@@ -426,9 +437,15 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
             _mineSel = v;
             _searchCtrl.clear();
             _cat = '전체';
+            _matchOnly = false;
           }),
         ),
       ),
+      if (!_mine && categories.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: _HostMatchBanner(count: matchCount, active: _matchOnly, onTap: () => setState(() => _matchOnly = !_matchOnly)),
+        ),
       if (_mine && mine.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 0), child: _Summary(mine: mine)),
       if (showTools) ...[
         Padding(
@@ -444,7 +461,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         _CategoryChips(selected: _cat, onSelect: (c) => setState(() => _cat = c)),
       ],
       _ResultBar(
-        label: _mine ? '진행 중인 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
+        label: _mine ? '진행 중인 요청' : _matchOnly ? '내 서비스에 맞는 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
         count: items.length,
         sort: _sort,
         sorts: _sorts,
@@ -1358,6 +1375,42 @@ class _Empty extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// 호스트용 — 내 서비스 카테고리의 새 요청을 모아 본다. 역매칭에서 호스트가 움직이는 시작점
+class _HostMatchBanner extends StatelessWidget {
+  final int count;
+  final bool active;
+  final VoidCallback onTap;
+  const _HostMatchBanner({required this.count, required this.active, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: active ? AppColors.primary : AppColors.primary3,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.storefront_rounded, size: 18, color: active ? Colors.white : AppColors.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '내 서비스에 맞는 요청 $count건',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: active ? Colors.white : AppColors.primary),
+              ),
+            ),
+            Text(active ? '전체 보기' : '모아 보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? Colors.white : AppColors.primary)),
+          ],
+        ),
       ),
     );
   }

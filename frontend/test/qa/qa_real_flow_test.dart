@@ -138,6 +138,11 @@ void main() {
       await tab(tester, '탐색');
       await tapText(tester, '요청 보드');
       await settle(tester);
+      await shot(tester, '00_board_match');
+      // 호스트는 내 서비스에 맞는 요청을 바로 골라 볼 수 있다
+      expect(find.text('내 서비스에 맞는 요청 1건'), findsOneWidget);
+      await tapText(tester, '내 서비스에 맞는 요청 1건');
+      await settle(tester);
       await tapText(tester, '20명 펜션 찾아요');
       await settle(tester);
       await tapText(tester, '이 요청에 견적 보내기');
@@ -308,6 +313,114 @@ void main() {
       await shot(tester, '13_session_expired');
       expect(find.text('이메일로 로그인'), findsOneWidget);
       expect(UserSession.instance.token, isNull);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('회원가입 → 자동 로그인 → 홈', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_more');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+      await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+      await settle(tester);
+      await skipOnboarding(tester);
+      await tapText(tester, '이메일로 가입');
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, '새 사용자');
+      await settle(tester);
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, 'new@test.com');
+      await settle(tester);
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).at(0), 'password123');
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).at(1), 'password123');
+      await settle(tester);
+      await shot(tester, '01_password');
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tapText(tester, '전체 동의하기');
+      await settle(tester);
+      await shot(tester, '02_terms');
+      await tapText(tester, '가입하고 시작하기');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '03_welcome');
+      expect(server.requests, containsAll(['POST /users/signup', 'POST /users/login']));
+      expect(UserSession.instance.token, 'access');
+      expect(qaErrors, isEmpty);
+      await tapText(tester, 'SPACE HUB 시작하기');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '04_home');
+      expect(find.text('홈'), findsOneWidget);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('찜 → 찜 목록, 키워드 알림 추가', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_more');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '탐색');
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.favorite_border_rounded).first);
+      await settle(tester);
+      expect(server.requests, contains('POST /wishes/10'));
+      await tab(tester, '마이');
+      await settle(tester);
+      await tapText(tester, '찜 목록', last: true);
+      await settle(tester);
+      await shot(tester, '05_wishlist');
+      expect(find.text('청주 숲속 펜션'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+
+      final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+      for (var i = 0; i < 12 && find.text('알림 설정').hitTestable().evaluate().isEmpty; i++) {
+        await tester.dragFrom(Offset(size.width / 2, size.height * 0.6), const Offset(0, -150));
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      await tapText(tester, '알림 설정');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '06_alarm_settings');
+      final keyword = find.widgetWithText(TextField, '예) 워크숍, 바비큐, 청주');
+      await tester.ensureVisible(keyword);
+      await settle(tester);
+      await tester.enterText(keyword, '바비큐');
+      await settle(tester);
+      await tester.ensureVisible(find.byType(ElevatedButton).first);
+      await tester.tap(find.byType(ElevatedButton).first, warnIfMissed: false);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '07_keyword_added');
+      expect(server.requests, contains('POST /keyword-alerts'));
+      expect(find.text('바비큐'), findsWidgets);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('AI 픽 매칭 → 사장님에게 알림 보내기', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_more');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, 'AI픽');
+      await typeInto(tester, '11월 20일 1박, 청주에서 20명. 예산 100만원, 바비큐 가능한 펜션');
+      await settle(tester);
+      await shot(tester, '08_aipick_input');
+      await tapText(tester, 'AI 매칭 시작하기');
+      await settle(tester, const Duration(seconds: 4));
+      await shot(tester, '09_aipick_result');
+      expect(server.requests, contains('POST /ai-pick/matches'));
+      expect(find.textContaining('청주 숲속 펜션'), findsWidgets);
+      await tapText(tester, '알림 보내기');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '10_aipick_sent');
+      expect(server.requests, contains('POST /ai-pick/notifications'));
+      expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);
   }, skip: skip);

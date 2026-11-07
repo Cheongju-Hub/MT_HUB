@@ -860,6 +860,14 @@ class ApiService {
     await _request('POST', '/quotes?postId=$postId', body: {'price': price, 'description': description});
   }
 
+  /// 내가 호스트로 운영하는 서비스의 카테고리 — 맞는 요청을 골라 보여주는 데 쓴다
+  static Set<String> myServiceCategories() {
+    if (isMockMode) return _mockServices.take(2).map((s) => s.category).toSet();
+    final me = UserSession.instance.userId;
+    if (me == null) return const {};
+    return kServices.where((s) => s.hostId == me).map((s) => s.category).toSet();
+  }
+
   /// 호스트가 보낸 견적 수정 — 서버는 대기 중인 견적만 받는다. 실패하면 ApiException
   static Future<void> updateQuote({required String quoteId, required int price, required String description}) async {
     if (isMockMode) {
