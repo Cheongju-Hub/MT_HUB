@@ -30,7 +30,7 @@ Future<void> runTour(WidgetTester tester) async {
   await scrollToTop(tester);
   if (await tapIcon(tester, Icons.notifications_none_rounded) || await tapIcon(tester, Icons.notifications_rounded)) {
     await shot(tester, '08_notifications');
-    if (await tapText(tester, '새로운 견적이 도착했어요')) {
+    if (await tapText(tester, '새로운 제안이 도착했어요')) {
       await shot(tester, '09_notif_to_post');
       await back(tester);
     }

@@ -111,7 +111,7 @@ void main() {
     await shot(tester, '01_board');
     await scrollShot(tester, '02_board_scrolled');
     await scrollToTop(tester);
-    if (await tapText(tester, '단체 숙소 및 바비큐 견적 요청')) {
+    if (await tapText(tester, '단체 숙소 및 바비큐 제안 요청')) {
       await shot(tester, '03_post_detail');
       await scrollShot(tester, '04_post_detail_bids', by: 900);
     }

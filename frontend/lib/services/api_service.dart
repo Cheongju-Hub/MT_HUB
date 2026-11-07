@@ -136,7 +136,7 @@ class ApiService {
 
   static final List<PostData> _mockPosts = [
     PostData(
-      id: 'post-1', title: '단체 숙소 및 바비큐 견적 요청',
+      id: 'post-1', title: '단체 숙소 및 바비큐 제안 요청',
       cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
       budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '일반',
       detail: '11월 초 1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
@@ -148,7 +148,7 @@ class ApiService {
       ],
     ),
     PostData(
-      id: 'post-2', title: '워크숍 전세버스 견적 구합니다',
+      id: 'post-2', title: '워크숍 전세버스 제안 받아요',
       cat: '전세버스', catEmoji: '🚌', loc: '충북 청주', count: '42명',
       budget: '50만원', bidCount: 1, authorName: '이서연', authorBadge: '일반',
       detail: '청주에서 출발해 제천으로 왕복 이동할 전세버스를 찾고 있습니다.',
@@ -526,7 +526,7 @@ class ApiService {
   static String _notifTitleFor(String backendType) {
     switch (backendType) {
       case 'AI_PICK_REQUEST': return '손님이 ${UserSession.instance.name}님을 기다려요!';
-      case 'QUOTE_RECEIVED': return '새 견적이 도착했어요!';
+      case 'QUOTE_RECEIVED': return '새 제안이 도착했어요!';
       case 'QUOTE_ACCEPTED': return '견적이 수락됐어요!';
       case 'QUOTE_REJECTED': return '견적이 거절됐어요';
       case 'MESSAGE_RECEIVED': return '새 메시지가 도착했어요';
@@ -542,7 +542,7 @@ class ApiService {
   static Future<List<NotifItem>> fetchNotifications() async {
     if (isMockMode) {
       return const [
-        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 견적이 도착했어요!', body: '단체 숙소 요청에 견적이 도착했습니다.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'post-1'),
+        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 제안이 도착했어요!', body: '단체 숙소 요청에 제안이 도착했어요.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'post-1'),
         NotifItem(id: 'mock-notif-3', type: 'review', title: '새 리뷰가 달렸어요!', body: '가평 숲속 독채 펜션에 새 리뷰가 등록됐어요.', time: '1시간 전', isRead: false, kind: 'REVIEW_RECEIVED', targetType: 'SERVICE', targetId: 'svc-1'),
         NotifItem(id: 'mock-notif-4', type: 'quote', title: '예약이 취소됐어요', body: '예약 내역에서 환불 내용을 확인해 보세요.', time: '3시간 전', isRead: true, kind: 'RESERVATION_CANCELLED', targetType: 'RESERVATION', targetId: 'mock-res-1'),
         NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),

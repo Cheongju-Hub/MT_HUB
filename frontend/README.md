@@ -13,6 +13,8 @@ flutter run -d chrome --dart-define=MOCK_MODE=true
 
 **옵션 없이 실행하거나 빌드하면 실제 백엔드에 연결돼요(기본값).** 이 경우 로그인 화면의 데모 버튼은 나오지 않아요.
 
+> 11/7 개발 마감 기준 상태는 **`docs/frontend_closeout_1107.md`**에 정리돼 있어요.
+
 > 백엔드 담당자는 **`docs/backend_todo.md`**부터 읽어 주세요. 이번 프론트 작업으로 생긴 백엔드 할 일이 한 장에 정리돼 있어요.
 
 ## 실제 백엔드 연결
