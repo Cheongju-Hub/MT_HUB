@@ -1675,7 +1675,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                         children: [
                           Icon(Icons.info_outline_rounded, size: 14, color: AppColors.blue),
                           SizedBox(width: 8),
-                          Expanded(child: Text('이름·생년월일은 본인 인증 후 변경할 수 있어요.', style: TextStyle(fontSize: 11, color: AppColors.blueDeep, fontWeight: FontWeight.w600, height: 1.5))),
+                          Expanded(child: Text('이메일은 로그인 계정이라 변경할 수 없어요.', style: TextStyle(fontSize: 11, color: AppColors.blueDeep, fontWeight: FontWeight.w600, height: 1.5))),
                         ],
                       ),
                     ),
