@@ -158,6 +158,7 @@ class _OptionDetailPageState extends State<OptionDetailPage> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: IconButton(
+  tooltip: '뒤로',
                 icon: Container(
                   width: 36, height: 36,
                   decoration: BoxDecoration(color: Colors.black.withAlpha(90), borderRadius: BorderRadius.circular(12)),

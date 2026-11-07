@@ -278,6 +278,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   // ── 3. 비밀번호 ──
   Widget _buildPassword() {
     final eye = IconButton(
+  tooltip: '비밀번호 표시',
       splashRadius: 18,
       onPressed: () => setState(() => _pwVisible = !_pwVisible),
       icon: Icon(_pwVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 20, color: AppColors.light),

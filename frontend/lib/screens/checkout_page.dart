@@ -148,6 +148,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 elevation: 0,
                 centerTitle: true,
                 leading: IconButton(
+  tooltip: '뒤로',
                   icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.dark),
                   onPressed: _step == null ? () => Navigator.of(context).pop() : null,
                 ),

@@ -120,7 +120,8 @@ class _HostServicesPageState extends State<HostServicesPage> {
               padding: const EdgeInsets.fromLTRB(4, 8, 18, 8),
               child: Row(
                 children: [
-                  IconButton(icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26), onPressed: widget.onBack),
+                  IconButton(
+  tooltip: '뒤로',icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26), onPressed: widget.onBack),
                   const Text('내 서비스 관리', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
                   const Spacer(),
                   TextButton.icon(
@@ -237,12 +238,14 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ),
                 ),
                 IconButton(
+  tooltip: '수정',
                   onPressed: () => _showServiceForm(existing: s),
                   icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.mid),
                   style: IconButton.styleFrom(padding: const EdgeInsets.all(6), backgroundColor: AppColors.bg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                 ),
                 const SizedBox(width: 6),
                 IconButton(
+  tooltip: '삭제',
                   onPressed: () => _confirmDeleteService(s),
                   icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.orange),
                   style: IconButton.styleFrom(padding: const EdgeInsets.all(6), backgroundColor: AppColors.orangeBg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),

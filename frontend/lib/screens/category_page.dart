@@ -125,6 +125,7 @@ class _CategoryPageState extends State<CategoryPage> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: IconButton(
+  tooltip: '뒤로',
                       padding: EdgeInsets.zero,
                       alignment: Alignment.centerLeft,
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.dark),

@@ -98,6 +98,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               child: Row(
                 children: [
                   IconButton(
+  tooltip: '닫기',
                     icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
                     onPressed: () => Navigator.of(context).pop(),
                   ),

@@ -46,7 +46,8 @@ class _HostReviewsPageState extends State<HostReviewsPage> {
               padding: const EdgeInsets.fromLTRB(4, 8, 18, 8),
               child: Row(
                 children: [
-                  IconButton(icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26), onPressed: widget.onBack),
+                  IconButton(
+  tooltip: '뒤로',icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26), onPressed: widget.onBack),
                   const Text('받은 리뷰', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
                 ],
               ),

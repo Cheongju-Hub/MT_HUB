@@ -920,6 +920,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       child: Row(
         children: [
           IconButton(
+  tooltip: '뒤로',
             icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26),
             onPressed: () => setState(() => _subPage = null),
           ),

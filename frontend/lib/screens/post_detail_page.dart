@@ -662,6 +662,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       const SizedBox(width: 8),
                       // 견적 거절
                       IconButton(
+  tooltip: '닫기',
                         onPressed: () => _confirmRejectBid(bid),
                         icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.light),
                         style: IconButton.styleFrom(

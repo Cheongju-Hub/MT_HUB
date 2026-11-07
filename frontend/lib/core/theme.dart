@@ -67,7 +67,7 @@ class AppColors {
   static const purple3      = Color(0xFF7B5CFA); // AI픽 헤더
   static const dark         = Color(0xFF1E2430);
   static const mid          = Color(0xFF626B7A);
-  static const light        = Color(0xFFA3ABB8);
+  static const light        = Color(0xFF7E8796); // 흰 배경에서 읽히도록 대비를 높인 값
   static const surface      = Color(0xFFFFFFFF);
   static const border       = Color(0xFFE4E8F0);
   static const bg           = Color(0xFFF4F6FA);

@@ -615,6 +615,7 @@ class _SearchFieldState extends State<_SearchField> {
           ),
           if (widget.controller.text.isNotEmpty)
             IconButton(
+  tooltip: '지우기',
               splashRadius: 18,
               onPressed: widget.onClear,
               icon: const Icon(Icons.cancel_rounded, size: 19, color: AppColors.light),
