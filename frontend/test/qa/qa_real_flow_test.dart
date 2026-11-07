@@ -651,6 +651,38 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // "나중에"로 닫아도 요청 상세가 수락한 제안과 다음 할 일(예약 내역)을 보여주고, 목록은 "수락함"
+  testWidgets('제안 수락 → 나중에 → 요청 상세에 수락함과 예약 내역 보기', (tester) async {
+    setUpQaView(tester, folder: 'real_flow');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '탐색');
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      await tapText(tester, '20명 펜션 찾아요');
+      await settle(tester);
+      await tapText(tester, '최저가 수락');
+      await settle(tester);
+      await tapText(tester, '제안 수락 ✓');
+      await settle(tester, const Duration(seconds: 2));
+      expect(await tapText(tester, '나중에'), isTrue);
+      await settle(tester);
+      // "나중에"는 목록으로 돌아간다 — 다시 연다
+      await tapText(tester, '20명 펜션 찾아요');
+      await settle(tester);
+      await shot(tester, '04d_accepted_post');
+      expect(find.text('수락함'), findsWidgets); // 상단 상태와 수락한 제안 카드
+      expect(find.text('예약 내역 보기'), findsOneWidget);
+      expect(await tapText(tester, '예약 내역 보기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('결제 대기'), findsOneWidget);
+      expect(server.requests, contains('GET /reservations/me'));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 수락 다음 할 일은 결제 — 수락 완료 창에서 바로 예약 내역(결제)으로 간다
   testWidgets('제안 수락 → 결제하러 가기 → 예약 내역', (tester) async {
     setUpQaView(tester, folder: 'real_flow');

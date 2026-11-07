@@ -257,3 +257,7 @@ String scheduleLabel(String? schedule) {
 
 /// 지금 화면에 열려 있는 채팅방 ID — 그 방의 새 메시지 알림은 배너로 다시 띄우지 않는다 (ChatRoomPage가 채운다)
 final openChatRoomId = ValueNotifier<String?>(null);
+
+/// 끝난 요청의 상태 문구 — 제안을 수락해서 닫힌 글은 "수락함", 그냥 마감(직접 마감·기한 지남)은 "마감".
+/// 전에는 둘 다 "마감"이라 손님이 예약으로 이어진 요청인지 목록에서 알 수 없었다
+String closedLabel(PostData p) => p.isCompleted ? '완료' : p.bids.any((b) => b.status == 'ACCEPTED') ? '수락함' : '마감';

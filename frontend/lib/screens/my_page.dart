@@ -200,7 +200,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'title': p.title,
             'cat': p.cat,
             'date': p.deadline,
-            'status': p.isOpen ? '모집중' : p.isCompleted ? '완료' : '마감',
+            'status': p.isOpen ? '모집중' : closedLabel(p),
             'bids': '${p.bidCount}',
             'budget': p.budget,
           }));

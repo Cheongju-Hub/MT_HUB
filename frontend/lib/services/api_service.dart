@@ -866,6 +866,16 @@ class ApiService {
           'paymentStatus': 'PENDING',
           'hostId': 0,
         });
+        // 실서버처럼 글은 마감, 이 제안은 수락됨 — 목록이 "수락함"으로, 사장님 화면이 "수락됐어요"로 보인다
+        final pi = _mockPosts.indexWhere((p) => p.id == post.id);
+        if (pi >= 0) {
+          _mockPosts[pi] = _mockPosts[pi].copyWith(status: 'CLOSED', bids: [
+            for (final b in _mockPosts[pi].bids)
+              b.id == quoteId
+                  ? BidItem(id: b.id, hostId: b.hostId, status: 'ACCEPTED', hostName: b.hostName, badge: b.badge, price: b.price, message: b.message, time: b.time, color: b.color)
+                  : b,
+          ]);
+        }
         _mockChatRooms.removeWhere((r) => r.quoteId == quoteId); // 제안이 올 때 생긴 방을 수락한 방으로 바꾼다
         _mockChatRooms.insert(0, ChatRoom(
           id: 'mock-room-$quoteId',

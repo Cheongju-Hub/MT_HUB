@@ -270,7 +270,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                post.isCompleted ? '완료' : isExpired ? '마감' : '모집중',
+                                post.isCompleted || isExpired ? closedLabel(post) : '모집중',
                                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isExpired ? AppColors.light : AppColors.successGreen),
                               ),
                             ),
@@ -471,6 +471,43 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           child: Text('보낸 견적 ${_myBid(post)!.price} · 수정', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        )
+                      : _isOwner && !post.isOpen && post.bids.any((b) => b.status == 'ACCEPTED')
+                      // ── 제안을 수락한 내 요청: 다음 할 일은 예약·결제. 다시 요청은 옆에 작게 ──────
+                      ? Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  widget.onBack();
+                                  requestAgain.value = (category: post.cat, prefill: prefillFromPost(post));
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(52),
+                                  side: const BorderSide(color: AppColors.border, width: 1.5),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                ),
+                                child: const Text('다시 요청', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  widget.onBack();
+                                  openMySubPage.value = 'reservations';
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  minimumSize: const Size.fromHeight(52),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                  elevation: 0,
+                                ),
+                                child: const Text('예약 내역 보기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+                              ),
+                            ),
+                          ],
                         )
                       : _isOwner && !post.isOpen
                       // ── 끝난 내 요청: 같은 조건으로 새 요청서를 연다 (정기 모임) ──────
@@ -798,6 +835,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(6)),
                     child: const Text('최저가', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
+                  ),
+                ],
+                // 어느 제안을 수락했는지 — 마감된 요청을 다시 볼 때 알 수 있게
+                if (bid.status == 'ACCEPTED') ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(6)),
+                    child: const Text('수락함', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                   ),
                 ],
                 const SizedBox(width: 8),
