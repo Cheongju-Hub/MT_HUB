@@ -114,6 +114,7 @@ void main() {
     await tester.drag(find.text('밀어서 마감할 요청'), const Offset(-500, 0));
     await settle(tester);
     await shot(tester, '05_close_dialog');
+    expect(find.textContaining('수락할 수 없게 돼요'), findsNothing); // 제안이 없는 요청이라 받은 제안 안내는 없다
     await tapText(tester, '마감하기');
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '06_closed');

@@ -936,7 +936,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                       builder: (ctx) => AlertDialog(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         title: const Text('요청 마감', style: TextStyle(fontWeight: FontWeight.w900)),
-                        content: const Text('이 요청을 마감할까요?\n마감하면 더 이상 제안을 받을 수 없어요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+                        // 받은 제안이 있으면 마감 뒤엔 그 제안도 수락할 수 없다는 것까지 알린다
+                        content: Text(
+                          '이 요청을 마감할까요?\n마감하면 더 이상 제안을 받을 수 없어요.'
+                          '${(int.tryParse(q['bids'] ?? '') ?? 0) > 0 ? '\n받은 제안 ${q['bids']}개도 수락할 수 없게 돼요.' : ''}',
+                          style: const TextStyle(fontSize: 13, color: AppColors.mid),
+                        ),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('아니요', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
                           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('마감하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w800))),

@@ -109,7 +109,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('요청 마감', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: const Text('마감하면 더 이상 제안을 받을 수 없어요. 마감할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+        // 받은 제안이 있으면 마감 뒤엔 그 제안도 수락할 수 없다는 것까지 알린다
+        content: Text('마감하면 더 이상 제안을 받을 수 없어요.${widget.post.bids.isNotEmpty ? ' 받은 제안 ${widget.post.bids.length}개도 수락할 수 없게 돼요.' : ''} 마감할까요?', style: const TextStyle(fontSize: 13, color: AppColors.mid)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('닫기', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
           TextButton(
