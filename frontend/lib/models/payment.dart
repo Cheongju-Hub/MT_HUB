@@ -37,7 +37,7 @@ const kInstallmentMonths = [0, 2, 3, 4, 5, 6]; // 0 = 일시불
 /// 결제할 대상 — 결제 화면에 넘기는 주문 정보
 class CheckoutOrder {
   final String reservationId;
-  final String title;       // 예) 가평 숲속 독채 펜션
+  final String title;       // 예) 청주 숲속 독채 펜션
   final String? optionName; // 예) 독채 1박
   final String? hostName;
   final String? schedule;   // 예) 2026.11.03 — 2026.11.04

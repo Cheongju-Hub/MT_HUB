@@ -13,7 +13,7 @@ void main() {
   testWidgets('옵션 상세 → 이 옵션으로 예약', (tester) async {
     setUpQaView(tester, folder: 'feature_option');
     await startLoggedIn(tester);
-    await tab(tester, '탐색'); // 데모 계정 본인의 서비스(가평)는 사장님 보기로 열리므로 다른 사장님 서비스로
+    await tab(tester, '탐색'); // 데모 계정 본인의 서비스(청주 숲속 독채)는 사장님 보기로 열리므로 다른 사장님 서비스로
     await tapText(tester, '대청호 호수뷰 단체펜션');
     await shot(tester, '01_service_detail');
     await scrollShot(tester, '02_service_options', by: 380);

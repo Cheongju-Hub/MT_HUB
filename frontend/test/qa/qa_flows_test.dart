@@ -74,9 +74,9 @@ void main() {
   // 서버가 자기 서비스 예약을 막지 않으므로, 탐색에서 내 서비스를 열면 예약·찜 버튼이 없어야 한다
   testWidgets('흐름: 탐색에서 내 서비스를 열면 사장님 보기', (tester) async {
     setUpQaView(tester, folder: 'flow_own_service');
-    await startLoggedIn(tester); // 데모 계정은 가평 숲속 독채 펜션의 사장님
+    await startLoggedIn(tester); // 데모 계정은 청주 숲속 독채 펜션의 사장님
     await tab(tester, '탐색');
-    expect(await tapText(tester, '가평 숲속 독채 펜션'), isTrue);
+    expect(await tapText(tester, '청주 숲속 독채 펜션'), isTrue);
     await shot(tester, '01_own_service');
     expect(find.text('예약하기'), findsNothing);
     expect(find.byTooltip('찜하기'), findsNothing);
