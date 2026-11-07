@@ -48,12 +48,23 @@ class ApiService {
   static final Map<String, String> _mockNames = {
     'demo@spacehub.local': '데모 사용자',
   };
-  static final Set<String> _mockWishedServices = {'svc-1'};
+  // 찜은 계정마다 따로 — 데모 계정만 시연용으로 svc-1을 찜해 둔 상태에서 시작한다
+  static final Map<String, Set<String>> _mockWishesByEmail = {};
+  static Set<String> get _mockWishedServices => _mockWishesByEmail.putIfAbsent(UserSession.instance.email, () => _isMockDemo ? {'svc-1'} : <String>{});
   static final Set<String> _mockWishedPosts = <String>{};
   static Map<String, dynamic>? _mockPostDraft;
 
-  /// Mock 데모 계정이 사장님으로 가진 서비스 — 처음 두 개 (호스트 화면도 둘러볼 수 있게)
-  static Iterable<ServiceItem> get _mockMyServices => _mockServices.take(2);
+  static const _mockDemoEmail = 'demo@spacehub.local';
+
+  /// 지금 Mock 데모 계정으로 로그인했는지 — 데모 전용 데이터(내 서비스, 받은 예약, 제안 받은 채팅방)는 데모 계정에만 보인다
+  static bool get _isMockDemo => UserSession.instance.email == _mockDemoEmail;
+
+  /// Mock 사용자 번호 — 데모 계정은 1(데모 요청의 작성자), 새로 가입한 계정은 저마다 다른 번호.
+  /// 전에는 모두 1이라 새로 가입한 손님이 데모 계정의 요청을 자기 글로 봤다
+  static int _mockUserId(String email) => email == _mockDemoEmail ? 1 : 1000 + (email.hashCode & 0xFFFFF);
+
+  /// Mock 데모 계정이 사장님으로 가진 서비스 — 처음 두 개 (호스트 화면도 둘러볼 수 있게). 새 계정은 없음
+  static Iterable<ServiceItem> get _mockMyServices => _isMockDemo ? _mockServices.take(2) : const <ServiceItem>[];
 
   /// Mock 데모 계정 본인의 서비스 ID — AI 픽 등에서 나에게 알림을 보내지 않게
   static Set<String> get mockMyServiceIds => _mockMyServices.map((s) => s.id).toSet();
@@ -449,7 +460,7 @@ class ApiService {
         name: _mockNames[normalizedEmail] ?? savedName ?? normalizedEmail.split('@').first,
         email: normalizedEmail,
         token: 'mock-token-${normalizedEmail.hashCode}',
-        userId: 1,
+        userId: _mockUserId(normalizedEmail),
       );
       _sessionExpiredHandled = false;
       return true;
@@ -487,7 +498,7 @@ class ApiService {
         name: name.trim(),
         email: normalizedEmail,
         token: 'mock-token-${normalizedEmail.hashCode}',
-        userId: 1,
+        userId: _mockUserId(normalizedEmail),
       );
       _sessionExpiredHandled = false;
       return true;
@@ -1482,7 +1493,7 @@ class ApiService {
   /// 실서버는 사장님이 견적을 보내면 채팅방이 생긴다(시드한 demo-guest-1도 방 2개).
   /// Mock 데모 계정도 같은 모습이 되게, 내 요청에 온 제안마다 수락 전 방을 한 번 만들어 둔다.
   static void _seedDemoQuoteRooms() {
-    if (_demoRoomsSeeded || UserSession.instance.email != 'demo@spacehub.local') return;
+    if (_demoRoomsSeeded || !_isMockDemo) return;
     _demoRoomsSeeded = true;
     for (final post in _mockPosts.where((p) => p.userId == 1 && p.isOpen)) {
       for (final bid in post.bids.reversed) {
@@ -1783,7 +1794,7 @@ class ApiService {
 
   /// 내(호스트)가 받은 예약 요청 목록
   static Future<List<Map<String, dynamic>>> fetchHostReservations() async {
-    if (isMockMode) return _mockHostReservations.map((r) => Map<String, dynamic>.from(r)).toList();
+    if (isMockMode) return (_isMockDemo ? _mockHostReservations : const <Map<String, dynamic>>[]).map((r) => Map<String, dynamic>.from(r)).toList();
     final list = await _request('GET', '/reservations/host/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }

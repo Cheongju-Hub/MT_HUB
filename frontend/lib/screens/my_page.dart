@@ -165,10 +165,11 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
   /// 등록한 서비스가 있으면 이름 옆 배지를 '사장님'으로. 실패하면 배지를 '손님'으로 둔다
   int _myServiceCount = 0;
+  bool _serviceCountLoaded = false; // 불러오기 전에는 0이어도 사장님 메뉴를 줄이지 않는다 (사장님 화면이 깜빡이지 않게)
   Future<void> _fetchServiceCount() async {
     try {
       final n = await ApiService.fetchMyServiceCount();
-      if (mounted) setState(() => _myServiceCount = n);
+      if (mounted) setState(() { _myServiceCount = n; _serviceCountLoaded = true; });
     } catch (_) {}
   }
 
@@ -636,7 +637,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             title: '사장님 메뉴',
             icon: Icons.storefront_outlined,
             iconColor: AppColors.primary,
-            children: [
+            // 서비스가 없는 손님에게 빈 사장님 화면 4개를 보여주지 않고, 사장님이 되는 입구 하나만 둔다
+            children: _serviceCountLoaded && _myServiceCount == 0
+                ? [
+                    _buildMenuItem(icon: Icons.add_business_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '서비스 등록하고 사장님 시작하기', onTap: () => setState(() => _subPage = 'hostServices')),
+                  ]
+                : [
               _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', badge: _myServiceCount > 0 ? '$_myServiceCount' : null, onTap: () => setState(() => _subPage = 'hostServices')),
               _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
               _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),

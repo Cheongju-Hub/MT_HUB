@@ -1,0 +1,62 @@
+// 처음 가입한 손님의 첫 화면 (Mock 모드)
+// 데모 계정과 섞이지 않고, 빈 상태에서 무엇을 해야 할지 보이는지 확인한다.
+// 결과: build/qa/new_user/*.png, errors.txt
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:space_hub/main.dart';
+
+import 'qa_harness.dart';
+
+void main() {
+  setUpAll(loadQaFonts);
+
+  testWidgets('새 손님: 가입 → 홈 → 마이가 데모 계정과 섞이지 않는다', (tester) async {
+    setUpQaView(tester, folder: 'new_user');
+    SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+    await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+    await settle(tester);
+    await skipOnboarding(tester);
+
+    expect(await tapText(tester, '이메일로 가입하고 시작하기'), isTrue);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, '김새봄');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'newbie@test.com');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'password123');
+    await tester.enterText(find.byType(TextField).at(1), 'password123');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tapText(tester, '전체 동의하기');
+    await settle(tester);
+    await tapText(tester, '가입하고 시작하기');
+    await settle(tester, const Duration(seconds: 3));
+    await tapText(tester, 'SPACE HUB 시작하기');
+    await settle(tester, const Duration(seconds: 3));
+
+    await shot(tester, '01_home');
+    expect(find.text('사장님 현황'), findsNothing); // 서비스가 없는 새 손님은 사장님이 아니다
+    expect(find.text('경영학과 MT 30명 펜션 찾아요'), findsNothing); // 데모 계정의 요청이 내 것으로 보이면 안 된다
+    await scrollShot(tester, '02_home_scrolled');
+
+    await tab(tester, '채팅');
+    await shot(tester, '03_chat');
+    expect(find.text('아직 채팅이 없어요'), findsOneWidget);
+
+    await tab(tester, '마이');
+    await shot(tester, '04_my');
+    expect(find.text('김새봄'), findsWidgets);
+    expect(find.text('손님'), findsWidgets); // 이름 옆 배지
+    // 서비스가 없으면 빈 사장님 화면 대신 사장님이 되는 입구 하나
+    expect(find.text('서비스 등록하고 사장님 시작하기'), findsOneWidget);
+    expect(find.text('받은 예약 요청'), findsNothing);
+    expect(find.text('0개'), findsNWidgets(2)); // 찜 0개, 작성 리뷰 0개 — 데모 계정의 찜이 섞이지 않는다
+    writeQaReport();
+  });
+}

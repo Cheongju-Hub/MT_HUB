@@ -2,6 +2,7 @@
 // flutter test test/qa/qa_host_reservation_test.dart --dart-define=MOCK_MODE=true --timeout 60s
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/screens/host_reservations_page.dart';
 import 'package:space_hub/services/api_service.dart';
 
@@ -10,6 +11,8 @@ void main() {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    // 받은 예약 시연 데이터는 Mock 데모 계정에만 있다
+    UserSession.instance.setUser(name: '데모 사용자', email: 'demo@spacehub.local', token: 'mock', userId: 1);
     await tester.pumpWidget(MaterialApp(home: HostReservationsPage(onBack: () {})));
     await tester.pump(const Duration(seconds: 1));
   }
