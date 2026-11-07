@@ -115,12 +115,8 @@ void main() {
       await settle(tester);
       await shot(tester, '08b_reservation_paid');
       expect(find.text('결제완료'), findsOneWidget);
-      await back(tester);
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500), warnIfMissed: false);
-      await settle(tester);
-      await tapText(tester, '리뷰 작성 대기');
-      await settle(tester);
-      await tapText(tester, '리뷰 쓰기');
+      // 결제한 예약 카드에서 바로 리뷰를 쓴다 (리뷰 관리 화면 경로는 Mock 흐름 테스트가 확인)
+      expect(await tapText(tester, '리뷰 쓰기'), isTrue);
       await settle(tester);
       await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);
       await settle(tester);
@@ -128,6 +124,7 @@ void main() {
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '08c_review_done');
       expect(server.requests, contains('POST /reviews'));
+      expect(find.text('리뷰 쓰기'), findsNothing); // 쓴 뒤에는 다시 나오지 않는다
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

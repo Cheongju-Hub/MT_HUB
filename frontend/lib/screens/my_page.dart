@@ -1719,9 +1719,15 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               // 결제해서 확정된 예약도 취소할 수 있다 (가능 여부는 환불 미리보기가 알려준다)
                               if (r['reservationStatus'] != 'CANCELLED') ...[
                                 const SizedBox(height: 10),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
+                                Wrap(
+                                  alignment: WrapAlignment.end, // 버튼이 셋이어도 좁은 폰·큰 글씨에서 넘치지 않게
                                   children: [
+                                    // 결제까지 끝난 예약은 여기서 바로 리뷰를 쓴다 (전에는 마이 > 리뷰 관리에서만)
+                                    if (_pendingReviews.any((p) => p['reservationId'] == r['reservationId']))
+                                      TextButton(
+                                        onPressed: () => _showReviewSheet(context, serviceName: r['title'] as String, reservationId: r['reservationId'] as String),
+                                        child: const Text('리뷰 쓰기', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
+                                      ),
                                     // 제안으로 만든 예약은 채팅방이 있다 — 일정 조율로 바로 돌아간다
                                     if (r['quoteId'] != null && r['hostName'] != null && widget.onNavigateToChat != null)
                                       TextButton(
