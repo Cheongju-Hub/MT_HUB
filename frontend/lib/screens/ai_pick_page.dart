@@ -112,7 +112,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
       ),
     );
     if (postCat == null || !mounted) return;
-    widget.onOpenNeeds(postCat, prefillFor(postCat));
+    widget.onOpenNeeds(postCat, {...prefillFor(postCat), '_note': text}); // 원문은 요청서 "추가로 전할 말"로
   }
 
   // ── 규칙 기반 파서 ───────────────────────────

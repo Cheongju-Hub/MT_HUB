@@ -133,6 +133,7 @@ void main() {
       expect(find.text('20명'), findsWidgets); // 인원
       expect(tester.widget<Text>(find.text('경기')).style?.color, Colors.white); // "가평에서" → 지역 경기가 골라져 있다
       await scrollShot(tester, '06_request_prefilled_bottom', by: 900);
+      expect(find.textContaining('바비큐랑 주차 되는 곳'), findsOneWidget); // 원문이 "추가로 전할 말"로 넘어온다
     }
     writeQaReport();
   });

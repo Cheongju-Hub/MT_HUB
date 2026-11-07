@@ -150,6 +150,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   }
 
   void _apply(Map<String, dynamic> pre) {
+    // AI 픽에서 손님이 적은 원문 — 조건표보다 생생해서 사장님이 보기 좋다 ("추가로 전할 말"로)
+    if (pre['_note'] is String && _noteCtrl.text.isEmpty) _noteCtrl.text = pre['_note'] as String;
     {
       for (final f in _fields) {
         if (!pre.containsKey(f.key)) continue;
