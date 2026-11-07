@@ -152,7 +152,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   /// 캐시에서 찾고, 없으면 서버에서 다시 받아 찾는다.
   /// 캐시는 받아오기에 성공했을 때만 바꾼다 — 먼저 비우면 실패 시 홈 목록까지 사라진다.
-  /// fetchServices처럼 실패를 빈 목록으로 돌려주는 경우도 있어 빈 결과로는 덮어쓰지 않는다.
+  /// 빈 결과로는 덮어쓰지 않는다.
   Future<T?> _findOrRefresh<T>(List<T> cache, bool Function(T) match, Future<List<T>> Function() fetch) async {
     final cached = cache.where(match).firstOrNull;
     if (cached != null) return cached;

@@ -1630,7 +1630,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     final nameCtrl = TextEditingController(text: _userName);
     final emailCtrl = TextEditingController(text: _userEmail);
     final phoneCtrl = TextEditingController(text: UserSession.instance.phone);
-    final birthCtrl = TextEditingController(text: UserSession.instance.birth);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -1659,25 +1658,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                             ),
                             child: Center(child: Text(_userName.isNotEmpty ? _userName[0] : '?', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900))),
                           ),
-                          Positioned(
-                            right: 0, bottom: 0,
-                            child: Container(
-                              width: 26, height: 26,
-                              decoration: BoxDecoration(color: AppColors.primary, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                              child: const Icon(Icons.camera_alt_rounded, size: 14, color: Colors.white),
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Center(child: Text('사진 변경', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700))),
                     const SizedBox(height: 24),
 
                     _buildEditField('이름', nameCtrl, Icons.person_outline_rounded, TextInputType.name),
                     _buildEditField('이메일', emailCtrl, Icons.email_outlined, TextInputType.emailAddress, readOnly: true),
                     _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone),
-                    _buildEditField('생년월일', birthCtrl, Icons.cake_outlined, TextInputType.datetime, readOnly: true),
 
                     const SizedBox(height: 8),
                     Container(
@@ -1712,7 +1700,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                           UserSession.instance.name  = newName;
                           UserSession.instance.email = emailCtrl.text.trim().isNotEmpty ? emailCtrl.text.trim() : UserSession.instance.email; // 🔄 백엔드에 email 수정 개념 없음 — 로컬 표시용
                           UserSession.instance.phone = newPhone;
-                          UserSession.instance.birth = birthCtrl.text.trim().isNotEmpty ? birthCtrl.text.trim() : UserSession.instance.birth; // 🔄 백엔드에 birth 개념 없음 — 로컬 표시용
                           _subPage = null;
                         });
                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -1721,7 +1708,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                           backgroundColor: AppColors.green,
                           duration: Duration(seconds: 2),
                         ));
-                        nameCtrl.dispose(); emailCtrl.dispose(); phoneCtrl.dispose(); birthCtrl.dispose();
                       },
                       style: ElevatedButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
@@ -1729,31 +1715,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       child: const Text('저장하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
-                    ),
-                    const SizedBox(height: 24),
-                    Center(
-                      child: TextButton(
-                        onPressed: () { showDialog(context: context, builder: (ctx) => AlertDialog(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        title: const Text('회원 탈퇴', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: AppColors.orange)),
-                        content: const Text('탈퇴하면 모든 데이터가 삭제되며 복구할 수 없어요.\n정말 탈퇴하시겠어요?', style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              UserSession.instance.clear(); // ✅ 탈퇴 시 세션 + 찜 초기화
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                                (_) => false,
-                              );
-                            },
-                            child: const Text('탈퇴하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
-                          ),
-                        ],
-                      )); },
-                        child: const Text('회원 탈퇴', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600)),
-                      ),
                     ),
                   ],
                 ),
@@ -1885,7 +1846,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                   backgroundColor: AppColors.green,
                                   duration: Duration(seconds: 2),
                                 ));
-                                currentCtrl.dispose(); newCtrl.dispose(); confirmCtrl.dispose();
                               }
                             : null,
                         style: ElevatedButton.styleFrom(

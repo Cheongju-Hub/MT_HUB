@@ -74,6 +74,8 @@ void main() {
     await _openBoard(tester, '마감된 요청 글');
     await shot(tester, '03_closed_post');
     expect(find.text('마감된 요청이에요'), findsOneWidget);
+    expect(find.text('모집중'), findsNothing);
+    expect(find.text('마감'), findsOneWidget);
     expect(find.text('이 요청에 견적 보내기'), findsNothing);
     await settle(tester, const Duration(seconds: 11));
   });

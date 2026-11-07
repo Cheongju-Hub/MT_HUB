@@ -262,8 +262,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             : null;
                         final now = DateTime.now();
                         final diff = deadlineDate?.difference(DateTime(now.year, now.month, now.day)).inDays;
-                        final isExpired = diff != null && diff < 0;
-                        final dDay = diff == null ? '' : diff == 0 ? ' · D-DAY' : diff > 0 ? ' · D-$diff' : ' · 마감됨';
+                        final isExpired = !post.isOpen || (diff != null && diff < 0); // 직접 마감·수락으로 닫힌 글도 마감
+                        final dDay = isExpired ? ' · 마감됨' : diff == null ? '' : diff == 0 ? ' · D-DAY' : ' · D-$diff';
                         return Row(
                           children: [
                             Container(
@@ -273,7 +273,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                isExpired ? '마감' : '모집중',
+                                post.isCompleted ? '완료' : isExpired ? '마감' : '모집중',
                                 style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: isExpired ? AppColors.light : AppColors.successGreen),
                               ),
                             ),
@@ -429,14 +429,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: !post.isOpen || (!_isOwner && _myBid(post) != null)
+                    child: !post.isOpen || (!_isOwner && (_myBid(post) != null || (daysLeftOf(post) ?? 0) < 0))
                       // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
                       ? Container(
                           height: 52,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                           child: Text(
-                            !post.isOpen ? '마감된 요청이에요' : '견적을 보냈어요 · ${_myBid(post)!.price}',
+                            _myBid(post) != null ? '견적을 보냈어요 · ${_myBid(post)!.price}' : '마감된 요청이에요',
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
                           ),
                         )

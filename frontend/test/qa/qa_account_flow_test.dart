@@ -1,0 +1,77 @@
+// 계정 흐름 — 회원정보 수정, 비밀번호 변경, 로그아웃 (Mock 모드 전용)
+// flutter test test/qa/qa_account_flow_test.dart --dart-define=MOCK_MODE=true --timeout 60s
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/models/user_session.dart';
+
+import 'qa_harness.dart';
+
+/// 메뉴가 화면에 나타날 때까지 마이 화면을 손가락으로 밀어 내린다
+Future<void> _scrollTo(WidgetTester tester, String label) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  for (var i = 0; i < 15; i++) {
+    final f = find.text(label).hitTestable();
+    if (f.evaluate().isNotEmpty && tester.getCenter(f.first).dy < size.height - 120) return;
+    await tester.dragFrom(Offset(size.width / 2, size.height * 0.6), const Offset(0, -150));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  fail('$label 메뉴까지 내려가지 못했어요');
+}
+
+void main() {
+  setUpAll(loadQaFonts);
+
+  testWidgets('비밀번호 변경 후 로그아웃하면 로그인 화면으로 돌아간다', (tester) async {
+    setUpQaView(tester, folder: 'flow_account');
+    await startLoggedIn(tester);
+    await tab(tester, '마이');
+
+    await _scrollTo(tester, '비밀번호 변경');
+    await tapText(tester, '비밀번호 변경');
+    await settle(tester);
+    await shot(tester, '01_change_pw');
+    final fields = find.byType(TextField);
+    expect(fields, findsNWidgets(3));
+    await tester.enterText(fields.at(0), 'oldpass123');
+    await tester.enterText(fields.at(1), 'newpass123');
+    await tester.enterText(fields.at(2), 'newpass123');
+    await settle(tester);
+    await shot(tester, '02_filled');
+    await tapText(tester, '변경하기', last: true);
+    await settle(tester);
+    await shot(tester, '03_changed');
+    expect(find.text('마이페이지'), findsOneWidget); // 저장 후 마이로 돌아온다
+    expect(qaErrors, isEmpty);
+    await settle(tester, const Duration(seconds: 3));
+
+    await _scrollTo(tester, '로그아웃');
+    await tapText(tester, '로그아웃');
+    await settle(tester);
+    await shot(tester, '04_logout_confirm');
+    await tapText(tester, '로그아웃', last: true);
+    await settle(tester, const Duration(seconds: 11));
+    await shot(tester, '05_after_logout');
+    expect(find.text('데모로 둘러보기'), findsOneWidget);
+    expect(UserSession.instance.userId, isNull);
+    writeQaReport();
+  });
+
+  testWidgets('회원정보 수정을 저장하면 마이로 돌아온다', (tester) async {
+    setUpQaView(tester, folder: 'flow_account_profile');
+    await startLoggedIn(tester);
+    await tab(tester, '마이');
+    await _scrollTo(tester, '회원정보 수정');
+    await tapText(tester, '회원정보 수정');
+    await settle(tester);
+    await shot(tester, '01_edit');
+    expect(find.text('회원 탈퇴'), findsNothing);
+    await _scrollTo(tester, '저장하기');
+    await tapText(tester, '저장하기', contains: false);
+    await settle(tester);
+    await shot(tester, '02_saved');
+    expect(find.text('마이페이지'), findsOneWidget);
+    expect(qaErrors, isEmpty);
+    await settle(tester, const Duration(seconds: 11));
+    writeQaReport();
+  });
+}

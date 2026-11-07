@@ -238,6 +238,10 @@ DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
 | `GET /reservations/me` | `paymentStatus` (`PENDING`/`PAID`) | 결제 버튼, 결제완료 표시, 홈 진행 표시 |
 | `GET /services` | `options[].capacity`, `options[].price` | 홈 "내 요청에 맞는 곳"의 인원 수용·예산 판단 |
 
+## 회원 탈퇴 API 없음
+
+서버에 탈퇴 API(`DELETE /users/me` 등)가 없어요. 앱의 탈퇴 버튼이 서버 호출 없이 로그인 정보만 지우고 있어서 버튼을 뺐어요. 넣기로 하면 API 추가 후 화면을 다시 연결해요.
+
 ## 연동 테스트 방법
 
 ```powershell
