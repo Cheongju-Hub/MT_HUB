@@ -268,6 +268,27 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
       labels.add('단독 룸');
     }
 
+    // 지역 — 말한 곳을 요청서의 지역 선택지로 바꾼다 (가평 → 경기, 강릉 → 강원).
+    // 전에는 "가평에서"라고 해도 기본값(청주·충북 근교)으로 남아 엉뚱한 지역 사장님에게 보였다
+    final rf = fieldOf('region');
+    if (rf != null) {
+      const areaOf = {
+        '가평': '경기', '양평': '경기', '서울': '경기', '경기': '경기',
+        '강릉': '강원', '속초': '강원', '춘천': '강원', '강원': '강원',
+        '세종': '대전', '대전': '대전', '공주': '충남', '충남': '충남',
+        '청주': '청주', '충주': '충북', '제천': '충북', '보은': '충북', '괴산': '충북', '충북': '충북',
+      };
+      for (final e in areaOf.entries) {
+        if (!t.contains(e.key)) continue;
+        final opt = rf.options.where((o) => o.contains(e.value)).firstOrNull;
+        if (opt != null) {
+          pre['region'] = opt;
+          labels.add(opt);
+          break;
+        }
+      }
+    }
+
     // 고르는 항목 / 여러 개 고르는 항목
     for (final f in spec) {
       if (f.type == NeedType.single) {

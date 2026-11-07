@@ -125,6 +125,14 @@ void main() {
     if (await tapText(tester, '알림 보내기')) {
       await settle(tester, const Duration(seconds: 11)); // Mock 알림(4초)과 배너(5초) 타이머가 끝나길 기다린다
       await shot(tester, '04_aipick_sent');
+      // AI 픽에서 말한 조건이 요청서에 미리 채워져, 같은 걸 다시 입력하지 않는다
+      expect(await tapText(tester, '요청도 올려서 제안 더 받기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '05_request_prefilled');
+      expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
+      expect(find.text('20명'), findsWidgets); // 인원
+      expect(tester.widget<Text>(find.text('경기')).style?.color, Colors.white); // "가평에서" → 지역 경기가 골라져 있다
+      await scrollShot(tester, '06_request_prefilled_bottom', by: 900);
     }
     writeQaReport();
   });
