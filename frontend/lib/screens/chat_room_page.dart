@@ -242,9 +242,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               children: [
                 const Icon(Icons.receipt_long_rounded, size: 16, color: AppColors.primary),
                 const SizedBox(width: 8),
-                Expanded(child: Text(
+                // 결제 대기 안내는 길어서, 좁으면 "결제만 남았어요"가 통째로 다음 줄로 가게 (전에는 "남았어/요"로 끊겼다)
+                Expanded(child: _quoteStatus == 'ACCEPTED' && widget.room.isGuest && _awaitingPayment
+                    ? const Wrap(children: [
+                        Text('제안을 수락했어요 · ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                        Text('결제만 남았어요', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                      ])
+                    : Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => widget.room.isGuest ? (_awaitingPayment ? '제안을 수락했어요 · 결제만 남았어요' : '제안을 수락했어요 ✓') : '손님이 견적을 수락했어요 ✓',
+                    'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
                     'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '손님이 견적을 거절했어요',
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },

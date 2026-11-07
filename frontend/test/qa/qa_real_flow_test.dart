@@ -91,7 +91,7 @@ void main() {
       await settle(tester);
       await shot(tester, '06_sent');
       // 수락했지만 아직 결제 전 — 배너가 결제로 이끈다
-      expect(find.text('제안을 수락했어요 · 결제만 남았어요'), findsOneWidget);
+      expect(find.text('결제만 남았어요'), findsOneWidget);
       expect(find.text('결제하기'), findsOneWidget);
       expect(server.requests, contains('POST /chatrooms/300/messages'));
 
