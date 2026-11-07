@@ -512,6 +512,33 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 수락 다음 할 일은 결제 — 수락 완료 창에서 바로 예약 내역(결제)으로 간다
+  testWidgets('제안 수락 → 결제하러 가기 → 예약 내역', (tester) async {
+    setUpQaView(tester, folder: 'real_flow');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '탐색');
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      await tapText(tester, '20명 펜션 찾아요');
+      await settle(tester);
+      await tapText(tester, '최저가 수락');
+      await settle(tester);
+      await tapText(tester, '제안 수락 ✓');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '04b_accepted_dialog');
+      expect(await tapText(tester, '결제하러 가기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '04c_to_reservations');
+      expect(find.text('예약 내역'), findsWidgets);
+      expect(find.text('결제하기'), findsOneWidget);
+      expect(server.requests, contains('GET /reservations/me'));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('틀린 비밀번호는 서버 안내를 보여주고 로그인하지 않는다', (tester) async {
     setUpQaView(tester, folder: 'real_flow');
     final server = FakeBackend();

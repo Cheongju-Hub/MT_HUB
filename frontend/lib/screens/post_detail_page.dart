@@ -1083,29 +1083,43 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 16),
             const Text('제안을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 8),
-            Text('마이 > 예약 내역에서 결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율해보세요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            Text('결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율할 수도 있어요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],
         ),
         actions: [
+          // 수락 다음 할 일은 결제 — 전에는 "마이 > 예약 내역" 길 안내만 있고 버튼은 목록·채팅뿐이었다
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                widget.onBack();
+                openReservations.value++;
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 0),
+              child: const Text('결제하러 가기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+            ),
+          ),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton(
                   onPressed: () { Navigator.pop(ctx); widget.onBack(); },
                   style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.border), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: const Text('목록으로', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
+                  child: const Text('나중에', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: ElevatedButton(
+                child: OutlinedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
                     widget.onBack();
                     widget.onNavigateToChat?.call(bid.hostName, postId: widget.post.id);
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 0),
-                  child: const Text('채팅하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                  style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  child: const Text('채팅하기', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
                 ),
               ),
             ],

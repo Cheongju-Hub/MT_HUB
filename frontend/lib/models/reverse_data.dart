@@ -21,6 +21,9 @@ bool matchesMyService(PostData p, Set<String> categories) {
 /// 지난 요청과 같은 조건으로 새 요청서를 열어 달라는 신호 — 어느 화면에서든 보내면 내비게이션이 연다
 final requestAgain = ValueNotifier<({String category, Map<String, dynamic> prefill})?>(null);
 
+/// 예약 내역(결제)을 열어 달라는 신호 — 제안 수락 직후 어느 화면에서든 값을 올리면 내비게이션이 마이 > 예약 내역을 연다
+final openReservations = ValueNotifier<int>(0);
+
 /// 지난 요청글 → 요청서에 미리 채울 값 (인원, 예산, 지역). 맞지 않는 값은 요청서가 무시한다
 Map<String, dynamic> prefillFromPost(PostData p) {
   final people = int.tryParse(p.count.replaceAll(RegExp(r'[^\d]'), ''));
