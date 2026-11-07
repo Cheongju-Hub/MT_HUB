@@ -445,6 +445,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                     label: Text(c, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: category == c ? Colors.white : AppColors.mid)),
                     selected: category == c,
                     selectedColor: AppColors.primary,
+                    checkmarkColor: Colors.white, // 파란 바탕에서 체크가 보이게
                     backgroundColor: AppColors.bg,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide.none),
                     onSelected: (_) => setSheetState(() => category = c),
