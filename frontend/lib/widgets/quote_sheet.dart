@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart';
+import '../models/user_session.dart';
 import '../services/api_service.dart';
 import 'common.dart';
 
@@ -40,6 +41,16 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   /// 견적을 낼 손님 요청 (목록에 없으면 요약 없이 금액만 받는다)
   late final PostData? _post = widget.postId == null ? null : kPosts.where((p) => p.id == widget.postId).firstOrNull;
   int get _budget => _post == null ? 0 : parseWon(_post.budget);
+
+  /// 다른 사장님들의 제안 금액 — 요청 상세에서 이미 보이는 정보라, 금액을 정하는 이 시트에도 보여 준다
+  /// (전에는 예산만 보여서 최저 제안보다 비싼 견적을 모르고 보내기 쉬웠다)
+  List<int> get _otherPrices {
+    final me = UserSession.instance.userId;
+    return [
+      for (final b in _post?.bids ?? const <BidItem>[])
+        if (b.id != widget.quoteId && (me == null || b.hostId != me) && parseWon(b.price) > 0) parseWon(b.price),
+    ];
+  }
   int get _people => _post == null ? 0 : int.tryParse(_post.count.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
   int? get _priceValue => int.tryParse(_price.text.replaceAll(RegExp(r'[^\d]'), ''));
 
@@ -122,7 +133,8 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   /// 손님이 올린 조건 한 줄 요약
   Widget _postSummary(PostData p) {
     final schedule = scheduleLabel(p.schedule);
-    final facts = [p.count, if (_budget > 0) '예산 ${p.budget}', schedule, p.loc].where((s) => s.isNotEmpty).join(' · ');
+    final facts = [p.count, if (_budget > 0) '예산 ${p.budget}', schedule, p.loc].where((s) => s.isNotEmpty).toList();
+    const factStyle = TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.4);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -132,7 +144,17 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         children: [
           Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
           const SizedBox(height: 4),
-          Text(facts, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.4)),
+          // 항목 단위로 줄을 넘긴다 (한 덩어리 글이면 "충북 보/은"처럼 글자 중간에서 끊겼다)
+          Wrap(children: [
+            for (var i = 0; i < facts.length; i++) Text(i == 0 ? facts[i] : ' · ${facts[i]}', style: factStyle),
+          ]),
+          if (_otherPrices case final others when others.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '다른 사장님 제안 ${others.length}개 · 지금 최저 ₩${formatWon(others.reduce((a, b) => a < b ? a : b))}',
+              style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800, height: 1.4),
+            ),
+          ],
         ],
       ),
     );

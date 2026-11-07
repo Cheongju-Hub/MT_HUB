@@ -152,6 +152,12 @@ void main() {
       await shot(tester, '03_post_detail');
       expect(find.byTooltip('뒤로'), findsWidgets); // 아이콘만 있는 뒤로 버튼도 화면 읽기에서 이름이 있다
       await scrollShot(tester, '04_post_detail_bids', by: 900);
+      // 사장님이 금액을 정할 때 다른 사장님 제안의 최저가도 보인다 (상세에서 이미 보이는 정보)
+      expect(await tapText(tester, '이 요청에 견적 보내기'), isTrue);
+      await settle(tester);
+      await shot(tester, '05_quote_sheet_lowest');
+      expect(find.text('다른 사장님 제안 2개 · 지금 최저 ₩1,200,000'), findsOneWidget);
+      await back(tester);
     }
     writeQaReport();
   });
