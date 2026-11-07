@@ -64,8 +64,7 @@ void main() {
       await shot(tester, '02_booking_sheet');
       await tapText(tester, '날짜를 선택해주세요');
       await shot(tester, '02b_date_picker');
-      await tapText(tester, '20', contains: false, last: true);
-      await tapText(tester, '21', contains: false, last: true);
+      await pickOvernightRange(tester);
       await shot(tester, '02c_date_range');
       await tapText(tester, '저장');
       await shot(tester, '02d_booking_with_dates');

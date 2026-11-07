@@ -108,6 +108,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     ));
   }
 
+  static const _maxBookingDays = 8;
+
   /// 예약 일정 고르기 — 이미 예약된 날은 달력에서 고를 수 없게 한다.
   /// 예약 현황을 못 불러와도 일정은 고를 수 있게 둔다 (달력에서만 못 막을 뿐)
   Future<DateTimeRange?> _pickDates(BuildContext ctx, ServiceOptionData option) async {
@@ -122,8 +124,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       context: ctx,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
+      helpText: '이용 날짜 선택 (최대 $_maxBookingDays일)',
       selectableDayPredicate: booked == null ? null : (day, _, _) => !booked.isBooked(day),
     );
+    // 금액은 옵션 1회분이라(Q24) 긴 기간을 고르면 그 기간 전체가 1회 가격에 묶인다 — 단체 모임 기준 최대 7박으로
+    if (range != null && range.end.difference(range.start).inDays + 1 > _maxBookingDays) {
+      if (ctx.mounted) _toast(ctx, '한 번에 최대 $_maxBookingDays일(${_maxBookingDays - 1}박)까지 예약할 수 있어요');
+      return null;
+    }
     if (range == null || booked == null || !ctx.mounted) return range;
     // 시작·끝은 비어 있어도 사이에 예약된 날이 끼면 안 된다
     for (var d = range.start; !d.isAfter(range.end); d = d.add(const Duration(days: 1))) {

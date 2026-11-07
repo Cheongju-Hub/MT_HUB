@@ -290,8 +290,7 @@ void main() {
       await settle(tester);
       await tapText(tester, '날짜를 선택해주세요');
       await settle(tester);
-      await tapText(tester, '20', contains: false, last: true);
-      await tapText(tester, '21', contains: false, last: true);
+      await pickOvernightRange(tester);
       await tapText(tester, '저장');
       await settle(tester);
       await shot(tester, '02_dates');

@@ -148,6 +148,32 @@ Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bo
   return true;
 }
 
+/// 기간 달력에서 20일과 바로 다음 날(같은 달 21일)을 고른다.
+/// 달력은 여러 달을 이어 그려서 '21'을 따로 찾으면 다른 달이 잡혀 몇 달짜리 기간이 된다
+Future<void> pickOvernightRange(WidgetTester tester) async {
+  // 누르면 달력이 다시 그려지므로, 같은 줄에 20·21이 함께 화면 안에 있는 쌍을 먼저 정하고 좌표로 누른다.
+  // 첫 달의 20일은 지났을 수 있어 뒤쪽(나중 달) 쌍부터 본다
+  final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+  bool onScreen(Offset p) => p.dy > 340 && p.dy < height - 40; // 달력 머리(요일 줄) 아래만
+  final twenties = find.text('20');
+  final nexts = find.text('21');
+  for (var i = twenties.evaluate().length - 1; i >= 0; i--) {
+    final from = tester.getCenter(twenties.at(i));
+    if (!onScreen(from)) continue;
+    for (var j = 0; j < nexts.evaluate().length; j++) {
+      final to = tester.getCenter(nexts.at(j));
+      if ((to.dy - from.dy).abs() <= 2 && to.dx > from.dx) {
+        await tester.tapAt(from);
+        await settle(tester);
+        await tester.tapAt(to);
+        await settle(tester);
+        return;
+      }
+    }
+  }
+  qaErrors.add('[${_currentStep ?? '-'}] 화면 안에서 20·21일 쌍을 찾을 수 없음');
+}
+
 Future<bool> tapIcon(WidgetTester tester, IconData icon, {bool last = false}) async {
   final f = find.byIcon(icon);
   if (f.evaluate().isEmpty) {
