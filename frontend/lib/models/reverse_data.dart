@@ -16,6 +16,9 @@ final postsRevision = ValueNotifier<int>(0);
 /// 거절된 견적은 목록에서 빠지므로, 이게 없으면 요청 상세에 "견적 보내기"가 다시 나오고 "맞는 새 요청"으로도 다시 센다
 final myRejectedQuotePosts = <String>{};
 
+/// 내가(손님으로) 제안을 거절한 사장님 ID — 요청 상세의 "기다리는 동안 둘러보기"에 방금 거절한 사장님을 다시 추천하지 않게
+final myRejectedHostIds = <int>{};
+
 /// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것 (거절당한 글도 제외)
 bool matchesMyService(PostData p, Set<String> categories) {
   final me = UserSession.instance.userId;

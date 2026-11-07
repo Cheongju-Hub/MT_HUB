@@ -769,4 +769,33 @@ void main() {
       await _finish(tester);
     }, () => server.client);
   }, skip: skip);
+
+  // 손님이 마음에 안 드는 제안을 거절 — 전에는 ✕ 아이콘(이름 "닫기")뿐이라 거절인지 알기 어려웠다
+  testWidgets('손님: 제안 거절 → 서버에 거절, 카드가 사라진다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_reject');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '탐색');
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      await tapText(tester, '20명 펜션 찾아요');
+      await settle(tester);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -700), warnIfMissed: false);
+      await settle(tester);
+      expect(find.text('사장님'), findsNothing); // 제안 카드에 "사장님" 배지를 빼고 이름에 자리를 줬다
+      expect(await tapText(tester, '거절', contains: false), isTrue);
+      await settle(tester);
+      await shot(tester, '01_reject_dialog');
+      expect(find.textContaining('사장님께 거절 알림이 가고'), findsOneWidget);
+      await tapText(tester, '거절하기');
+      await settle(tester);
+      await shot(tester, '02_rejected');
+      expect(server.requests, contains('PATCH /quotes/200/reject'));
+      expect(find.text('₩800,000'), findsNothing); // 거절한 제안 카드·최저가 버튼이 사라진다
+      expect(find.text('청주 숲속 펜션'), findsNothing); // 방금 거절한 사장님을 "기다리는 동안 둘러보기"에 다시 추천하지 않는다
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
 }

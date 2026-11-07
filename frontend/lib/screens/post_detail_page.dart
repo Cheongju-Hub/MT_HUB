@@ -686,7 +686,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final me = UserSession.instance.userId;
     final mine = ApiService.isMockMode ? ApiService.mockMyServiceIds : const <String>{};
     final list = kServices
-        .where((s) => s.category == post.cat && !mine.contains(s.id) && (me == null || s.hostId != me))
+        .where((s) => s.category == post.cat && !mine.contains(s.id) && (me == null || s.hostId != me) && !myRejectedHostIds.contains(s.hostId))
         .toList()
       ..sort((a, b) => (double.tryParse(b.score) ?? 0).compareTo(double.tryParse(a.score) ?? 0));
     if (list.isEmpty) return const SizedBox.shrink();
@@ -830,13 +830,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       : Text('${index + 1}', style: const TextStyle(color: AppColors.mid, fontSize: 11, fontWeight: FontWeight.w900))),
                 ),
                 const SizedBox(width: 8),
+                // 제안은 모두 사장님이 보내므로 "사장님" 배지는 빼고 그 자리를 이름에 준다 (큰 글씨에서 "청주 숲…"으로 잘렸다)
                 Flexible(child: Text(bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(6)),
-                  child: Text(bid.badge, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                ),
                 if (isTop) ...[
                   const SizedBox(width: 6),
                   Container(
@@ -896,8 +891,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 // 버튼은 가격 아래 줄에 둔다 — 한 줄에 다 넣으면 폭이 모자란다
                 if (_isOwner) ...[
                   const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // 큰 글씨·좁은 화면에서는 다음 줄로 (버튼 셋이 한 줄에 안 들어갈 수 있다). 폭을 채워야 오른쪽 정렬이 된다
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       // 채팅하기
                       if (widget.onNavigateToChat != null)
@@ -914,19 +915,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           child: Text('채팅하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: bid.color)),
                         ),
                       if (_post.isOpen) ...[
-                      const SizedBox(width: 8),
-                      // 견적 거절
-                      IconButton(
-  tooltip: '닫기',
+                      // 견적 거절 — 전에는 ✕ 아이콘(이름 "닫기")만 있어 카드를 닫는 버튼처럼 보였다
+                      TextButton(
                         onPressed: () => _confirmRejectBid(bid),
-                        icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.light),
-                        style: IconButton.styleFrom(
-                          padding: const EdgeInsets.all(6),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           backgroundColor: AppColors.bg,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
+                        child: const Text('거절', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mid)),
                       ),
-                      const SizedBox(width: 8),
                       // 견적 수락 (최저가 카드에는 강조)
                       ElevatedButton(
                         onPressed: () => _showBidAcceptSheet(bid),
@@ -942,6 +940,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       ),
                       ],
                     ],
+                  ),
                   ),
                 ],
               ],
@@ -959,7 +958,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('제안 거절', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Text('${bid.hostName}의 ${bid.price} 제안을 거절할까요?', style: const TextStyle(fontSize: 13, color: AppColors.mid)),
+        content: Text('${bid.hostName}의 ${bid.price} 제안을 거절할까요?\n사장님께 거절 알림이 가고, 이 제안은 목록에서 사라져요.', style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
           TextButton(
@@ -980,6 +979,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               if (!mounted) return;
               setState(() {
                 _post.bids.removeWhere((b) => b.id == bid.id);
+                if (bid.hostId != null) myRejectedHostIds.add(bid.hostId!);
               });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('제안을 거절했어요'),

@@ -182,6 +182,9 @@ class FakeBackend {
       case 'PATCH /reservations/401/confirm':
         _hostReservationStatus = 'CONFIRMED';
         return _ok(null);
+      case 'PATCH /quotes/200/reject':
+        _quote['status'] = 'REJECTED';
+        return _ok(_quote);
       case 'PATCH /quotes/200/accept':
         _quote['status'] = 'ACCEPTED';
         _post['status'] = 'CLOSED';

@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision, myRejectedQuotePosts;
+import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision, myRejectedQuotePosts, myRejectedHostIds;
 import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
@@ -259,6 +259,8 @@ class ApiService {
       } catch (_) {}
     }
     UserSession.instance.clear();
+    myRejectedQuotePosts.clear(); // 다음 계정에 앞 계정의 거절 기록이 남지 않게
+    myRejectedHostIds.clear();
   }
 
   static const _kNetworkError = '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해주세요';
@@ -722,6 +724,7 @@ class ApiService {
     // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음
     final list = await _request('GET', '/posts') as List<dynamic>;
     myRejectedQuotePosts.clear(); // 전체 목록을 새로 받을 때 다시 채운다 (계정이 바뀌어도 남지 않게)
+    myRejectedHostIds.clear();
     return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
 
@@ -742,6 +745,8 @@ class ApiService {
         // 거절한 견적은 다시 수락할 수 없어 목록에서 뺀다. 다만 내가 보낸 견적이 거절됐다면 기억해 둔다 —
         // 안 그러면 사장님 화면에 "견적 보내기"가 다시 나오는데 서버는 같은 글에 두 번째 견적을 받지 않는다
         if (qm['hostId'] != null && qm['hostId'] == UserSession.instance.userId) myRejectedQuotePosts.add('$postId');
+        // 내 요청에서 내가 거절한 사장님
+        if (qm['hostId'] is int && m['userId'] != null && m['userId'] == UserSession.instance.userId) myRejectedHostIds.add(qm['hostId'] as int);
         continue;
       }
       bids.add(BidItem(
@@ -902,7 +907,13 @@ class ApiService {
   }
 
   static Future<void> rejectQuote(String quoteId) async {
-    if (isMockMode) return;
+    if (isMockMode) {
+      // 다시 불러와도 거절한 제안이 돌아오지 않게 (실서버는 REJECTED로 바뀌어 목록에서 빠진다)
+      for (final p in _mockPosts) {
+        p.bids.removeWhere((b) => b.id == quoteId);
+      }
+      return;
+    }
     await _request('PATCH', '/quotes/$quoteId/reject');
   }
 
