@@ -794,6 +794,14 @@ void main() {
       expect(server.requests, contains('PATCH /quotes/200/reject'));
       expect(find.text('₩800,000'), findsNothing); // 거절한 제안 카드·최저가 버튼이 사라진다
       expect(find.text('청주 숲속 펜션'), findsNothing); // 방금 거절한 사장님을 "기다리는 동안 둘러보기"에 다시 추천하지 않는다
+      // 홈 진행 카드도 바로 "제안 0개" 상태로 (전에는 제안 수가 그대로 남았다)
+      await back(tester);
+      await tab(tester, '홈');
+      await settle(tester);
+      await shot(tester, '03_home_after_reject');
+      expect(find.textContaining('제안 1개'), findsNothing);
+      await scrollShot(tester, '04_home_matches', by: 700);
+      expect(find.text('내 요청에 맞는 곳'), findsNothing); // 거절한 사장님만 맞던 요청이라 맞춤 추천 대신 일반 목록이 나온다
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

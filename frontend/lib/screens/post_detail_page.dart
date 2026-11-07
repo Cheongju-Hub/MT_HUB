@@ -978,9 +978,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
               }
               if (!mounted) return;
               setState(() {
-                _post.bids.removeWhere((b) => b.id == bid.id);
+                // 제안 수(bidCount)까지 줄인 새 글로 바꾼다 — 목록에서 빼기만 하면 홈 진행 카드·내 요청 목록에 "제안 1개"가 남았다
+                final updated = _post.copyWith(bids: _post.bids.where((b) => b.id != bid.id).toList());
+                final i = kPosts.indexWhere((p) => p.id == updated.id);
+                if (i >= 0) kPosts[i] = updated;
+                if (ApiService.isMockMode) ApiService.mockPutPost(updated);
                 if (bid.hostId != null) myRejectedHostIds.add(bid.hostId!);
               });
+              postsRevision.value++;
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('제안을 거절했어요'),
                 behavior: SnackBarBehavior.floating,

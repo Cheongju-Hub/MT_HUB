@@ -177,7 +177,8 @@ class _MainPageState extends State<MainPage> {
     final basis = kPosts.where((p) => isMyPost(p) && p.isOpen).firstOrNull;
     final matches = basis == null
         ? <_SvcMatch>[]
-        : (others.where((s) => s.category == basis.cat).map((s) => _SvcMatch.of(s, basis)).toList()
+        // 이 요청에서 제안을 거절한 사장님은 "맞는 곳"으로 다시 권하지 않는다
+        : (others.where((s) => s.category == basis.cat && !myRejectedHostIds.contains(s.hostId)).map((s) => _SvcMatch.of(s, basis)).toList()
           ..sort((a, b) => b.rank.compareTo(a.rank)));
 
     if (basis != null && matches.isNotEmpty) {
