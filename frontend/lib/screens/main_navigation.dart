@@ -143,12 +143,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           await _navigateToChat(room.hostName, postId: room.postId);
           return true;
         case 'RESERVATION':
-          // 확정 알림은 호스트에게만 간다. 취소 알림은 게스트·호스트 둘 다 받을 수 있어 내 예약에 있는지로 구분
+          // 손님이 한 예약이면 예약 내역, 아니면 사장님의 받은 예약. 지금 확정 알림은 사장님에게만 가지만
+          // 손님 확정 알림이 생겨도(backend_todo) 맞게 가도록 종류와 상관없이 내 예약에 있는지로 구분한다
           var sub = 'hostReservations';
-          if (n.kind != 'RESERVATION_CONFIRMED') {
-            final mine = await ApiService.fetchMyReservations();
-            if (mine.any((r) => '${r['reservationId']}' == id)) sub = 'reservations';
-          }
+          final mine = await ApiService.fetchMyReservations();
+          if (mine.any((r) => '${r['reservationId']}' == id)) sub = 'reservations';
           if (!mounted) return false;
           _openMySubPage(sub);
           return true;
