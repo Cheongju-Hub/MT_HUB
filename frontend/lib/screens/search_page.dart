@@ -1225,7 +1225,7 @@ class _RequestCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              _Offers(bids: bids, low: low, budget: budget, mine: mine),
+              _Offers(bids: bids, low: low, budget: budget, mine: mine, isHost: ApiService.myServiceCategories().contains(post.cat)),
               // 다음 행동 — 내 요청에만. 다른 요청은 카드 자체를 눌러 둘러본다
               if (mine && !closed) ...[
                 const SizedBox(height: 12),
@@ -1272,7 +1272,8 @@ class _Offers extends StatelessWidget {
   final int low;
   final int budget;
   final bool mine;
-  const _Offers({required this.bids, required this.low, required this.budget, this.mine = false});
+  final bool isHost; // 이 카테고리 서비스가 있는 사장님 — 손님에게 할 수 없는 "제안 보내기"를 권하지 않는다
+  const _Offers({required this.bids, required this.low, required this.budget, this.mine = false, this.isHost = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1287,7 +1288,7 @@ class _Offers extends StatelessWidget {
                 ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light))
                 : const Icon(Icons.hourglass_empty_rounded, size: 14, color: AppColors.light),
             const SizedBox(width: 8),
-            Expanded(child: Text(mine ? '사장님들이 제안을 준비하고 있어요' : '아직 제안이 없어요 · 첫 제안을 보내보세요',
+            Expanded(child: Text(mine ? '사장님들이 제안을 준비하고 있어요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid))),
           ],
         ),
