@@ -170,10 +170,13 @@ class _MainPageState extends State<MainPage> {
   static double _scoreOf(ServiceItem s) => double.tryParse(s.score) ?? 0;
 
   List<Widget> _buildServiceSection() {
+    // 사장님이기도 한 손님에게 자기 서비스를 추천하지 않는다
+    final me = UserSession.instance.userId;
+    final others = kServices.where((s) => me == null || s.hostId != me);
     final basis = kPosts.where((p) => isMyPost(p) && p.isOpen).firstOrNull;
     final matches = basis == null
         ? <_SvcMatch>[]
-        : (kServices.where((s) => s.category == basis.cat).map((s) => _SvcMatch.of(s, basis)).toList()
+        : (others.where((s) => s.category == basis.cat).map((s) => _SvcMatch.of(s, basis)).toList()
           ..sort((a, b) => b.rank.compareTo(a.rank)));
 
     if (basis != null && matches.isNotEmpty) {
@@ -185,7 +188,7 @@ class _MainPageState extends State<MainPage> {
       ];
     }
 
-    final list = kServices.where((s) => _svcCat == '전체' || s.category == _svcCat).toList()
+    final list = others.where((s) => _svcCat == '전체' || s.category == _svcCat).toList()
       ..sort((a, b) => _scoreOf(b).compareTo(_scoreOf(a)));
     return [
       _sectionTitle('바로 예약할 수 있어요', sub: '제안을 기다리지 않고 지금 바로 예약해도 돼요'),
