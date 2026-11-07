@@ -256,6 +256,22 @@ DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
 
 앱의 토스 결제는 배포된 `toss_pay.html`을 WebView로 열어요(`WEB_BASE_URL`, 기본값 `https://mthubtest.vercel.app`). 이 파일을 고친 커밋이 Vercel에 배포돼야 앱 결제가 동작해요. 배포 주소가 바뀌면 앱 빌드 때 `--dart-define=WEB_BASE_URL=주소`로 지정해주세요.
 
+## 배포 전 같이 확인할 설정 (11/8)
+
+| 항목 | 확인할 것 | 안 되면 생기는 일 |
+|---|---|---|
+| `FRONTEND_ORIGINS` | 프론트 주소(`https://mthubtest.vercel.app`, 로컬 개발이면 그 주소)가 들어 있는지 | 소셜 로그인 결과가 프론트로 전달되지 않아 로그인 창만 닫히고 아무 일도 안 일어나요. CORS도 같은 목록을 쓰면 API 호출 전체가 막혀요 |
+| `spring.jackson.naming-strategy` | `application.yaml`의 이 키는 스프링 표준 이름이 아니라 지금은 무시되고 있어요. 고치더라도 스네이크 케이스로 바꾸면 안 돼요 | 응답 이름이 `user_id`처럼 바뀌어 앱이 응답을 하나도 못 읽어요 |
+| Vercel 배포 | develop 최신 프론트가 배포됐는지 (`toss_pay.html` 포함) | 앱 결제가 옛 결제 페이지를 열어 결과를 받지 못해요 |
+| `PAYMENT_PROVIDER` | 토스 테스트 결제면 `toss`, 결제 없이 시연하면 `mock` | 결제창이 안 열리거나 실제 승인 단계가 빠져요 |
+| GitHub Actions | 무료 사용량이 거의 다 차서 배포·이미지 빌드가 멈출 수 있어요 | 서버·웹이 최신 코드가 아니에요 |
+
+프론트 빌드 설정은 `frontend/config/prod.json`에 모아 두었어요. 배포 워크플로도 `--dart-define-from-file=config/prod.json`을 쓰면 주소를 한곳에서 관리할 수 있어요(선택).
+
+## 앱 푸시 알림 결정 필요
+
+지금 알림은 앱이 켜져 있을 때만 와요(소켓 + 30초 확인). 앱을 닫아도 알림을 받으려면 FCM이 필요하고, Firebase 프로젝트 생성, 서버의 토큰 저장·발송 API, 앱 설정 파일(`google-services.json`)이 있어야 해요. 전시회 시연에 꼭 필요한지부터 정하면 좋겠어요.
+
 ## 회원 탈퇴 API 없음
 
 서버에 탈퇴 API(`DELETE /users/me` 등)가 없어요. 앱의 탈퇴 버튼이 서버 호출 없이 로그인 정보만 지우고 있어서 버튼을 뺐어요. 넣기로 하면 API 추가 후 화면을 다시 연결해요.

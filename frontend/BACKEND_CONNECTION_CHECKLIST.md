@@ -16,7 +16,7 @@ flutter run -d chrome --dart-define=MOCK_MODE=true
 Mock 모드는 기본으로 꺼져 있어요. 백엔드가 `http://localhost:8080/api`에서 실행 중이면:
 
 ```powershell
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
+flutter run -d chrome --dart-define-from-file=config/local.json
 ```
 
 배포 환경에서는 HTTPS API 주소와 WSS 소켓 주소를 넣어 주세요. 서버 CORS 설정에서 프론트엔드 origin을 허용해야 해요.
@@ -38,7 +38,7 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dar
 앱이 쓰는 API 코드를 실제 서버에 그대로 실행해요. 회원가입부터 결제, 리뷰, 실시간 채팅까지 확인합니다.
 
 ```powershell
-flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define-from-file=config/prod.json
 ```
 
 테스트는 `e2e-*@test.com` 계정과 데이터를 남겨요. 시연 데이터에 섞이지 않게 끝나면 `test/cleanup_e2e.sql`로 지워주세요(개발 DB 전용).
@@ -46,7 +46,7 @@ flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define=API
 ### 3. 화면에서 직접 확인
 
 ```powershell
-flutter run -d chrome --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+flutter run -d chrome --dart-define-from-file=config/prod.json
 ```
 
 계정 2개(게스트, 호스트)를 브라우저 창 2개에 따로 로그인해서 진행해요. 자동 테스트로 확인할 수 없는 항목입니다.

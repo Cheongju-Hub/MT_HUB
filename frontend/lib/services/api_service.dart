@@ -37,6 +37,10 @@ class ApiService {
   /// 컴파일 상수라서 기본 빌드에서는 데모 로그인 버튼 등 Mock 전용 코드가 빠진다.
   static const bool isMockMode = bool.fromEnvironment('MOCK_MODE', defaultValue: false);
 
+  /// 서버 주소 없이 빌드한 실서버용 앱 — 휴대폰에서는 localhost에 닿지 않아 아무것도 동작하지 않는다.
+  /// 빌드: flutter build apk --dart-define-from-file=config/prod.json
+  static bool get isMissingServerUrl => !isMockMode && kReleaseMode && _base.contains('localhost');
+
   static final Map<String, String> _mockUsers = {
     'demo@spacehub.local': 'hubdemo1234',
   };

@@ -76,8 +76,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
     }
     // pickMultiImage의 limit은 2 이상이어야 한다
     final files = remaining == 1
-        ? [?await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85)]
-        : await _picker.pickMultiImage(imageQuality: 85, limit: remaining);
+        // 폰 사진은 수 MB라 서버 제한(장당 10MB)과 업로드 시간을 넘기기 쉽다 — 긴 변 1920px로 줄여 보낸다
+        ? [?await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1920, maxHeight: 1920)]
+        : await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1920, maxHeight: 1920, limit: remaining);
     if (files.length > remaining) {
       _snack('최대 ${ApiService.maxImages}장까지라 앞의 $remaining장만 올릴게요');
       return files.take(remaining).toList();

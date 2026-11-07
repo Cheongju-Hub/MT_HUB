@@ -22,7 +22,7 @@ flutter run -d chrome --dart-define=MOCK_MODE=true
 백엔드 서버가 `localhost:8080`에서 실행 중일 때: 
 
 ```powershell
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
+flutter run -d chrome --dart-define-from-file=config/local.json
 ```
 
 API 주소는 빌드 시 지정합니다. 배포 환경에서는 HTTPS API와 WSS 주소를 사용하세요. 서버의 CORS 설정에서 웹 프론트엔드 origin을 허용해야 합니다.
@@ -64,10 +64,10 @@ GitHub Actions의 `Frontend CI`는 PR을 열거나 Actions 탭에서 직접 실�
 ## 앱 빌드
 
 ```powershell
-flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+flutter build apk --release --split-per-abi --dart-define-from-file=config/prod.json
 ```
 
-서버 없이 시연하는 백업 앱은 `--dart-define=MOCK_MODE=true`로 빌드해요. 아직 디버그 키로 서명하고 있어서, 스토어에 올리려면 정식 서명이 필요해요.
+서버 없이 시연하는 백업 앱은 `--dart-define-from-file=config/mock.json`으로 빌드해요. 아직 디버그 키로 서명하고 있어서, 스토어에 올리려면 정식 서명이 필요해요.
 
 ## 자주 바꾸는 자산
 

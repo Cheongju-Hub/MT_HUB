@@ -101,6 +101,20 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
       canPop: false, // ✅ 로그인 화면에서 뒤로가기로 앱 이상 동작 방지
       child: Scaffold(
         backgroundColor: AppColors.surface,
+        bottomNavigationBar: ApiService.isMissingServerUrl
+            ? Container(
+                color: AppColors.orange,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: const SafeArea(
+                  top: false,
+                  child: Text(
+                    '서버 주소 없이 빌드된 앱이에요. config/prod.json으로 다시 빌드해주세요.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              )
+            : null,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -108,6 +122,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
               child: LayoutBuilder(
                 builder: (_, c) => SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+                  // 서버 주소 없이 빌드된 앱이면 첫 화면에서 바로 알린다 (전시용 빌드 실수 방지)
                   // 화면이 크면 세 덩어리를 위·가운데·아래로 벌리고, 작으면 그대로 스크롤
                   // (IntrinsicHeight는 형광펜 WidgetSpan과 함께 쓸 수 없어서 minHeight + spaceBetween 사용)
                   child: ConstrainedBox(

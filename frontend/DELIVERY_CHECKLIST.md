@@ -36,7 +36,7 @@ flutter run -d chrome --dart-define=MOCK_MODE=true
 실제 백엔드 연결(기본값):
 
 ```powershell
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dart-define=WS_BASE_URL=ws://localhost:8080/ws-chat
+flutter run -d chrome --dart-define-from-file=config/local.json
 ```
 
 ## 백엔드 연동 문서
