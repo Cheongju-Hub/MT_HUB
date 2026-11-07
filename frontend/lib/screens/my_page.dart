@@ -548,7 +548,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   valueListenable: wishedServiceIds,
                   builder: (_, wished, _) {
                     final items = [
-                      ('내 견적',  '${_quotes.length}건',  'quotes',        false),
+                      ('내 요청',  '${_quotes.length}건',  'quotes',        false),
                       ('찜 목록',  '${wished.length + kPosts.where((p) => wishedPostIds.value.contains(p.id)).length}개',   'wishlist',      false),
                       ('확정 예약', '${_reservations.where((r) => r['reservationStatus'] == 'CONFIRMED').length}건', 'reservations', false),
                       ('작성 리뷰', '${_reviews.length}개', 'reviews',      false),
@@ -608,7 +608,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             icon: Icons.bookmark_border_rounded,
             iconColor: AppColors.primary,
             children: [
-              _buildMenuItem(icon: Icons.receipt_long_rounded, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 견적 요청', badge: '${_quotes.length}', onTap: () => setState(() => _subPage = 'quotes')),
+              _buildMenuItem(icon: Icons.receipt_long_rounded, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 요청', badge: '${_quotes.length}', onTap: () => setState(() => _subPage = 'quotes')),
               _buildMenuItem(icon: Icons.history_rounded, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '예약 내역', onTap: () => setState(() => _subPage = 'reservations')),
               _buildMenuItem(icon: Icons.favorite_border_rounded, iconBg: AppColors.pink.withAlpha(31), iconColor: AppColors.pink, label: '찜 목록', badge: '${wished.length}', onTap: () => setState(() => _subPage = 'wishlist')),
             ],
@@ -761,7 +761,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     ['역매칭 서비스가 뭐예요?', '내 조건(인원, 날짜, 예산)을 올리면 사장님들이 가격을 먼저 제안하는 서비스예요. 마음에 드는 제안만 골라 수락하면 돼요.'],
     ['제안은 얼마나 걸려 도착하나요?', '요청을 올리면 사장님들에게 바로 알림이 가요. 제안이 오면 알림과 탐색 > 내 요청에서 확인할 수 있어요.'],
     ['제안을 수락하면 어떻게 되나요?', '예약이 만들어지고 사장님과의 채팅방이 열려요. 세부 일정은 채팅으로 조율하고, 결제는 마이페이지 > 예약 내역에서 할 수 있어요.'],
-    ['요청을 수정하거나 취소할 수 있나요?', '제안을 수락하기 전에는 내 요청에서 언제든 확인하고 정리할 수 있어요.'],
+    ['요청을 수정하거나 취소할 수 있나요?', '제안을 수락하기 전에는 탐색 > 내 요청에서 글을 열어 수정하거나 마감할 수 있어요.'],
     ['결제는 어떻게 하나요?', '마이페이지 > 예약 내역에서 결제하기를 누르면 돼요. 결제가 끝나면 결제완료 표시가 붙어요.'],
   ];
 
@@ -938,7 +938,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       body: SafeArea(
         child: Column(
           children: [
-            _buildSubPageHeader(context, '내 견적 요청'),
+            _buildSubPageHeader(context, '내 요청'),
             Container(height: 1, color: AppColors.border),
             Expanded(
               child: quotes.isEmpty
@@ -976,7 +976,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                       builder: (ctx) => AlertDialog(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         title: const Text('요청 마감', style: TextStyle(fontWeight: FontWeight.w900)),
-                        content: const Text('이 요청을 마감할까요?\n마감하면 더 이상 견적을 받을 수 없어요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+                        content: const Text('이 요청을 마감할까요?\n마감하면 더 이상 제안을 받을 수 없어요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('아니요', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
                           TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('마감하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w800))),
@@ -1027,7 +1027,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
-                              child: Text('견적 ${q['bids']}개', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                              child: Text('제안 ${q['bids']}개', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
                             ),
                             const Spacer(),
                             // ✅ 모집중 → PostDetailPage(bids) 직접 진입
@@ -1065,7 +1065,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(q['bids'] == '0' ? '요청 보기' : '견적 ${q['bids']}개 확인', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                                      Text(q['bids'] == '0' ? '요청 보기' : '제안 ${q['bids']}개 확인', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
                                       const SizedBox(width: 4),
                                       const Icon(Icons.arrow_forward_rounded, size: 12, color: Colors.white),
                                     ],

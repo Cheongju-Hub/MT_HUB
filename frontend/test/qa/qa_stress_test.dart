@@ -62,7 +62,7 @@ void main() {
     await tapText(tester, '수락', last: true);
     await settle(tester);
     await shot(tester, '07_accept_sheet');
-    await tapText(tester, '견적 수락 ✓');
+    await tapText(tester, '제안 수락 ✓');
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '08_accepted');
     await tapText(tester, '채팅하기', last: true);
@@ -84,7 +84,7 @@ void main() {
     await shot(tester, '12_reservations');
     await tester.binding.handlePopRoute();
     await settle(tester);
-    await tapText(tester, '내 견적');
+    await tapText(tester, '내 요청');
     await settle(tester);
     await shot(tester, '13_my_requests');
     await settle(tester, const Duration(seconds: 11));

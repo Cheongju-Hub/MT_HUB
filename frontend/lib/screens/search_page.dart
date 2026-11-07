@@ -67,7 +67,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   final _searchCtrl = TextEditingController();
   String _sort = '최신순';
   PostData? _selectedPost;
-  static const _sorts = ['최신순', '제안 많은순', '마감 임박순'];
+  static const _sorts = ['최신순', '제안 많은순', '이용일 임박순'];
 
   @override
   bool get wantKeepAlive => true;
@@ -227,7 +227,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         .toList();
     if (_sort == '제안 많은순') {
       list.sort((a, b) => bidCountOf(b).compareTo(bidCountOf(a)));
-    } else if (_sort == '마감 임박순') {
+    } else if (_sort == '이용일 임박순') {
       list.sort((a, b) => (daysLeftOf(a) ?? 9999).compareTo(daysLeftOf(b) ?? 9999));
     }
     return list;

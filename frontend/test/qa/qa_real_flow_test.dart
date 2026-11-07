@@ -63,9 +63,22 @@ void main() {
       await shot(tester, '03_post');
       expect(find.text('₩800,000'), findsWidgets);
 
+      // 단체 주최자가 고를 수 있게 1인당 금액과 사장님 서비스를 함께 보여준다
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -700), warnIfMissed: false);
+      await settle(tester);
+      await shot(tester, '03b_bid');
+      expect(find.text('1인 약 ₩40,000'), findsOneWidget);
+      expect(find.text('청주 숲속 펜션'), findsOneWidget);
+      await tapText(tester, '서비스 보기');
+      await settle(tester);
+      await shot(tester, '03c_bid_service');
+      expect(find.text('서비스 소개'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+
       await tapText(tester, '최저가 수락');
       await settle(tester);
-      await tapText(tester, '견적 수락 ✓');
+      await tapText(tester, '제안 수락 ✓');
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '04_accepted');
       expect(server.requests, contains('PATCH /quotes/200/accept'));
@@ -193,6 +206,10 @@ void main() {
       await shot(tester, '02_created');
       expect(server.createdPost, isNotNull);
       expect(server.createdPost!['category'], 'PENSION');
+      // 펜션 기본값은 1박 — 체크아웃은 다음 날이어야 한다
+      final start = DateTime.parse(server.createdPost!['startDate'] as String);
+      final end = DateTime.parse(server.createdPost!['endDate'] as String);
+      expect(end.difference(start).inDays, 1);
       expect(kPosts.first.id, '101');
 
       if (find.textContaining('20명 펜션 찾아요').evaluate().isEmpty) await tapText(tester, '내 요청');

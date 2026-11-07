@@ -6,6 +6,8 @@ import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 import '../widgets/post_edit_sheet.dart';
 import '../widgets/quote_sheet.dart';
+import '../widgets/common.dart';
+import 'service_detail_page.dart';
 
 class PostDetailPage extends StatefulWidget {
   final PostData post;
@@ -264,7 +266,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         final now = DateTime.now();
                         final diff = deadlineDate?.difference(DateTime(now.year, now.month, now.day)).inDays;
                         final isExpired = !post.isOpen || (diff != null && diff < 0); // 직접 마감·수락으로 닫힌 글도 마감
-                        final dDay = isExpired ? ' · 마감됨' : diff == null ? '' : diff == 0 ? ' · D-DAY' : ' · D-$diff';
+                        final dDay = isExpired ? '' : diff == null ? '' : diff == 0 ? ' · D-DAY' : ' · D-$diff';
                         return Row(
                           children: [
                             Container(
@@ -282,7 +284,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             Icon(Icons.access_time_rounded, size: 13, color: diff != null && diff <= 3 && !isExpired ? AppColors.orange : AppColors.light),
                             const SizedBox(width: 3),
                             Text(
-                              '마감 ${post.deadline}$dDay',
+                              post.schedule == null ? '일정 협의' : '이용일 ${post.deadline}$dDay',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: diff != null && diff <= 3 && !isExpired ? AppColors.orange : AppColors.mid,
@@ -503,7 +505,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           height: 52,
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
-                          child: const Text('호스트의 견적을 기다리는 중이에요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                          child: const Text('사장님의 제안을 기다리는 중이에요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
                         ),
                   ),
                 ],
@@ -525,6 +527,48 @@ class _PostDetailPageState extends State<PostDetailPage> {
         const SizedBox(width: 12),
         Expanded(child: Text(value, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
       ],
+    );
+  }
+
+  /// 단체 모임은 1인당 금액으로 비교한다
+  String? _perPerson(BidItem bid) {
+    final people = int.tryParse(_post.count.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+    final price = parseWon(bid.price);
+    if (people < 2 || price <= 0) return null;
+    return '1인 약 ₩${formatWon(((price / people) / 100).round() * 100)}';
+  }
+
+  /// 제안한 사장님의 평판과 서비스 — 금액만으로 고르지 않게 한다
+  Widget _buildHostInfo(BidItem bid) {
+    final service = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName).firstOrNull;
+    if (service == null) return const SizedBox.shrink();
+    final reviews = int.tryParse(service.reviewCount) ?? 0;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+        item: service,
+        onBack: () => Navigator.of(context).pop(),
+        onRequestQuote: () => Navigator.of(context).pop(),
+        onNavigateToChat: widget.onNavigateToChat,
+      ))),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(
+          children: [
+            if (reviews == 0)
+              const Text('신규', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary))
+            else ...[
+              const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
+              const SizedBox(width: 2),
+              Text('${service.score} ($reviews)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+            ],
+            const SizedBox(width: 8),
+            Expanded(child: Text(service.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600))),
+            const Text('서비스 보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+            const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
+          ],
+        ),
+      ),
     );
   }
 
@@ -646,10 +690,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             ],
                           ],
                         ),
+                        if (_perPerson(bid) != null) ...[
+                          const SizedBox(height: 2),
+                          Text(_perPerson(bid)!, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w700)),
+                        ],
                       ],
                     ),
                   ],
                 ),
+                _buildHostInfo(bid),
                 // 버튼은 가격 아래 줄에 둔다 — 한 줄에 다 넣으면 폭이 모자란다
                 if (_isOwner) ...[
                   const SizedBox(height: 10),
@@ -715,8 +764,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('견적 거절', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Text('${bid.hostName}의 ${bid.price} 견적을 거절할까요?', style: const TextStyle(fontSize: 13, color: AppColors.mid)),
+        title: const Text('제안 거절', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Text('${bid.hostName}의 ${bid.price} 제안을 거절할까요?', style: const TextStyle(fontSize: 13, color: AppColors.mid)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
           TextButton(
@@ -727,7 +776,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(ApiService.errorMessage(e, fallback: '견적 거절에 실패했어요')),
+                  content: Text(ApiService.errorMessage(e, fallback: '제안 거절에 실패했어요')),
                   behavior: SnackBarBehavior.floating,
                   backgroundColor: AppColors.orange,
                   duration: const Duration(seconds: 2),
@@ -739,7 +788,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 _post.bids.removeWhere((b) => b.id == bid.id);
               });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text('견적을 거절했어요'),
+                content: Text('제안을 거절했어요'),
                 behavior: SnackBarBehavior.floating,
                 backgroundColor: AppColors.mid,
                 duration: Duration(seconds: 2),
@@ -856,7 +905,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       _confirmBidAccept(bid);
                     },
                     style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.successGreen, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
-                    child: const Text('견적 수락 ✓', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                    child: const Text('제안 수락 ✓', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
                   ),
                 ),
               ],
@@ -890,7 +939,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       _accepting = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
+        content: Text(ApiService.errorMessage(e, fallback: '제안 수락에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
@@ -918,7 +967,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           children: [
             Container(width: 64, height: 64, decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(20)), child: const Icon(Icons.check_circle_rounded, color: AppColors.successGreen, size: 36)),
             const SizedBox(height: 16),
-            const Text('견적을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            const Text('제안을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 8),
             Text('마이 > 예약 내역에서 결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율해보세요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],

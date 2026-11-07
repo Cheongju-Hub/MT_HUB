@@ -103,7 +103,7 @@ void main() {
 
     await tab(tester, '마이');
     await settle(tester);
-    await tapText(tester, '내 견적');
+    await tapText(tester, '내 요청');
     await settle(tester);
     await shot(tester, '04_my_requests');
     await tester.drag(find.text('밀어서 마감할 요청'), const Offset(-500, 0));

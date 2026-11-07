@@ -223,12 +223,13 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   Future<bool> _saveDraft() {
     final date = _v['date'] as DateTime?;
     final iso = date?.toIso8601String().split('T').first;
+    final endIso = date == null ? null : _endOf(date).toIso8601String().split('T').first;
     return ApiService.saveDraft({
       'title': '$_people명 ${widget.category} 찾아요',
       'content': _draftJson(),
       'region': _v['region'] is String ? _v['region'] as String : '',
       'startDate': ?iso,
-      'endDate': ?iso,
+      'endDate': ?endIso,
       'headcount': _people,
       'budget': _budgetTotalMan * 10000,
       'category': ?ApiService.categoryCode(widget.category),
@@ -308,6 +309,19 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   }
 
   int get _people => (_v['people'] as int?) ?? 1;
+
+  /// 고른 일정의 숙박 수 — '2박', '1박 2일', '3박 이상'에서 앞 숫자, 당일은 0
+  int get _nights {
+    for (final key in ['nights', 'stay', 'time']) {
+      final v = _v[key];
+      if (v is! String) continue;
+      final m = RegExp(r'(\d)박').firstMatch(v);
+      if (m != null) return int.parse(m.group(1)!);
+    }
+    return 0;
+  }
+
+  DateTime _endOf(DateTime start) => start.add(Duration(days: _nights));
 
   NeedField get _budgetField => _fields.firstWhere((f) => f.key == 'budget');
 
@@ -389,6 +403,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         : '$_people명 ${widget.category} 찾아요';
     final budgetWon = (_budgetTotalMan * 10000).toString();
     final iso = date.toIso8601String().split('T').first;
+    final end = _endOf(date);
+    final endIso = end.toIso8601String().split('T').first;
     final detail = lines.join('\n');
 
     setState(() => _submitting = true);
@@ -402,7 +418,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         'headcount': '$_people',
         'budget': budgetWon,
         'startDateIso': iso,
-        'endDateIso': iso,
+        'endDateIso': endIso,
         'detail': detail,
       });
         serverPostId = created.id;
@@ -427,7 +443,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
       'region': region,
       'headcount': '$_people',
       'budget': budgetWon,
-      'schedule': _fmtDate(date),
+      'schedule': _nights == 0 ? _fmtDate(date) : '${_fmtDate(date)} — ${_fmtDate(end)}',
       'detail': detail,
       'tags': tags.take(8).join(','),
       'postId': ?serverPostId,

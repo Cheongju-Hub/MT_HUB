@@ -200,9 +200,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => widget.room.isGuest ? '견적을 수락했어요 ✓' : '게스트가 견적을 수락했어요 ✓',
-                    'REJECTED' => widget.room.isGuest ? '거절한 견적이에요' : '게스트가 견적을 거절했어요',
-                    _ => widget.room.isGuest ? '견적서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
+                    'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '게스트가 견적을 수락했어요 ✓',
+                    'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '게스트가 견적을 거절했어요',
+                    _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
                 )),
@@ -385,8 +385,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       child: Text(
                         switch (_quoteStatus) {
                           'ACCEPTED' => '이미 수락됨',
-                          'REJECTED' => '거절한 견적',
-                          _ => '견적 수락 ✓',
+                          'REJECTED' => '거절한 제안',
+                          _ => '제안 수락 ✓',
                         },
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
@@ -428,7 +428,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       _quoteBusy = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
+        content: Text(ApiService.errorMessage(e, fallback: '제안 수락에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
@@ -454,7 +454,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       _quoteBusy = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(ApiService.errorMessage(e, fallback: '견적 거절에 실패했어요')),
+        content: Text(ApiService.errorMessage(e, fallback: '제안 거절에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
@@ -464,7 +464,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     _setQuoteStatus('REJECTED');
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('견적을 거절했어요'),
+      content: Text('제안을 거절했어요'),
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.mid,
       duration: Duration(seconds: 2),
@@ -481,7 +481,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           children: [
             Icon(Icons.check_circle_rounded, size: 56, color: AppColors.green),
             SizedBox(height: 16),
-            Text('견적을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            Text('제안을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             SizedBox(height: 8),
             Text('예약 내역에서 결제하면 예약이 마무리돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
           ],

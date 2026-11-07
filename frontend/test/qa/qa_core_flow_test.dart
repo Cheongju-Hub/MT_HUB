@@ -51,7 +51,7 @@ void main() {
     await shot(tester, '05_post_edited');
     await tapText(tester, '최저가 수락');
     await shot(tester, '06_accept_sheet');
-    await tapText(tester, '견적 수락 ✓');
+    await tapText(tester, '제안 수락 ✓');
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '07_accepted');
     await tapText(tester, '채팅하기', last: true);
