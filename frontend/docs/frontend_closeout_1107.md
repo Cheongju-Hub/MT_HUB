@@ -77,3 +77,5 @@
 - 안드로이드 앱은 아직 디버그 키로 서명돼요. 스토어 배포 전에 정식 서명이 필요해요.
 
 자세한 처리 기록은 [qa_backlog.md](qa_backlog.md), 백엔드 요청은 [backend_todo.md](backend_todo.md)에 있어요.
+
+발표·전시 시연 순서와 계정은 [demo_script.md](demo_script.md)에 있어요.
