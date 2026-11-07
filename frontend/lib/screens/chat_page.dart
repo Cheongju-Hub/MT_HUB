@@ -31,14 +31,19 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
   bool _loadFailed = false;
 
   final Map<String, int> _unreadCounts = {};
+  late final AppLifecycleListener _lifecycle;
   final _socket = ChatSocketService(); // ✅ 채팅 목록 실시간 미리보기 — 개인 큐 구독
 
   @override
   void initState() {
     super.initState();
     _fetchChatRooms(openHostName: widget.initialHostName, openPostId: widget.initialPostId);
-    _socket.connect().then((ok) {
-      if (ok && mounted) _socket.subscribe('/user/queue/messages', _onLiveMessage);
+    _socket.subscribe('/user/queue/messages', _onLiveMessage);
+    _socket.onReconnected = () => _fetchChatRooms(silent: true); // 끊긴 사이의 새 메시지를 목록에 반영
+    _socket.connect();
+    _lifecycle = AppLifecycleListener(onResume: () {
+      _socket.resume();
+      _fetchChatRooms(silent: true);
     });
   }
 
@@ -66,13 +71,14 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _socket.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchChatRooms({String? openHostName, String? openPostId}) async {
+  Future<void> _fetchChatRooms({String? openHostName, String? openPostId, bool silent = false}) async {
     if (!mounted) return;
-    setState(() { _isLoading = true; _loadFailed = false; });
+    if (!silent) setState(() { _isLoading = true; _loadFailed = false; });
     try {
       final rooms = await ApiService.fetchChatRooms();
       if (!mounted) return;
@@ -87,7 +93,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
       });
       widget.onUnreadChanged?.call(_unreadCounts.values.fold(0, (s, v) => s + v));
     } catch (e) {
-      if (mounted) setState(() { _isLoading = false; _loadFailed = true; });
+      if (!silent && mounted) setState(() { _isLoading = false; _loadFailed = true; });
     }
     // ✅ 초기 호스트명이 있으면 해당 채팅방 자동 오픈 (실제 채팅방만 — 없으면 열지 않음)
     if (openHostName != null) {

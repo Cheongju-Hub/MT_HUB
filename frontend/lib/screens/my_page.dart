@@ -549,7 +549,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   builder: (_, wished, _) {
                     final items = [
                       ('내 견적',  '${_quotes.length}건',  'quotes',        false),
-                      ('찜 목록',  '${wished.length}개',   'wishlist',      false),
+                      ('찜 목록',  '${wished.length + kPosts.where((p) => wishedPostIds.value.contains(p.id)).length}개',   'wishlist',      false),
                       ('확정 예약', '${_reservations.where((r) => r['reservationStatus'] == 'CONFIRMED').length}건', 'reservations', false),
                       ('작성 리뷰', '${_reviews.length}개', 'reviews',      false),
                     ];
@@ -1088,12 +1088,55 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   }
 
   // ── 찜 목록 ────────────────────────────────────
+  /// 찜한 요청글 — 눌러서 다시 볼 수 있어야 찜한 의미가 있다
+  Widget _buildWishedPost(PostData p) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => Navigator.of(context).push(SlideRoute(page: PostDetailPage(
+        post: p,
+        onBack: () => Navigator.pop(context),
+        onNavigateToQuote: () {
+          Navigator.pop(context);
+          widget.onNavigateToSearch?.call();
+        },
+        onNavigateToChat: widget.onNavigateToChat,
+      ))),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border, width: 1.5)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
+                  child: const Text('요청', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${p.cat} · ${p.loc}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600))),
+                if (!p.isOpen) const Text('마감', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(p.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+            const SizedBox(height: 6),
+            Text('${p.count} · 예산 ${p.budget}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildWishlistPage(BuildContext context) {
     // ✅ ValueNotifier 기반 실제 찜 목록
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: wishedServiceIds,
-      builder: (_, wished, _) {
-        final wishes = kServices.where((s) => wished.contains(s.id)).toList();
+    return ListenableBuilder(
+      listenable: Listenable.merge([wishedServiceIds, wishedPostIds]),
+      builder: (_, _) {
+        final wishes = kServices.where((s) => wishedServiceIds.value.contains(s.id)).toList();
+        final posts = kPosts.where((p) => wishedPostIds.value.contains(p.id)).toList();
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -1102,7 +1145,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             _buildSubPageHeader(context, '찜 목록'),
             Container(height: 1, color: AppColors.border),
             Expanded(
-              child: wishes.isEmpty
+              child: wishes.isEmpty && posts.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1113,7 +1156,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                             child: const Icon(Icons.favorite_border_rounded, size: 28, color: AppColors.light),
                           ),
                           const SizedBox(height: 14),
-                          const Text('찜한 서비스가 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                          const Text('찜한 서비스와 요청이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                           const SizedBox(height: 4),
                           const Text('마음에 드는 서비스를 찜해보세요!', style: TextStyle(fontSize: 12, color: AppColors.mid)),
                           const SizedBox(height: 20),
@@ -1135,8 +1178,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   : ListView.builder(
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.all(18),
-                      itemCount: wishes.length,
-                      itemBuilder: (ctx, i) {
+                      itemCount: posts.length + wishes.length,
+                      itemBuilder: (ctx, index) {
+                        if (index < posts.length) return _buildWishedPost(posts[index]);
+                        final i = index - posts.length;
                         final s = wishes[i];
                         return GestureDetector(
                           onTap: () => setState(() { _selectedWishItem = s; _subPage = null; }),

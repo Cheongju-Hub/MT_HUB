@@ -848,6 +848,26 @@ class ApiService {
     await _request('POST', '/quotes?postId=$postId', body: {'price': price, 'description': description});
   }
 
+  /// 호스트가 보낸 견적 수정 — 서버는 대기 중인 견적만 받는다. 실패하면 ApiException
+  static Future<void> updateQuote({required String quoteId, required int price, required String description}) async {
+    if (isMockMode) {
+      final q = _mockSentQuotes.firstWhere((e) => e['quoteId'] == quoteId, orElse: () => throw ApiException('견적을 찾을 수 없습니다.'));
+      q['price'] = price;
+      q['description'] = description;
+      final i = _mockPosts.indexWhere((p) => p.id == q['postId']);
+      if (i >= 0) {
+        _mockPosts[i] = _mockPosts[i].copyWith(bids: [
+          for (final b in _mockPosts[i].bids)
+            b.id == quoteId
+                ? BidItem(id: b.id, hostId: b.hostId, hostName: b.hostName, badge: b.badge, price: '₩${_formatWon(price)}', message: description, time: b.time, color: b.color)
+                : b,
+        ]);
+      }
+      return;
+    }
+    await _request('PATCH', '/quotes/$quoteId', body: {'price': price, 'description': description});
+  }
+
   /// 내가(호스트로서) 제출한 견적 목록
   static Future<List<Map<String, dynamic>>> fetchMyQuotes() async {
     if (isMockMode) return _mockSentQuotes.map((q) => Map<String, dynamic>.from(q)).toList();

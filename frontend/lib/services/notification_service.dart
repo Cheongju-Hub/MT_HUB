@@ -17,7 +17,7 @@ class NotificationService {
   static const _queue = '/user/queue/notifications';
   static const _pollInterval = Duration(seconds: 30);
 
-  final _socket = ChatSocketService();
+  ChatSocketService _socket = ChatSocketService();
   final _seen = <String>{};
   Timer? _poll;
   bool _started = false;
@@ -31,9 +31,8 @@ class NotificationService {
       _seen.addAll((await ApiService.fetchNotifications()).map((n) => n.id));
     } catch (_) {}
 
-    if (await _socket.connect()) {
-      _socket.subscribe(_queue, (m) => _emit(ApiService.notifFromServer(m)));
-    }
+    _socket.subscribe(_queue, (m) => _emit(ApiService.notifFromServer(m)));
+    await _socket.connect();
     _poll = Timer.periodic(_pollInterval, (_) => _checkNew());
   }
 
@@ -55,8 +54,8 @@ class NotificationService {
   void stop() {
     _poll?.cancel();
     _poll = null;
-    _socket.unsubscribe(_queue);
     _socket.dispose();
+    _socket = ChatSocketService(); // 다음 로그인에서 새로 연결한다
     _seen.clear();
     _started = false;
   }

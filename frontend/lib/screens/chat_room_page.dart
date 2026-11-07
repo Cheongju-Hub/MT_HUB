@@ -22,6 +22,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   final _socket = ChatSocketService(); // ✅ 실시간 수신 — 연결 실패해도 REST 폴백으로 계속 동작
   List<Map<String, dynamic>> _messages = [];
   bool _hasText = false; // ✅ 전송 버튼 활성/비활성 상태
+  late final AppLifecycleListener _lifecycle;
   bool _isLoading = true;
   bool _loadFailed = false;
   late String? _quoteStatus = widget.room.quoteStatus; // 수락·거절이 바로 보이도록 여기서 들고 있는다
@@ -30,7 +31,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   void initState() {
     super.initState();
     _fetchMessages();
+    _socket.onReconnected = () => _fetchMessages(silent: true); // 끊긴 사이 온 메시지를 채운다
     _socket.connectAndSubscribe(widget.room.id, _onLiveMessage);
+    _lifecycle = AppLifecycleListener(onResume: () {
+      _socket.resume();
+      _fetchMessages(silent: true);
+    });
     _controller.addListener(() {
       final hasText = _controller.text.trim().isNotEmpty;
       if (hasText != _hasText) setState(() => _hasText = hasText);
@@ -62,8 +68,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
   }
 
-  Future<void> _fetchMessages() async {
-    setState(() { _isLoading = true; _loadFailed = false; });
+  Future<void> _fetchMessages({bool silent = false}) async {
+    if (!silent) setState(() { _isLoading = true; _loadFailed = false; });
     try {
       final fetched = await ApiService.fetchMessages(widget.room.id);
       if (!mounted) return;
@@ -72,7 +78,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted) setState(() { _isLoading = false; _loadFailed = true; });
+      if (!silent && mounted) setState(() { _isLoading = false; _loadFailed = true; });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
   }
@@ -103,29 +109,27 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         time: '방금',
       );
     }
-    // ✅ 실시간 소켓이 연결돼 있으면 그쪽으로, 아니면 기존 REST로 폴백
-    final sentViaSocket = _socket.sendMessage(widget.room.id, text);
-    if (!sentViaSocket) {
-      ApiService.sendMessage(widget.room.id, text).catchError((e) {
-        if (!mounted) return;
-        // 보내지 못한 말이 보낸 것처럼 남지 않게 되돌리고, 다시 보낼 수 있게 입력창에 넣어 준다
-        setState(() {
-          _messages.remove(sent);
-          if (_controller.text.isEmpty) _controller.text = text;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(ApiService.errorMessage(e, fallback: '메시지를 보내지 못했어요')),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.orange,
-          duration: const Duration(seconds: 2),
-        ));
+    // 전송은 REST로 한다 — 성공·실패를 확실히 알 수 있고, 서버가 상대에게 실시간으로 전달한다
+    ApiService.sendMessage(widget.room.id, text).catchError((e) {
+      if (!mounted) return;
+      // 보내지 못한 말이 보낸 것처럼 남지 않게 되돌리고, 다시 보낼 수 있게 입력창에 넣어 준다
+      setState(() {
+        _messages.remove(sent);
+        if (_controller.text.isEmpty) _controller.text = text;
       });
-    }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ApiService.errorMessage(e, fallback: '메시지를 보내지 못했어요')),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+        duration: const Duration(seconds: 2),
+      ));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _socket.dispose();
     _controller.dispose();
     _scrollController.dispose();

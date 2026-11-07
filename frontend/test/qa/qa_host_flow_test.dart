@@ -27,6 +27,9 @@ Future<void> _openBoard(WidgetTester tester, String title) async {
   await tab(tester, '탐색');
   await tapText(tester, '요청 보드');
   await settle(tester);
+  // 내 요청이 있으면 보드가 내 요청 탭으로 열린다
+  if (find.text(title).evaluate().isEmpty) await tapText(tester, '다른 요청');
+  await settle(tester);
   await tapText(tester, title);
   await settle(tester);
 }
@@ -50,7 +53,7 @@ void main() {
     await tapText(tester, '제출하기', last: true);
     await settle(tester, const Duration(seconds: 3));
     await shot(tester, '02_after_submit');
-    expect(find.textContaining('견적을 보냈어요'), findsOneWidget);
+    expect(find.textContaining('보낸 견적 ₩700,000'), findsOneWidget);
     expect(find.text('이 요청에 견적 보내기'), findsNothing);
 
     final sent = await ApiService.fetchMyQuotes();
@@ -62,6 +65,19 @@ void main() {
       duplicate = e;
     }
     expect(duplicate, isA<ApiException>());
+
+    // 수락 전까지 금액을 고칠 수 있다
+    await tapText(tester, '보낸 견적');
+    await settle(tester);
+    await shot(tester, '02b_edit_sheet');
+    final edit = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+    expect(tester.widget<TextField>(edit.first).controller!.text, '700000');
+    await tester.enterText(edit.first, '650000');
+    await tapText(tester, '수정하기', contains: false);
+    await settle(tester, const Duration(seconds: 3));
+    await shot(tester, '02c_after_edit');
+    expect(find.textContaining('보낸 견적 ₩650,000'), findsOneWidget);
+    expect((await ApiService.fetchMyQuotes()).single['price'], 650000);
     await settle(tester, const Duration(seconds: 11));
   });
 
@@ -99,6 +115,30 @@ void main() {
     expect(find.text('밀어서 마감할 요청'), findsOneWidget);
     expect(find.text('마감'), findsWidgets);
     expect(kPosts.firstWhere((p) => p.id == 'post-swipe').isOpen, isFalse);
+    await settle(tester, const Duration(seconds: 11));
+  });
+
+  testWidgets('찜한 요청글을 찜 목록에서 다시 볼 수 있다', (tester) async {
+    setUpQaView(tester, folder: 'host_flow');
+    await startLoggedIn(tester);
+    _add(_post('post-wish', '찜해 둔 요청글', author: '이웃 주민', userId: 9999));
+
+    await _openBoard(tester, '찜해 둔 요청글');
+    await tester.tap(find.byIcon(Icons.bookmark_border_rounded).last);
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    await tab(tester, '마이');
+    await settle(tester);
+    await tapText(tester, '찜 목록', last: true);
+    await settle(tester);
+    await shot(tester, '07_wishlist_post');
+    expect(find.text('찜해 둔 요청글'), findsOneWidget);
+
+    await tapText(tester, '찜해 둔 요청글');
+    await settle(tester);
+    expect(find.text('상세 내용'), findsOneWidget);
     await settle(tester, const Duration(seconds: 11));
   });
 }

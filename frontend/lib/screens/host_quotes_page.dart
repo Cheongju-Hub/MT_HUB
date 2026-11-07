@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
+import '../widgets/quote_sheet.dart';
 
 const _kStatusLabel = {
   'PENDING': '대기중', 'ACCEPTED': '채택됨', 'REJECTED': '거절됨',
@@ -123,6 +124,18 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
             const SizedBox(height: 6),
             Text(q['description'] as String, style: const TextStyle(fontSize: 12, color: AppColors.mid, height: 1.5)),
           ],
+          // 게스트가 답하기 전까지 고칠 수 있다
+          if (status == 'PENDING')
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final saved = await showQuoteSheet(context, quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);
+                  if (saved) await _load();
+                },
+                child: const Text('수정', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ),
+            ),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import '../models/user_session.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 import '../widgets/post_edit_sheet.dart';
+import '../widgets/quote_sheet.dart';
 
 class PostDetailPage extends StatefulWidget {
   final PostData post;
@@ -429,7 +430,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: !post.isOpen || (!_isOwner && (_myBid(post) != null || (daysLeftOf(post) ?? 0) < 0))
+                    child: post.isOpen && !_isOwner && _myBid(post) != null
+                      // ── 내가 견적을 보낸 글: 수락 전까지 고칠 수 있다 ──────
+                      ? OutlinedButton(
+                          onPressed: () => _editMyQuote(_myBid(post)!),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            side: const BorderSide(color: AppColors.primary, width: 1.5),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: Text('보낸 견적 ${_myBid(post)!.price} · 수정', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        )
+                      : !post.isOpen || (!_isOwner && (daysLeftOf(post) ?? 0) < 0)
                       // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
                       ? Container(
                           height: 52,
@@ -741,131 +753,29 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   // ── 호스트: 이 요청에 견적 제출 바텀시트 ─────────────────────
-  void _showSubmitQuoteSheet() {
-    final priceCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    bool submitting = false;
-    String? error;
+  Future<void> _showSubmitQuoteSheet() async {
+    final saved = await showQuoteSheet(context, postId: widget.post.id);
+    if (saved) await _afterQuoteSaved('견적을 제출했어요! 채팅방에서 대화를 이어가세요');
+  }
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (sheetCtx, setSheetState) => Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
-                const SizedBox(height: 20),
-                const Text('견적 제출하기', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                const SizedBox(height: 4),
-                const Text('제출과 동시에 게스트와의 채팅방이 열려요.', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 18),
-                const Text('견적 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: priceCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: '예: 350000',
-                    suffixText: '원',
-                    filled: true,
-                    fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text('견적 설명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    hintText: '포함 내역, 일정, 특이사항 등을 적어주세요',
-                    filled: true,
-                    fillColor: AppColors.bg,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    contentPadding: const EdgeInsets.all(14),
-                  ),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
-                ],
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: submitting ? null : () => Navigator.pop(sheetCtx),
-                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), side: const BorderSide(color: AppColors.border, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                        child: const Text('취소', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: submitting ? null : () async {
-                          final price = int.tryParse(priceCtrl.text.replaceAll(RegExp(r'[^\d]'), ''));
-                          if (price == null || price <= 0) {
-                            setSheetState(() => error = '견적 금액을 올바르게 입력해주세요');
-                            return;
-                          }
-                          if (descCtrl.text.trim().isEmpty) {
-                            setSheetState(() => error = '견적 설명을 입력해주세요');
-                            return;
-                          }
-                          setSheetState(() { submitting = true; error = null; });
-                          try {
-                            await ApiService.createQuote(
-                              postId: widget.post.id,
-                              price: price,
-                              description: descCtrl.text.trim(),
-                            );
-                          } catch (e) {
-                            if (sheetCtx.mounted) {
-                              setSheetState(() { submitting = false; error = ApiService.errorMessage(e, fallback: '견적 제출에 실패했어요. 다시 시도해주세요'); });
-                            }
-                            return;
-                          }
-                          // 내 견적이 글에 바로 보이게 — 실패해도 제출은 끝났다
-                          try {
-                            await _refreshPosts();
-                          } catch (_) {}
-                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
-                          if (!mounted) return;
-                          setState(() {});
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                            content: Text('견적을 제출했어요! 채팅방에서 대화를 이어가세요'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: AppColors.successGreen,
-                            duration: Duration(seconds: 2),
-                          ));
-                        },
-                        style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
-                        child: submitting
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                          : const Text('제출하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  Future<void> _afterQuoteSaved(String message) async {
+    // 내 견적이 글에 바로 보이게 — 실패해도 저장은 끝났다
+    try {
+      await _refreshPosts();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.successGreen,
+      duration: const Duration(seconds: 2),
+    ));
+  }
+
+  Future<void> _editMyQuote(BidItem bid) async {
+    final saved = await showQuoteSheet(context, quoteId: bid.id, price: parseWon(bid.price), description: bid.message);
+    if (saved) await _afterQuoteSaved('견적을 수정했어요');
   }
 
   // ── 견적 수락 확인 바텀시트 ─────────────────────

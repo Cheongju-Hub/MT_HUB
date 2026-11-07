@@ -14,29 +14,59 @@ import 'api_service.dart';
 class ChatSocketService {
   // ✅ 배포 시 --dart-define=WS_BASE_URL=wss://<백엔드 도메인>/ws-chat 로 오버라이드
   // (https로 서빙되는 프론트에서는 반드시 wss:// — ws://는 혼합 콘텐츠로 브라우저가 차단함)
-  static const _wsUrl = String.fromEnvironment('WS_BASE_URL', defaultValue: 'ws://localhost:8080/ws-chat');
+  static const _defaultUrl = String.fromEnvironment('WS_BASE_URL', defaultValue: 'ws://localhost:8080/ws-chat');
+  static const _maxRetryDelay = Duration(seconds: 30);
+
+  ChatSocketService({String? url, this.retryDelay = const Duration(seconds: 2)}) : _wsUrl = url ?? _defaultUrl;
+
+  final String _wsUrl;
+  final Duration retryDelay;
+
+  /// 끊겼다가 다시 붙었을 때 — 그 사이 놓친 메시지를 REST로 다시 받는 데 쓴다
+  void Function()? onReconnected;
 
   WebSocketChannel? _channel;
   StreamSubscription? _sub;
   Completer<bool>? _connectedCompleter;
+  Future<bool>? _connecting;
+  Timer? _retryTimer;
+  int _retries = 0;
   bool _connected = false;
+  bool _everConnected = false;
+  bool _disposed = false;
   int _subIdSeq = 0;
   final Map<String, void Function(Map<String, dynamic>)> _handlers = {}; // destination -> callback
 
   /// 연결만 수행 (구독은 별도). 실패해도 조용히 무시 — REST 기반 기능은 그대로 동작.
-  Future<bool> connect() async {
-    if (_connected) return true;
-    if (ApiService.isMockMode) return false; // Mock 모드에는 서버가 없다 — 채팅은 REST(Mock) 경로로 동작
+  /// 구독이 남아 있으면 실패하거나 끊겨도 스스로 다시 시도한다.
+  Future<bool> connect() {
+    if (_connected) return Future.value(true);
+    if (ApiService.isMockMode || _disposed) return Future.value(false); // Mock 모드에는 서버가 없다
+    return _connecting ??= _open().whenComplete(() => _connecting = null);
+  }
 
-    _connectedCompleter = Completer<bool>();
+  /// 앱이 화면으로 돌아왔을 때 — 끊겨 있으면 기다리지 않고 바로 다시 붙는다
+  void resume() {
+    if (_connected || _handlers.isEmpty) return;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retries = 0;
+    connect();
+  }
+
+  Future<bool> _open() async {
+    _closeChannel();
+    final completer = _connectedCompleter = Completer<bool>();
     // 연결할 때만 토큰을 확인하므로, 만료됐거나 곧 만료될 토큰이면 먼저 새로 받아 둔다
     await ApiService.ensureFreshToken();
+    if (_disposed) return false;
     try {
-      _channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
-      _sub = _channel!.stream.listen(
+      final channel = _channel = WebSocketChannel.connect(Uri.parse(_wsUrl));
+      unawaited(channel.ready.then<void>((_) {}, onError: (_) {})); // 연결 실패는 아래 스트림의 onError가 처리한다
+      _sub = channel.stream.listen(
         _handleFrame,
-        onError: (_) => _completeConnect(false),
-        onDone: () => _completeConnect(false),
+        onError: (_) => _onClosed(channel),
+        onDone: () => _onClosed(channel),
         cancelOnError: true,
       );
       final token = UserSession.instance.token;
@@ -45,17 +75,49 @@ class ChatSocketService {
         'host': Uri.parse(_wsUrl).host,
         if (token != null) 'Authorization': 'Bearer $token',
       });
-      return await _connectedCompleter!.future.timeout(const Duration(seconds: 5), onTimeout: () => false);
+      final ok = await completer.future.timeout(const Duration(seconds: 5), onTimeout: () => false);
+      if (!ok) _scheduleRetry();
+      return ok;
     } catch (_) {
       _completeConnect(false);
+      _scheduleRetry();
       return false;
     }
   }
 
+  void _onClosed(WebSocketChannel channel) {
+    if (!identical(channel, _channel)) return; // 이미 새 연결로 바뀐 뒤의 옛 소켓
+    _connected = false;
+    _completeConnect(false);
+    _scheduleRetry();
+  }
+
+  /// 2초, 4초, 8초… 간격으로 다시 시도한다 (최대 30초). 구독이 없거나 로그아웃했으면 멈춘다
+  void _scheduleRetry() {
+    if (_disposed || _connected || _handlers.isEmpty || _retryTimer != null) return;
+    if (UserSession.instance.token == null) return;
+    final delay = retryDelay * (1 << _retries.clamp(0, 5));
+    _retries++;
+    _retryTimer = Timer(delay < _maxRetryDelay ? delay : _maxRetryDelay, () {
+      _retryTimer = null;
+      connect();
+    });
+  }
+
+  void _closeChannel() {
+    _sub?.cancel();
+    _sub = null;
+    try {
+      _channel?.sink.close();
+    } catch (_) {}
+    _channel = null;
+  }
+
   /// 편의 메서드 — 연결 후 바로 채팅방 하나 구독 (기존 호출부 호환용)
   Future<void> connectAndSubscribe(String chatroomId, void Function(Map<String, dynamic>) onMessage) async {
-    final ok = await connect();
-    if (ok) subscribe('/topic/chatrooms/$chatroomId', onMessage);
+    // 연결이 되면 등록된 구독을 모두 보내므로, 먼저 등록해 두면 재연결에도 그대로 이어진다
+    _handlers['/topic/chatrooms/$chatroomId'] = onMessage;
+    await connect();
   }
 
   void subscribe(String destination, void Function(Map<String, dynamic>) onMessage) {
@@ -83,11 +145,14 @@ class ChatSocketService {
     switch (frame.command) {
       case 'CONNECTED':
         _connected = true;
+        _retries = 0;
         _completeConnect(true);
         // ✅ CONNECT 이전에 등록된 구독 요청을 연결 완료 시점에 일괄 전송
         for (final destination in _handlers.keys) {
           _sendSubscribe(destination);
         }
+        if (_everConnected) onReconnected?.call();
+        _everConnected = true;
       case 'MESSAGE':
         final destination = frame.headers['destination'];
         final handler = destination != null ? _handlers[destination] : null;
@@ -119,7 +184,11 @@ class ChatSocketService {
     buf.write('\n');
     buf.write(body);
     buf.write('\x00');
-    _channel?.sink.add(buf.toString());
+    try {
+      _channel?.sink.add(buf.toString());
+    } catch (_) {
+      // 끊긴 소켓에 쓴 경우 — 재연결이 처리한다
+    }
   }
 
   _StompFrame _parseFrame(String raw) {
@@ -138,10 +207,12 @@ class ChatSocketService {
   }
 
   void dispose() {
+    _disposed = true;
     _connected = false;
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _handlers.clear();
-    _sub?.cancel();
-    try { _channel?.sink.close(); } catch (_) {}
+    _closeChannel();
   }
 }
 
