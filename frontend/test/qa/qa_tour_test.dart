@@ -29,6 +29,14 @@ Future<void> runTour(WidgetTester tester) async {
   await shot(tester, '05_home');
   await scrollShot(tester, '06_home_scrolled');
   await scrollShot(tester, '07_home_bottom', by: 1400);
+  // 바닥글 링크가 실제로 열린다 (전에는 눌러도 반응 없음)
+  await scrollShot(tester, '07b_home_footer', by: 1400);
+  expect(await tapText(tester, '이용약관', contains: false), isTrue);
+  expect(find.textContaining('제1조 (목적)'), findsOneWidget);
+  await back(tester);
+  expect(await tapText(tester, '자주 묻는 질문', contains: false), isTrue);
+  expect(find.text('역매칭 서비스가 뭐예요?'), findsOneWidget);
+  await back(tester);
 
   // 알림 → 이동
   await scrollToTop(tester);

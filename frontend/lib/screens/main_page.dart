@@ -10,6 +10,7 @@ import 'notification_page.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
 import '../widgets/common.dart';
+import '../widgets/info_sheets.dart';
 
 // ════════════════════════════════════════════════
 // 홈 — "사용자가 홈에서 하려는 일" 순서
@@ -1026,20 +1027,32 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     const link = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid);
     const dot = Text('  ·  ', style: TextStyle(fontSize: 12, color: AppColors.light));
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+    // 링크처럼 보이지만 눌러도 반응이 없던 바닥글 — 실제 내용을 연다 ("고객센터"는 없는 기능이라 자주 묻는 질문으로)
+    Widget tap(String label, VoidCallback onTap) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(label, style: link)),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Divider(height: 1, color: AppColors.border),
-          SizedBox(height: 18),
-          Row(children: [Text('고객센터', style: link), dot, Text('이용약관', style: link), dot, Text('개인정보처리방침', style: link)]),
-          SizedBox(height: 10),
-          Text('SPACE HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 12),
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            tap('자주 묻는 질문', () => showFaqSheet(context)),
+            dot,
+            tap('이용약관', () => showTextSheet(context, '서비스 이용약관', kTermsText)),
+            dot,
+            tap('개인정보처리방침', () => showTextSheet(context, '개인정보 처리방침', kPrivacyText)),
+          ]),
+          const SizedBox(height: 4),
+          const Text('SPACE HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
               'SPACE HUB는 통신판매중개자로서 거래 당사자가 아니며, 상품 정보와 거래에 대한 책임은 각 판매자에게 있습니다.',
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light, height: 1.6)),
-          SizedBox(height: 8),
-          Text('© 2026 SPACE HUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.light)),
+          const SizedBox(height: 8),
+          const Text('© 2026 SPACE HUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.light)),
         ],
       ),
     );
