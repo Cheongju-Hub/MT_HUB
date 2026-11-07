@@ -51,6 +51,11 @@ Future<void> runTour(WidgetTester tester) async {
 
   await tab(tester, '채팅');
   await shot(tester, '15_chat');
+  // 빈 채팅 화면의 버튼이 조건 올리기(카테고리 선택)를 연다
+  await tapText(tester, '조건 올리고 제안 받기 →');
+  expect(find.text('파티룸'), findsWidgets);
+  await shot(tester, '15b_chat_to_request');
+  await back(tester);
 
   await tab(tester, '마이');
   await shot(tester, '16_my');

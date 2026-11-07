@@ -46,7 +46,7 @@ class CatMeta {
 const kCategories = <CatMeta>[
   CatMeta('펜션', '🏡', Icons.cabin_rounded, Color(0xFF12B07B), Color(0xFFE3F8F0), '인원·바비큐·예산만 정하면 끝'),
   CatMeta('식당', '🍽️', Icons.restaurant_rounded, Color(0xFFFF7A3D), Color(0xFFFFEEE3), '단체 회식, 1인 예산으로 제안'),
-  CatMeta('전세버스', '🚌', Icons.directions_bus_rounded, Color(0xFF2B7BFF), Color(0xFFE8F1FF), '출발지·도착지만 적으면 견적'),
+  CatMeta('전세버스', '🚌', Icons.directions_bus_rounded, Color(0xFF2B7BFF), Color(0xFFE8F1FF), '출발지·도착지만 적으면 제안'),
   CatMeta('워크숍', '🧩', Icons.groups_rounded, Color(0xFF7B5CFA), Color(0xFFEEE9FF), '장소·진행·장비 한 번에'),
   CatMeta('파티룸', '🎉', Icons.celebration_rounded, Color(0xFFF0508C), Color(0xFFFFE8F0), '시간·인원 맞춰 대관 제안'),
 ];
