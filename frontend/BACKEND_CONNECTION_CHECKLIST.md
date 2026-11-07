@@ -21,19 +21,51 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dar
 
 배포 환경에서는 HTTPS API 주소와 WSS 소켓 주소를 넣어 주세요. 서버 CORS 설정에서 프론트엔드 origin을 허용해야 해요.
 
-## 확인 순서
+## 연동 확인 순서
 
-1. **로그인·회원가입**: 응답에 `name`, `email`, `token`, `userId`가 있는지 확인해요.
-2. **게시글**: `GET /posts` 응답에 `userId`가 있어야 홈·탐색에서 "내 요청"을 구분해요.
-3. **서비스**: `GET /services`가 배열을 반환하고, 옵션마다 `price`와 `capacity`가 있는지 확인해요.
-4. **예약**: `GET /reservations/me`에 `paymentStatus`와 `quoteId`가 있는지 확인해요(`docs/backend_todo.md` 2번).
-5. **결제**: 예약 내역에서 결제하기 → `POST /payments/prepare` → `POST /payments/confirm`이 순서대로 호출되는지 확인해요.
-6. **AI 픽**: 매칭 화면에서 `POST /ai-pick/matches`, 알림 보내기에서 `POST /ai-pick/notifications`가 호출되는지 확인해요.
-7. **알림**: 호스트 계정으로 로그인해 두고 알림을 보냈을 때 상단 배너가 뜨는지 확인해요. 소켓 큐가 없으면 최대 30초 걸려요.
-8. **오류**: Chrome 개발자 도구 Network 탭에서 CORS, 401, 404, 500 오류가 없는지 확인해요.
-9. **카테고리**: 백엔드 enum이 `PENSION`, `CHARTER_BUS`, `RESTAURANT`, `WORKSHOP`, `PARTY_ROOM`과 맞는지 확인해요. 바뀌었다면 `lib/services/api_service.dart`의 `_categoryToBackend`, `_catLabels`를 함께 고쳐야 해요.
+서버 담당자가 서버를 켜고, 프론트 담당자가 아래 순서로 확인해요. 앞 단계가 실패하면 뒤로 넘어가지 말고 그 단계부터 해결해요.
 
-## 아직 프론트 샘플 데이터를 쓰는 부분
+### 1. 서버 설정 확인
 
-- 카테고리 화면과 요청서의 **시세 숫자**는 `lib/models/reverse_data.dart`의 샘플이에요. 시세 API가 생기면 교체해요(`docs/backend_todo.md` 7번).
-- **비밀번호 재설정**은 화면만 있고 API 호출이 없어요(`docs/backend_todo.md` 6번).
+| 항목 | 값 | 확인할 사람 |
+|---|---|---|
+| CORS | 프론트 주소가 허용돼 있는지 | 서버 |
+| `PAYMENT_PROVIDER` | 토스 테스트면 `toss`, 미설정이면 `mock` (`k8s/SECRETS.md`) | 서버 |
+| 사진 저장소 | 업로드한 사진 주소가 외부에서 열리는지 | 서버 |
+
+### 2. API 자동 확인 (약 1분)
+
+앱이 쓰는 API 코드를 실제 서버에 그대로 실행해요. 회원가입부터 결제, 리뷰, 실시간 채팅까지 확인합니다.
+
+```powershell
+flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+```
+
+테스트는 `e2e-*@test.com` 계정과 데이터를 남겨요. 시연 데이터에 섞이지 않게 끝나면 `test/cleanup_e2e.sql`로 지워주세요(개발 DB 전용).
+
+### 3. 화면에서 직접 확인
+
+```powershell
+flutter run -d chrome --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+```
+
+계정 2개(게스트, 호스트)를 브라우저 창 2개에 따로 로그인해서 진행해요. 자동 테스트로 확인할 수 없는 항목입니다.
+
+| 순서 | 할 일 | 확인할 것 |
+|---|---|---|
+| 1 | 게스트: 요청서를 쓰다가 나가서 임시저장 → 다시 열어 이어 쓰기 | 값이 그대로 돌아오는지 |
+| 2 | 게스트: 요청 등록 후 수정 | 호스트 쪽 목록에도 반영되는지 |
+| 3 | 호스트: 서비스 등록, 사진 여러 장 업로드 | 사진이 저장되고 다른 계정에서도 보이는지 |
+| 4 | 호스트: 요청에 견적 보내기 | 게스트에게 알림 배너가 뜨는지 |
+| 5 | 두 계정: 채팅 주고받기 | 새로고침 없이 바로 도착하는지 |
+| 6 | 게스트: 견적 수락 → 예약 내역 → 결제 | 토스 창이 열리고 결제완료로 바뀌는지 |
+| 7 | 게스트: 결제 후 리뷰 작성 | 호스트의 받은 리뷰에 보이는지 |
+| 8 | 게스트: 예약 취소 | 환불 금액이 안내와 같은지 |
+| 9 | 호스트: 즉시 예약 확정·거절 | 게스트 예약 상태가 바뀌는지 |
+| 10 | 소셜 로그인 (카카오·네이버·구글) | 웹 팝업 로그인이 끝까지 되는지 |
+
+브라우저 개발자 도구 Network 탭에서 CORS, 401, 404, 500 오류가 없는지도 함께 봐요.
+
+### 4. 문제가 나오면
+
+`docs/backend_todo.md`(서버 작업)나 `docs/qa_backlog.md`(프론트 작업)에 화면, 재현 순서, 응답 코드를 적어주세요.

@@ -870,7 +870,7 @@ class _ServiceCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-                  Image.network(item.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(meta))
+                  Image(image: ResizeImage.resizeIfNeeded(720, null, appImageProvider(item.imageUrl!)), fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(meta))
                 else
                   _placeholder(meta),
                 if (item.tag.isNotEmpty)

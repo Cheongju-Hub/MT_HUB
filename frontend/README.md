@@ -1,6 +1,6 @@
 # SPACE HUB 프론트엔드
 
-펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스의 Flutter 웹 프론트엔드입니다. 이용자가 조건을 등록하면 업체가 먼저 견적을 제안하는 흐름을 핵심으로 합니다.
+펜션·식당·전세버스·워크숍·파티룸 역매칭 서비스의 Flutter 웹·안드로이드 프론트엔드입니다. 이용자가 조건을 등록하면 업체가 먼저 견적을 제안하는 흐름을 핵심으로 합니다.
 
 ## 로컬 실행
 
@@ -40,6 +40,37 @@ Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨�
 
 - `docs/ai_pick_api.md`: AI 픽 매칭(`POST /ai-pick/matches`), 호스트 알림(`POST /ai-pick/notifications`), 실시간 알림 큐
 - `docs/payment_api.md`: 결제 준비(`POST /payments/prepare`)와 승인(`POST /payments/confirm`). 기존 `PATCH /reservations/{id}/pay`는 더 이상 쓰지 않아요.
+
+## 테스트
+
+```powershell
+# 연동 형식 + 화면 흐름 (서버 없이, 스크린샷은 build/qa)
+flutter test test/api_contract_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
+
+# 작은 화면·큰 글씨로 같은 흐름 확인 (QA_DEVICE=small 또는 large_text)
+flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=small --timeout 60s
+
+# 서버 실패·시간 초과 처리
+flutter test test/api_failure_test.dart test/qa/qa_error_states_test.dart --timeout 30s
+
+# 실제 서버 연동 (BACKEND_CONNECTION_CHECKLIST.md 참고)
+flutter test test/backend_e2e_test.dart --dart-define=E2E=true
+```
+
+`frontend/` 변경을 push하면 GitHub Actions(`Frontend CI`)가 분석, 테스트, 웹 빌드를 돌려요.
+
+## 앱 빌드
+
+```powershell
+flutter build apk --release --split-per-abi --dart-define=API_BASE_URL=https://capstone.minseok.page/api --dart-define=WS_BASE_URL=wss://capstone.minseok.page/ws-chat
+```
+
+서버 없이 시연하는 백업 앱은 `--dart-define=MOCK_MODE=true`로 빌드해요. 아직 디버그 키로 서명하고 있어서, 스토어에 올리려면 정식 서명이 필요해요.
+
+## 자주 바꾸는 자산
+
+- 앱·웹 아이콘: `test/tools/gen_app_icons_test.dart`를 고쳐 실행
+- 폰트: `tool/subset_fonts.sh` (앱에 필요한 글자만 남긴 폰트를 번들해요. 빠진 글자는 기기 글꼴로 보여요)
 
 # 배포
 - web front : vercel (mthubtest.vercel.app)

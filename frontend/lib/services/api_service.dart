@@ -280,25 +280,34 @@ class ApiService {
     UserSession.instance.clear();
   }
 
+  static const _kNetworkError = '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해주세요';
+
+  /// 서버가 꺼져 있어도 화면이 멈추지 않게 요청마다 시간을 제한한다.
+  /// AI 매칭과 결제 승인은 외부 서비스를 거쳐 더 오래 걸린다
+  static Duration _timeoutFor(String path) =>
+      path.startsWith('/ai-pick') || path.startsWith('/payments') ? const Duration(seconds: 45) : const Duration(seconds: 15);
+
   static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body, bool retried = false}) async {
     final exempt = _isAuthExempt(path);
     if (!exempt) await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
     final headers = _headers();
-    late http.Response res;
-    switch (method) {
-      case 'GET':
-        res = await http.get(uri, headers: headers);
-      case 'POST':
-        res = await http.post(uri, headers: headers, body: body != null ? jsonEncode(body) : null);
-      case 'PATCH':
-        res = await http.patch(uri, headers: headers, body: body != null ? jsonEncode(body) : null);
-      case 'PUT':
-        res = await http.put(uri, headers: headers, body: body != null ? jsonEncode(body) : null);
-      case 'DELETE':
-        res = await http.delete(uri, headers: headers);
-      default:
-        throw ApiException('지원하지 않는 요청이에요');
+    final encoded = body != null ? jsonEncode(body) : null;
+    final Future<http.Response> pending = switch (method) {
+      'GET' => http.get(uri, headers: headers),
+      'POST' => http.post(uri, headers: headers, body: encoded),
+      'PATCH' => http.patch(uri, headers: headers, body: encoded),
+      'PUT' => http.put(uri, headers: headers, body: encoded),
+      'DELETE' => http.delete(uri, headers: headers),
+      _ => throw ApiException('지원하지 않는 요청이에요'),
+    };
+    final http.Response res;
+    try {
+      res = await pending.timeout(_timeoutFor(path));
+    } on TimeoutException {
+      throw ApiException('서버 응답이 늦어지고 있어요. 잠시 후 다시 시도해주세요');
+    } catch (_) {
+      throw ApiException(_kNetworkError);
     }
     if (res.statusCode == 401 && UserSession.instance.token != null && !exempt) {
       // 액세스 토큰이 만료됐다면 리프레시 토큰으로 새로 받아서 같은 요청을 한 번 더 보낸다
@@ -1214,7 +1223,14 @@ class ApiService {
       request.files.add(http.MultipartFile.fromBytes('images', await file.readAsBytes(), filename: file.name));
     }
 
-    final res = await http.Response.fromStream(await request.send());
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await request.send().timeout(const Duration(seconds: 60)));
+    } on TimeoutException {
+      throw ApiException('사진 업로드가 너무 오래 걸려요. 사진 수를 줄이거나 다시 시도해주세요');
+    } catch (_) {
+      throw ApiException(_kNetworkError);
+    }
     if (res.statusCode == 401 && !retried && UserSession.instance.refreshToken != null) {
       if (await _refreshSession() == _RefreshResult.ok) {
         return _uploadImages(path, files, retried: true);
