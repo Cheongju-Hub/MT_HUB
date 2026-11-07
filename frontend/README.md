@@ -57,7 +57,7 @@ flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart tes
 flutter test test/backend_e2e_test.dart --dart-define=E2E=true
 ```
 
-`frontend/` 변경을 push하면 GitHub Actions(`Frontend CI`)가 분석, 테스트, 웹 빌드를 돌려요.
+GitHub Actions의 `Frontend CI`는 PR을 열거나 Actions 탭에서 직접 실행할 때 분석, 테스트, 웹 빌드를 돌려요. develop에 바로 push할 때는 돌지 않으니 위 명령을 로컬에서 실행해 주세요.
 
 ## 앱 빌드
 

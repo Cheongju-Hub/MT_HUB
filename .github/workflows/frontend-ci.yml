@@ -1,11 +1,8 @@
-# 프론트엔드 자동 검증 — 배포와 별개로 push·PR마다 분석과 테스트를 돌린다
+# 프론트엔드 자동 검증 — PR과 Actions 탭의 수동 실행 때 분석과 테스트를 돌린다
+# Actions 사용 시간이 제한돼 있어 develop push마다는 돌리지 않는다
 name: Frontend CI
 on:
-  push:
-    branches: [develop]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-ci.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'frontend/**'
