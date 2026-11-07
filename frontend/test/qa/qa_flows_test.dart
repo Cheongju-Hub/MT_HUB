@@ -73,15 +73,21 @@ void main() {
 
   // 서버가 자기 서비스 예약을 막지 않으므로, 탐색에서 내 서비스를 열면 예약·찜 버튼이 없어야 한다
   testWidgets('흐름: 탐색에서 내 서비스를 열면 사장님 보기', (tester) async {
+    final semantics = tester.ensureSemantics();
     setUpQaView(tester, folder: 'flow_own_service');
     await startLoggedIn(tester); // 데모 계정은 청주 숲속 독채 펜션의 사장님
     await tab(tester, '탐색');
+    // 목록 카드에도 내 서비스에는 찜 하트가 없다 (상세의 사장님 보기와 같게)
+    final ownCard = find.ancestor(of: find.text('청주 숲속 독채 펜션'), matching: find.byType(Row)).last;
+    expect(find.descendant(of: ownCard, matching: find.bySemanticsLabel(RegExp('찜'))), findsNothing);
+    expect(find.bySemanticsLabel('찜하기'), findsWidgets); // 다른 서비스에는 있다
     expect(await tapText(tester, '청주 숲속 독채 펜션'), isTrue);
     await shot(tester, '01_own_service');
     expect(find.text('예약하기'), findsNothing);
     expect(find.byTooltip('찜하기'), findsNothing);
     expect(find.byTooltip('찜 해제'), findsNothing);
     writeQaReport();
+    semantics.dispose();
   });
 
   testWidgets('흐름: 서비스 바로 예약 → 결제', (tester) async {

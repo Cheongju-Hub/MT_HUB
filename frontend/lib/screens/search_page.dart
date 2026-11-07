@@ -858,6 +858,8 @@ class _ServiceRow extends StatelessWidget {
                           child: Text('${meta.name} · ${item.location}', maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: meta.color)),
                         ),
+                        // 내 서비스는 찜하지 않는다 (상세의 사장님 보기와 같게)
+                        if (UserSession.instance.userId == null || item.hostId != UserSession.instance.userId)
                         ValueListenableBuilder<Set<String>>(
                           valueListenable: wishedServiceIds,
                           builder: (_, wished, _) {
