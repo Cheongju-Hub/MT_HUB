@@ -154,6 +154,19 @@ class _PostEditSheetState extends State<_PostEditSheet> {
               Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 20),
               const Text('요청 수정', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              // 이미 온 제안은 옛 조건 기준 — 바꾼 뒤 그 금액 그대로 수락하면 서로 오해할 수 있다
+              if (widget.post.bids.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: AppColors.orangeBg, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    '이미 받은 제안 ${widget.post.bids.length}개는 바꾸기 전 조건 기준이에요. 크게 바꿨다면 채팅으로 사장님께 알려 주세요',
+                    style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700, height: 1.4),
+                  ),
+                ),
+              ],
               if (_original == null && _error == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
@@ -176,7 +189,8 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                         const Icon(Icons.date_range_rounded, size: 18, color: AppColors.mid),
                         const SizedBox(width: 10),
                         Text(
-                          range == null ? '날짜를 선택해주세요' : '${_dateText(range.start)} — ${_dateText(range.end)}',
+                          // 하루짜리는 날짜 하나만 (다른 화면과 같게 — 전에는 같은 날짜가 두 번 나왔다)
+                          range == null ? '날짜를 선택해주세요' : DateUtils.isSameDay(range.start, range.end) ? _dateText(range.start) : '${_dateText(range.start)} — ${_dateText(range.end)}',
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark),
                         ),
                       ],
