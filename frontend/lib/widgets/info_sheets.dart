@@ -41,7 +41,10 @@ void showInfoSheet(BuildContext context, {required String title, required Widget
         constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        child: Column(
+        // 투명 Material — 자주 묻는 질문의 펼침 항목(ListTile)을 누를 때 물결 효과가 배경에 가려지지 않게
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -51,6 +54,7 @@ void showInfoSheet(BuildContext context, {required String title, required Widget
             const SizedBox(height: 14),
             Flexible(child: SingleChildScrollView(child: child)),
           ],
+          ),
         ),
       ),
     ),
