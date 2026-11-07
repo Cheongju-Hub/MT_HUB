@@ -714,6 +714,7 @@ class ApiService {
       bids.add(BidItem(
         id: '${qm['quoteId']}',
         hostId: qm['hostId'] as int?,
+        status: qm['status'] as String?,
         hostName: qm['hostName'] as String,
         badge: '사장님',
         price: '₩${_formatWon(qm['price'] as int)}',
@@ -919,7 +920,7 @@ class ApiService {
       posts[i] = posts[i].copyWith(bids: [
         for (final b in posts[i].bids)
           b.id == quoteId
-              ? BidItem(id: b.id, hostId: b.hostId, hostName: b.hostName, badge: b.badge, price: '₩${_formatWon(price)}', message: description, time: b.time, color: b.color)
+              ? BidItem(id: b.id, hostId: b.hostId, status: b.status, hostName: b.hostName, badge: b.badge, price: '₩${_formatWon(price)}', message: description, time: b.time, color: b.color)
               : b,
       ]);
       changed = true;

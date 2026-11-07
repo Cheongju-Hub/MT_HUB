@@ -357,11 +357,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _notifSub = ApiService.incomingNotifs.stream.listen(_onIncomingNotif);
     NotificationService.instance.start();
     requestAgain.addListener(_onRequestAgain);
-    openReservations.addListener(_onOpenReservations);
+    openMySubPage.addListener(_onOpenMySubPage);
   }
 
-  void _onOpenReservations() {
-    if (mounted) _openMySubPage('reservations');
+  void _onOpenMySubPage() {
+    final sub = openMySubPage.value;
+    if (sub == null) return;
+    openMySubPage.value = null;
+    if (mounted) _openMySubPage(sub);
   }
 
   void _onRequestAgain() {
@@ -392,7 +395,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void dispose() {
     _notifSub?.cancel();
     requestAgain.removeListener(_onRequestAgain);
-    openReservations.removeListener(_onOpenReservations);
+    openMySubPage.removeListener(_onOpenMySubPage);
     NotificationService.instance.stop();
     for (final c in _scrollControllers.values) {
       c.dispose();

@@ -487,6 +487,22 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                         )
+                      : !_isOwner && _myBid(post)?.status == 'ACCEPTED'
+                      // ── 내 견적이 수락된 글: 다음 할 일은 받은 예약 확인 (견적 수락 알림이 여기로 온다) ──────
+                      ? ElevatedButton.icon(
+                          onPressed: () {
+                            widget.onBack();
+                            openMySubPage.value = 'hostReservations';
+                          },
+                          icon: const Icon(Icons.event_available_rounded, size: 18, color: Colors.white),
+                          label: const Text('수락됐어요 · 받은 예약 보기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.successGreen,
+                            minimumSize: const Size.fromHeight(52),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            elevation: 0,
+                          ),
+                        )
                       : !post.isOpen || (!_isOwner && (daysLeftOf(post) ?? 0) < 0)
                       // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
                       ? Container(
@@ -494,7 +510,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                           child: Text(
-                            _myBid(post) != null ? '견적을 보냈어요 · ${_myBid(post)!.price}' : '마감된 요청이에요',
+                            _myBid(post) != null && post.bids.any((b) => b.status == 'ACCEPTED')
+                                ? '다른 사장님의 제안이 선택됐어요' // 내 견적은 수락되지 않았다
+                                : _myBid(post) != null ? '견적을 보냈어요 · ${_myBid(post)!.price}' : '마감된 요청이에요',
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
                           ),
                         )
@@ -1094,7 +1112,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               onPressed: () {
                 Navigator.pop(ctx);
                 widget.onBack();
-                openReservations.value++;
+                openMySubPage.value = 'reservations';
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 0),
               child: const Text('결제하러 가기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),

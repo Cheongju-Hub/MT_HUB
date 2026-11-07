@@ -140,7 +140,8 @@ class BidItem {
   final String hostName, badge, price, message, time;
   final Color color;
   final int? hostId; // 내가 보낸 견적인지 구분
-  const BidItem({this.hostId, required this.id, required this.hostName, required this.badge, required this.price, required this.message, required this.time, required this.color});
+  final String? status; // 서버 견적 상태 PENDING·ACCEPTED (거절된 견적은 목록에서 뺀다) — 마감된 글에서 누가 선택됐는지 보여준다
+  const BidItem({this.hostId, this.status, required this.id, required this.hostName, required this.badge, required this.price, required this.message, required this.time, required this.color});
 
   factory BidItem.fromJson(Map<String, dynamic> j) => BidItem(
     id: j['id'] as String,

@@ -490,6 +490,29 @@ void main() {
   }, skip: skip);
 
   // 서버의 AI 픽 알림에는 이동 대상이 없다 — 누르면 아무 일도 없던 막다른 길 대신 맞는 요청 보드로
+  // 견적 수락 알림 → 마감된 요청 상세. 수락됐다는 사실과 다음 할 일(받은 예약)이 보여야 한다
+  testWidgets('사장님: 견적 수락 알림 → 수락됐어요 → 받은 예약', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true)..markHostQuoteAccepted();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      expect(await tapIcon(tester, Icons.notifications_none_rounded) || await tapIcon(tester, Icons.notifications_rounded), isTrue);
+      await settle(tester);
+      expect(await tapText(tester, '견적이 수락됐어요'), isTrue);
+      await settle(tester);
+      await shot(tester, '09_quote_accepted_post');
+      expect(find.text('수락됐어요 · 받은 예약 보기'), findsOneWidget);
+      expect(await tapText(tester, '수락됐어요 · 받은 예약 보기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '10_to_host_reservations');
+      expect(find.text('받은 예약 요청'), findsWidgets);
+      expect(server.requests, contains('GET /reservations/host/me'));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('사장님: AI 픽 알림을 누르면 내 서비스에 맞는 요청 보드로 간다', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');
     final server = FakeBackend(asHost: true);

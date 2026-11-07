@@ -27,7 +27,16 @@ class FakeBackend {
   Map<String, dynamic>? _paying;
   bool _wished = false;
   bool _quoteSent = false;
+  bool _hostQuoteAccepted = false;
   String _hostReservationStatus = 'PENDING';
+
+  /// 사장님이 보낸 견적을 손님이 이미 수락한 상태로 시작한다 (글은 마감, 견적 수락 알림이 와 있다)
+  void markHostQuoteAccepted() {
+    _quoteSent = true;
+    _hostQuoteAccepted = true;
+    _quote['status'] = 'ACCEPTED';
+    _post['status'] = 'CLOSED';
+  }
 
   String get _now => DateTime.now().toIso8601String().substring(0, 19);
   String _day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
@@ -190,6 +199,8 @@ class FakeBackend {
           {'notificationId': 1, 'type': 'QUOTE_RECEIVED', 'message': '새 견적이 도착했습니다.', 'isRead': false, 'createdAt': _now, 'targetType': 'POST', 'targetId': 100},
           // 서버의 AI 픽 알림은 이동 대상이 없다 (AiPickService.notifyHosts)
           if (asHost) {'notificationId': 2, 'type': 'AI_PICK_REQUEST', 'message': "'청주 숲속 펜션' 서비스에 AI 픽 요청이 도착했어요.", 'isRead': false, 'createdAt': _now, 'targetType': null, 'targetId': null},
+          // 서버의 견적 수락 알림은 요청글을 대상으로 한다 (QuoteService.acceptQuote)
+          if (_hostQuoteAccepted) {'notificationId': 3, 'type': 'QUOTE_ACCEPTED', 'message': "'20명 펜션 찾아요' 게시글에 제출한 견적이 수락되었습니다.", 'isRead': false, 'createdAt': _now, 'targetType': 'POST', 'targetId': 100},
         ]);
       case 'GET /chatrooms':
         return _ok(!asHost || _quoteSent ? [_room] : <dynamic>[]);
