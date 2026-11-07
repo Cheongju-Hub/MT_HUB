@@ -858,7 +858,7 @@ class ApiService {
           'postId': post.id,
           'hostName': bid.hostName,
           'reservationId': 'mock-res-${_mockReservations.length + 1}',
-          'optionName': '${bid.hostName} · ${post.title}',
+          'optionName': post.title, // 실서버처럼 요청 제목 — 사장님 이름은 예약 카드의 다음 줄(hostName)에 따로 보인다
           'startDate': start,
           'endDate': end,
           'headcount': _digits(post.count) == 0 ? 1 : _digits(post.count),
