@@ -490,7 +490,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
-          Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+          const SizedBox(width: 12),
+          // 실서버 기간은 "2026.11.15 (일) — 2026.11.16 (월)"처럼 길다 — 작은 폰·큰 글씨에서 넘치지 않게 줄바꿈
+          Flexible(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
         ],
       ),
     );
