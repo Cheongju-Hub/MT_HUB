@@ -29,11 +29,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   late String? _quoteStatus = widget.room.quoteStatus;
   late String? _quotePrice = widget.room.quotePrice; // 사장님이 고치면 바로 바뀐다
   late String? _quoteDescription = widget.room.quoteDescription; // 수락·거절이 바로 보이도록 여기서 들고 있는다
+  String? _paymentStatus; // 수락한 제안의 예약 결제 상태 — 결제 전이면 배너가 결제로 이끈다
 
   @override
   void initState() {
     super.initState();
     _fetchMessages();
+    if (_quoteStatus == 'ACCEPTED' && widget.room.isGuest) _loadPaymentStatus();
     _socket.onReconnected = () => _fetchMessages(silent: true); // 끊긴 사이 온 메시지를 채운다
     _socket.connectAndSubscribe(widget.room.id, _onLiveMessage);
     _lifecycle = AppLifecycleListener(onResume: () {
@@ -239,7 +241,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
+                    'ACCEPTED' => widget.room.isGuest ? (_awaitingPayment ? '제안을 수락했어요 · 결제만 남았어요' : '제안을 수락했어요 ✓') : '손님이 견적을 수락했어요 ✓',
                     'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '손님이 견적을 거절했어요',
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
@@ -248,7 +250,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-                  child: Text(_opensReservations ? '예약 내역' : '확인', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: Text(_awaitingPayment ? '결제하기' : _opensReservations ? '예약 내역' : '확인', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -516,8 +518,20 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       return;
     }
     _setQuoteStatus('ACCEPTED');
+    if (mounted) setState(() => _paymentStatus = 'PENDING'); // 수락하면 예약이 생기고 결제가 남는다
     if (mounted) _showReservationConfirm();
   }
+
+  /// 이 제안으로 만든 내 예약의 결제 상태 — 실패하면 배너는 예전처럼 "예약 내역"
+  Future<void> _loadPaymentStatus() async {
+    try {
+      final list = await ApiService.fetchMyReservations();
+      final r = list.where((e) => '${e['quoteId']}' == widget.room.quoteId).firstOrNull;
+      if (mounted && r != null) setState(() => _paymentStatus = r['paymentStatus'] as String?);
+    } catch (_) {}
+  }
+
+  bool get _awaitingPayment => _opensReservations && _paymentStatus == 'PENDING';
 
   void _setQuoteStatus(String status) {
     final i = kChatRooms.indexWhere((r) => r.id == widget.room.id);
