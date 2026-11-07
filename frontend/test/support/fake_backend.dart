@@ -177,6 +177,14 @@ class FakeBackend {
       case 'GET /reservations/host/me':
         return _ok(asHost
             ? [
+                // 손님이 견적을 수락해 생긴 예약 — 서버는 요청 제목을 서비스·옵션 자리 둘 다에 준다
+                if (_hostQuoteAccepted)
+                  {
+                    'reservationId': 400, 'guestId': guestId, 'guestName': '손님', 'optionId': null, 'quoteId': 200, 'postId': 100,
+                    'optionName': _post['title'], 'serviceTitle': _post['title'], 'price': _quote['price'], 'hostId': hostId, 'hostName': '청주 숲속펜션',
+                    'startDate': _post['startDate'], 'endDate': _post['endDate'], 'headcount': 20, 'reservationStatus': 'CONFIRMED', 'paymentStatus': 'PENDING',
+                    'cancelReason': null, 'cancelledBy': null, 'refundAmount': null, 'refundedAt': null,
+                  },
                 {
                   'reservationId': 401, 'guestId': guestId, 'guestName': '손님', 'optionId': 11, 'quoteId': null, 'postId': null,
                   'optionName': '단체동 1박', 'serviceTitle': '청주 숲속 펜션', 'price': 500000, 'hostId': hostId, 'hostName': '청주 숲속펜션',

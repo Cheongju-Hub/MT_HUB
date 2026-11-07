@@ -645,6 +645,31 @@ void main() {
   }, skip: skip);
 
   // 견적 수락 알림 → 마감된 요청 상세. 수락됐다는 사실과 다음 할 일(받은 예약)이 보여야 한다
+  // 견적 수락으로 생긴 예약 — 사장님도 손님에게 연락할 수 있어야 한다 (손님 카드에는 "사장님과 채팅"이 있다)
+  testWidgets('사장님: 받은 예약의 견적 수락 예약 → 손님과 채팅', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true)..markHostQuoteAccepted();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      await tab(tester, '마이');
+      await settle(tester);
+      expect(await tapText(tester, '받은 예약 요청'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      await tester.scrollUntilVisible(find.text('손님과 채팅'), 300, scrollable: find.byType(Scrollable).first);
+      await shot(tester, '16_host_reservation_quote');
+      expect(find.text('견적 수락으로 생긴 예약'), findsOneWidget);
+      expect(await tapText(tester, '손님과 채팅'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '17_host_chat_from_reservation');
+      expect(find.byType(TextField), findsWidgets); // 채팅방 입력창
+      expect(find.text('20명 펜션 찾아요'), findsWidgets);
+      expect(server.requests, contains('GET /chatrooms'));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('사장님: 견적 수락 알림 → 수락됐어요 → 받은 예약', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');
     final server = FakeBackend(asHost: true)..markHostQuoteAccepted();

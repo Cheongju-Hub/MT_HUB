@@ -14,7 +14,9 @@ const _kStatusColor = {
 
 class HostReservationsPage extends StatefulWidget {
   final VoidCallback onBack;
-  const HostReservationsPage({super.key, required this.onBack});
+  /// 손님과의 채팅방 열기 (견적 수락 예약은 견적을 보낼 때 생긴 방이 있다)
+  final void Function(String guestName, {String? postId})? onNavigateToChat;
+  const HostReservationsPage({super.key, required this.onBack, this.onNavigateToChat});
   @override
   State<HostReservationsPage> createState() => _HostReservationsPageState();
 }
@@ -184,12 +186,20 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
           ],
           if (r['reservationStatus'] == 'CONFIRMED') ...[
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => _cancel(r, title: '예약 취소', actionLabel: '취소하기'),
-                child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                // 손님 쪽 예약 카드에는 "사장님과 채팅"이 있는데 사장님 쪽엔 손님에게 연락할 길이 없었다 (결제 안내·일정 조율)
+                if (r['quoteId'] != null && r['postId'] != null && r['guestName'] != null && widget.onNavigateToChat != null)
+                  TextButton(
+                    onPressed: () => widget.onNavigateToChat!(r['guestName'] as String, postId: '${r['postId']}'),
+                    child: const Text('손님과 채팅', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ),
+                TextButton(
+                  onPressed: () => _cancel(r, title: '예약 취소', actionLabel: '취소하기'),
+                  child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
+                ),
+              ],
             ),
           ],
           if (actionable) ...[
