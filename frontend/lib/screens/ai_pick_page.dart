@@ -409,6 +409,18 @@ List<AiMatchItem> _localMatches(String text, _Parsed parsed) {
     return s;
   }
 
+  // 사용자가 말한 지역 — 서비스 지역에 들어 있으면 일치
+  const regionWords = ['청주', '충북', '충주', '제천', '보은', '괴산', '세종', '대전', '가평', '강릉', '서울'];
+  final saidRegions = regionWords.where(t.contains).toList();
+  // 사용자가 고른 편의·특징 (요청서 항목 중 켜고 끄는 것·여러 개 고르는 것)
+  final saidFeatures = [
+    if (parsed.prefill['bbq'] == true) '바비큐',
+    for (final v in parsed.prefill.values)
+      if (v is List) ...v.whereType<String>(),
+  ];
+  final people = parsed.prefill['people'] as int?;
+  final budgetMan = parsed.prefill['budget'] as int?;
+
   final mine = ApiService.mockMyServiceIds;
   for (final s in kServices) {
     if (parsed.cat != null && s.category != parsed.cat) continue;
@@ -417,10 +429,32 @@ List<AiMatchItem> _localMatches(String text, _Parsed parsed) {
     final rating = double.tryParse(s.score) ?? 0;
     final reviews = int.tryParse(s.reviewCount) ?? 0;
     final unit = priceUnitOf(s.category); // 서버 결과와 같은 "1박 15만원~" 표기
+
+    // 서버 AI 픽처럼 "말한 조건 중 몇 개를 만족하는지" — 카테고리·지역·수용 인원·예산·편의시설
+    final matched = <String>[], missed = <String>[];
+    void check(String label, bool ok) => (ok ? matched : missed).add(label);
+    if (parsed.cat != null) check(parsed.cat!, true);
+    for (final r in saidRegions) {
+      check(r, s.location.contains(r));
+    }
+    if (people != null && s.options.isNotEmpty) {
+      final cap = s.options.map((o) => o.capacity).reduce((a, b) => a > b ? a : b);
+      check('$people명 수용', cap >= people);
+    }
+    if (budgetMan != null && won > 0) check(won <= budgetMan * 10000 ? '예산 이내' : '예산 초과', won <= budgetMan * 10000);
+    final haystack = [s.title, s.description, ...s.chips, ...s.highlights, for (final o in s.options) ...o.amenities].join(' ');
+    for (final f in saidFeatures) {
+      check(f, f.split(RegExp(r'[·\s]')).any((w) => w.length >= 2 && haystack.contains(w)));
+    }
+    final total = matched.length + missed.length;
+
     out.add(AiMatchItem(
       serviceId: s.id, category: s.category, title: s.title, region: s.location,
       priceLabel: won > 0 ? '${unit.isEmpty ? '' : '$unit '}${_man(won)}~' : '가격 문의', rating: rating, reviewCount: reviews,
-      score: fit(s.category, [...s.chips, s.location], rating, reviews),
+      score: fit(s.category, [...s.chips, s.location], rating, reviews) + matched.length * 20 - missed.length * 10,
+      matchPercent: total == 0 ? null : (matched.length * 100 / total).round(),
+      matched: matched,
+      missed: missed,
     ));
   }
   out.sort((a, b) => b.score.compareTo(a.score));
