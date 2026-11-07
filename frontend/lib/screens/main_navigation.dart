@@ -60,6 +60,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       // MyPage가 AutomaticKeepAliveClientMixin으로 살아있어 initState가 다시 안 불리는 문제 보완
       if (index == 4) _myPageRefreshTick++;
     });
+    if (index == 3) _chatPageKey.currentState?.refreshRooms(); // 새 제안으로 생긴 방이 바로 보이게
   }
 
   // ✅ 채팅 탭 이동 — 실제 채팅방은 호스트가 게시글에 견적을 제출하는 순간 백엔드가 자동 생성하므로
@@ -334,6 +335,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           time: '방금',
           color: catMeta(post.cat).color,
         ));
+        ApiService.mockAddQuoteRoom(post, post.bids.first); // 실서버처럼 제안이 오면 그 사장님과의 채팅방이 생긴다
         kNotifs.insert(0, NotifItem(
           id: 'notif_${post.id}_$i',
           type: 'quote',

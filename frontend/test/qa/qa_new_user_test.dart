@@ -81,4 +81,55 @@ void main() {
     expect(find.text('전체 보기'), findsOneWidget); // 내 서비스(펜션)에 맞는 요청 모아 보기
     writeQaReport();
   });
+
+  // Mock에서도 실서버처럼 제안이 오면 그 사장님과의 채팅방이 생긴다 (전에는 제안만 오고 채팅은 비어 있었다)
+  testWidgets('새 손님: 첫 요청 → 제안 3개 → 채팅방 3개', (tester) async {
+    setUpQaView(tester, folder: 'new_user_request');
+    SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+    await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+    await settle(tester);
+    await skipOnboarding(tester);
+    expect(await tapText(tester, '이메일로 가입하고 시작하기'), isTrue);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, '이첫봄');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'first@test.com');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'password123');
+    await tester.enterText(find.byType(TextField).at(1), 'password123');
+    await settle(tester);
+    await tapText(tester, '다음', contains: false, last: true);
+    await settle(tester);
+    await tapText(tester, '전체 동의하기');
+    await tapText(tester, '가입하고 시작하기');
+    await settle(tester, const Duration(seconds: 3));
+    await tapText(tester, 'SPACE HUB 시작하기');
+    await settle(tester, const Duration(seconds: 3));
+
+    // 홈의 카테고리에서 펜션 요청서
+    await tapText(tester, '펜션', contains: false);
+    await settle(tester);
+    await tapText(tester, '날짜를 선택해주세요');
+    await settle(tester);
+    await tester.tap(find.byTooltip('다음 달'));
+    await settle(tester);
+    await tapText(tester, '15', contains: false, last: true);
+    await tapText(tester, '확인', contains: false, last: true);
+    await settle(tester);
+    await tapText(tester, '사장님들께 제안 요청하기', last: true);
+    await settle(tester, const Duration(seconds: 18)); // Mock 자동 제안 3개(4·9·16초)
+    await shot(tester, '01_after_bids');
+
+    await tab(tester, '채팅');
+    await settle(tester);
+    await shot(tester, '02_chat_rooms');
+    for (final host in ['대청호스테이', '속리산힐링', '의림지황토']) {
+      expect(find.text(host), findsOneWidget, reason: '$host 제안 채팅방');
+    }
+    writeQaReport();
+  });
 }

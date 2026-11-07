@@ -1520,30 +1520,35 @@ class ApiService {
     _demoRoomsSeeded = true;
     for (final post in _mockPosts.where((p) => p.userId == 1 && p.isOpen)) {
       for (final bid in post.bids.reversed) {
-        if (_mockChatRooms.any((r) => r.quoteId == bid.id)) continue;
-        _mockChatRooms.insert(0, ChatRoom(
-          id: 'mock-room-${bid.id}',
-          postId: post.id,
-          postTitle: post.title,
-          hostName: bid.hostName,
-          hostType: '${post.catEmoji} ${post.cat}', // 실서버 방과 같은 표기
-          lastMessage: bid.message,
-          time: bid.time,
-          color: bid.color,
-          icon: Icons.storefront_rounded,
-          isOnline: false,
-          quotePrice: bid.price,
-          quotePeriod: post.schedule,
-          quotePeople: post.count,
-          quoteDescription: bid.message,
-          quoteId: bid.id,
-          quoteStatus: 'PENDING',
-        ));
+        mockAddQuoteRoom(post, bid);
       }
     }
   }
 
-  /// 🔄 실제 채팅방은 견적 수락 시 자동 생성되는 구조라 여기서는 생성하지 않음.
+  /// Mock: 사장님 제안이 오면 실서버처럼 그 사장님과의 수락 전 채팅방을 만든다 (이미 있으면 그대로)
+  static void mockAddQuoteRoom(PostData post, BidItem bid) {
+    if (_mockChatRooms.any((r) => r.quoteId == bid.id)) return;
+    _mockChatRooms.insert(0, ChatRoom(
+      id: 'mock-room-${bid.id}',
+      postId: post.id,
+      postTitle: post.title,
+      hostName: bid.hostName,
+      hostType: '${post.catEmoji} ${post.cat}', // 실서버 방과 같은 표기
+      lastMessage: bid.message,
+      time: bid.time,
+      color: bid.color,
+      icon: Icons.storefront_rounded,
+      isOnline: false,
+      quotePrice: bid.price,
+      quotePeriod: post.schedule,
+      quotePeople: post.count,
+      quoteDescription: bid.message,
+      quoteId: bid.id,
+      quoteStatus: 'PENDING',
+    ));
+  }
+
+  /// 채팅방은 사장님이 견적을 보낼 때 서버가 만든다(QuoteService). 여기서는 만들지 않고 조회만 한다.
   /// 이미 존재하는 채팅방 목록만 조회한다.
   static Future<List<ChatRoom>> fetchChatRooms() async {
     if (isMockMode) {

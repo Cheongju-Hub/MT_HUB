@@ -103,6 +103,12 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
     }
   }
 
+  /// 채팅 탭에 들어올 때마다 목록을 조용히 다시 받는다 — 제안이 오면 서버가 방을 새로 만들기 때문에,
+  /// 처음 한 번만 받으면 손님이 제안 알림을 보고 들어와도 새 방이 보이지 않았다
+  void refreshRooms() {
+    if (mounted) _fetchChatRooms(silent: true);
+  }
+
   // ✅ 외부에서 새 채팅방 추가 시 unread 0으로 초기화 (GlobalKey 경유)
   void initUnread(String roomId) {
     if (!_unreadCounts.containsKey(roomId)) {
