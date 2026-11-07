@@ -311,7 +311,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
               children: [
                 const Text('탐색', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -1.2)),
                 const SizedBox(height: 4),
-                Text(services ? '원하는 곳을 찾아 바로 예약해요' : '올린 조건과 도착한 제안을 한눈에',
+                // 요청 보드는 손님에겐 내 요청·제안을 보는 곳, 사장님에겐 손님 요청에 견적을 보내는 곳
+                Text(services ? '원하는 곳을 찾아 바로 예약해요' : !_mine && ApiService.myServiceCategories().isNotEmpty ? '손님 요청을 보고 견적을 보내요' : '올린 조건과 도착한 제안을 한눈에',
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.mid)),
               ],
             ),
