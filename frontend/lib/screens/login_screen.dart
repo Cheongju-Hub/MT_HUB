@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/reverse_data.dart';
@@ -196,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 children: [
                   _busy
                       ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: Color(0xFF9A6B00)))
-                      : const Text('🧪', style: TextStyle(fontSize: 12)),
+                      : const Icon(Icons.science_rounded, size: 14, color: Color(0xFF9A6B00)), // 이모지 글꼴 없는 웹에서도 보이게
                   const SizedBox(width: 5),
                   const Text('데모로 둘러보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF7A5400))),
                 ],
@@ -233,17 +234,56 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     );
   }
 
-  Widget _buildActions() {
+  // 소셜 로그인은 웹 팝업으로만 된다(앱은 서버 변경 필요, qa_backlog Q31). 안 되는 곳에서는 이메일을 주 버튼으로
+  bool get _socialAvailable => kIsWeb && !ApiService.isMockMode;
+
+  Widget _buildHint() {
     return Column(
       children: [
-        // 말풍선 힌트
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(20)),
-          child: const Text('⚡ 3초면 시작해요', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.bolt_rounded, size: 14, color: Color(0xFFFFD84D)), // 이모지 글꼴이 없는 웹에서도 보이게 아이콘으로
+              SizedBox(width: 2),
+              Text('3초면 시작해요', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+            ],
+          ),
         ),
         CustomPaint(size: const Size(12, 6), painter: _TrianglePainter(AppColors.dark)),
         const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  Widget _buildActions() {
+    if (!_socialAvailable) {
+      return Column(
+        children: [
+          _buildHint(),
+          AuthButton(label: '이메일로 가입하고 시작하기', onTap: _busy ? null : _openSignUp),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text('이미 계정이 있나요?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mid)),
+              TextButton(
+                onPressed: _busy ? null : _openEmailLogin,
+                child: const Text('이메일로 로그인', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text('시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light)),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        _buildHint(),
         SocialWideButton(brand: SocialBrand.kakao, label: '카카오로 시작하기', onTap: _busy ? null : () => _social('kakao')),
         const SizedBox(height: 10),
         Row(

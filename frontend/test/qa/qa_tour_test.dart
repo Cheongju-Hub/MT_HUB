@@ -20,6 +20,9 @@ Future<void> runTour(WidgetTester tester) async {
   await shot(tester, '03_onboarding_3');
   if (!await tapText(tester, '시작')) await tapText(tester, '다음');
   await shot(tester, '04_login');
+  // 앱(웹이 아닌 곳)·Mock에서는 소셜 로그인이 안 되므로 이메일 가입이 주 버튼이다
+  expect(find.text('카카오로 시작하기'), findsNothing);
+  expect(find.text('이메일로 가입하고 시작하기'), findsOneWidget);
 
   await tapText(tester, '데모로 둘러보기');
   await settle(tester, const Duration(seconds: 3));
