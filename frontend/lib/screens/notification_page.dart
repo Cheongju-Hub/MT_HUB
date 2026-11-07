@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../widgets/common.dart';
 
 class NotificationPage extends StatefulWidget {
   final VoidCallback onBack;
@@ -15,6 +16,7 @@ class NotificationPage extends StatefulWidget {
 
 class _NotificationPageState extends State<NotificationPage> {
   List<bool> _readState = [];
+  bool _loadFailed = false;
   String _filterType = '전체'; // ✅ 알림 필터 탭
   static const _filters = ['전체', '견적', '채팅', '리뷰', '공지'];
 
@@ -27,6 +29,7 @@ class _NotificationPageState extends State<NotificationPage> {
   }
 
   Future<void> _fetchNotifications() async {
+    if (_loadFailed) setState(() => _loadFailed = false);
     try {
       final fetched = await ApiService.fetchNotifications();
       if (!mounted) return;
@@ -37,7 +40,8 @@ class _NotificationPageState extends State<NotificationPage> {
         _readState = kNotifs.map((n) => n.isRead).toList();
       });
     } catch (_) {
-      // 조회 실패 시 기존 목록(로컬 mock/이전 상태) 유지
+      // 조회 실패 시 기존 목록 유지 — 목록이 없으면 "알림 없음" 대신 실패를 알린다
+      if (mounted) setState(() => _loadFailed = true);
     }
   }
 
@@ -197,6 +201,9 @@ void _markAllRead() {
             Expanded(
               child: Builder(builder: (ctx) {
                 final filtered = _filteredNotifs;
+                if (kNotifs.isEmpty && _loadFailed) {
+                  return ErrorView(message: '알림을 불러오지 못했어요', onRetry: _fetchNotifications);
+                }
                 if (filtered.isEmpty) {
                   return Center(
                     child: Column(

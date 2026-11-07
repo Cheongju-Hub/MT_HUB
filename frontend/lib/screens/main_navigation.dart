@@ -96,7 +96,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   // ✅ 새 견적 추가 대기 목록 — MyPage 탭 진입 시 반영
   Map<String, String>? _pendingNewQuote;
-  Map<String, dynamic>? _pendingNewReservation; // ✅ 채팅 견적 수락 → 예약 내역 동기화
   String? _pendingMyPageSubPage; // ✅ 마이페이지 특정 서브페이지로 이동 요청
 
   /// 다른 탭에서 마이페이지의 특정 화면(예: 예약 내역)으로 바로 이동
@@ -262,6 +261,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     kPosts.insert(0, post);
     if (ApiService.isMockMode) ApiService.mockPutPost(post);
     kMyQuotes.insert(0, {
+      'postId': post.id,
       'title': post.title,
       'cat': '${meta.emoji} $catName',
       'date': today,
@@ -269,7 +269,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'bids': '0',
       'budget': q['budget'] ?? '-',
     });
-    kNotifs.insert(0, NotifItem(
+    if (ApiService.isMockMode) kNotifs.insert(0, NotifItem(
       id: 'notif_new_$stamp',
       type: 'quote',
       title: '요청이 올라갔어요!',
@@ -410,17 +410,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       key: _chatPageKey,
       onUnreadChanged: (count) => setState(() => _chatUnread = count),
       initialHostName: _chatInitialHost,
-      onReservationConfirmed: (r) {
-        setState(() {
-          _pendingNewReservation = r;
-          _onTabTapped(4);
-        });
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _pendingNewReservation = null);
-        });
-      },
+      onOpenReservations: () => _openMySubPage('reservations'),
     ),
-    MyPage(key: _myPageKey, newQuote: _pendingNewQuote, newReservation: _pendingNewReservation, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick),
+    MyPage(key: _myPageKey, newQuote: _pendingNewQuote, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick),
   ];
 
   @override

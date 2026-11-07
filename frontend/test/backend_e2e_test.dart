@@ -131,7 +131,7 @@ void main() {
 
     test('호스트가 견적을 보내고 게스트가 수락하면 채팅방과 예약이 만들어진다', () async {
       await asHost();
-      expect(await ApiService.createQuote(postId: postId, price: 800000, description: 'e2e 제안'), isTrue);
+      await ApiService.createQuote(postId: postId, price: 800000, description: 'e2e 제안');
       expect((await ApiService.fetchMyQuotes()).map((q) => '${q['postId']}'), contains(postId));
 
       await asGuest();
@@ -198,7 +198,7 @@ void main() {
 
     test('결제 후 리뷰를 작성하고 내 리뷰로 조회된다', () async {
       await asGuest();
-      expect(await ApiService.createReview(reservationId: int.parse(reservationId), rating: 5, content: 'e2e 후기'), isTrue);
+      expect(await ApiService.createReview(reservationId: reservationId, rating: 5, content: 'e2e 후기'), isTrue);
       final reviews = await ApiService.fetchMyReviews();
       expect(reviews.map((r) => r['content']), contains('e2e 후기'));
     });
@@ -325,7 +325,7 @@ void main() {
       await asGuest();
       final post = await ApiService.createPost({'title': 'e2e 거절 요청', 'cat': '식당', 'region': '충북', 'headcount': '30', 'budget': '0', 'detail': ''});
       await asHost();
-      expect(await ApiService.createQuote(postId: post.id, price: 700000, description: '거절될 제안'), isTrue);
+      await ApiService.createQuote(postId: post.id, price: 700000, description: '거절될 제안');
       await asGuest();
       final bid = (await ApiService.fetchPosts()).firstWhere((p) => p.id == post.id).bids.first;
       await ApiService.rejectQuote(bid.id);
@@ -360,7 +360,7 @@ void main() {
       final dir = Directory.systemTemp.createTempSync('e2e');
       addTearDown(() => dir.deleteSync(recursive: true));
       final file = XFile((File('${dir.path}/e2e.png')..writeAsBytesSync(png)).path);
-      expect(await ApiService.uploadServiceImage(serviceId, file), isTrue);
+      expect(await ApiService.addServiceImages(serviceId, [file]), isNotEmpty);
       final svc = (await ApiService.fetchMyServices()).firstWhere((s) => s.id == serviceId);
       expect(svc.imageUrl, isNotNull);
       final res = await http.get(Uri.parse(svc.imageUrl!));

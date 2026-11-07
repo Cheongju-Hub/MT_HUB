@@ -58,6 +58,7 @@ class ErrorView extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
+          mainAxisSize: MainAxisSize.min, // 스크롤 목록 안에서도 쓴다
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(

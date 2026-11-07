@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast('로그인에 실패했어요: $e');
+      _toast(ApiService.errorMessage(e, fallback: '로그인에 실패했어요'));
       return;
     }
     if (!mounted) return;

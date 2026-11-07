@@ -10,8 +10,8 @@ import 'chat_room_page.dart';
 class ChatPage extends StatefulWidget {
   final void Function(int count)? onUnreadChanged;
   final String? initialHostName;
-  final void Function(Map<String, dynamic> reservation)? onReservationConfirmed; // ✅ 예약 확정 전달
-  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.onReservationConfirmed});
+  final VoidCallback? onOpenReservations; // 견적 수락 후 결제하러 예약 내역으로
+  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.onOpenReservations});
 
   @override
   State<ChatPage> createState() => ChatPageState();
@@ -20,6 +20,7 @@ class ChatPage extends StatefulWidget {
 class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
   ChatRoom? _openRoom;
   bool _isLoading = true;
+  bool _loadFailed = false;
 
   final Map<String, int> _unreadCounts = {};
   final _socket = ChatSocketService(); // ✅ 채팅 목록 실시간 미리보기 — 개인 큐 구독
@@ -63,7 +64,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
 
   Future<void> _fetchChatRooms({String? openHostName}) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() { _isLoading = true; _loadFailed = false; });
     try {
       final rooms = await ApiService.fetchChatRooms();
       if (!mounted) return;
@@ -78,7 +79,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
       });
       widget.onUnreadChanged?.call(_unreadCounts.values.fold(0, (s, v) => s + v));
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() { _isLoading = false; _loadFailed = true; });
     }
     // ✅ 초기 호스트명이 있으면 해당 채팅방 자동 오픈 (실제 채팅방만 — 없으면 열지 않음)
     if (openHostName != null) {
@@ -126,7 +127,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
       return ChatRoomPage(
         room: _openRoom!,
         onBack: () => setState(() => _openRoom = null),
-        onReservationConfirmed: widget.onReservationConfirmed, // ✅ MyPage 동기화
+        onOpenReservations: widget.onOpenReservations,
       );
     }
     return _buildRoomList();
@@ -171,7 +172,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
             // 채팅방 목록
             Expanded(
               child: kChatRooms.isEmpty
-                  ? _buildEmptyChat()
+                  ? (_loadFailed ? ErrorView(message: '채팅 목록을 불러오지 못했어요', onRetry: _fetchChatRooms) : _buildEmptyChat())
                   : ListView.separated(
                       physics: const BouncingScrollPhysics(),
                       itemCount: kChatRooms.length,

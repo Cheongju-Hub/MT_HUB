@@ -665,8 +665,10 @@ class ApiService {
     final bids = <BidItem>[];
     for (var i = 0; i < quotes.length; i++) {
       final qm = quotes[i] as Map<String, dynamic>;
+      if (qm['status'] == 'REJECTED') continue; // 거절한 견적은 다시 수락할 수 없다
       bids.add(BidItem(
         id: '${qm['quoteId']}',
+        hostId: qm['hostId'] as int?,
         hostName: qm['hostName'] as String,
         badge: '호스트',
         price: '₩${_formatWon(qm['price'] as int)}',
@@ -733,6 +735,8 @@ class ApiService {
   // ── Mock 전용: 제안 수락 → 예약 생성 + 채팅방 생성 ─────────────
   static final List<Map<String, dynamic>> _mockReservations = [];
   static final List<ChatRoom> _mockChatRooms = [];
+  static final List<Map<String, dynamic>> _mockSentQuotes = [];
+  static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};
 
   static int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
 
@@ -754,7 +758,7 @@ class ApiService {
           'endDate': end,
           'headcount': _digits(post.count) == 0 ? 1 : _digits(post.count),
           'price': price,
-          'reservationStatus': 'PENDING',
+          'reservationStatus': 'CONFIRMED', // 서버와 같다 — 수락이 곧 합의, 결제만 남는다
           'paymentStatus': 'PENDING',
           'hostId': 0,
         });
@@ -779,22 +783,41 @@ class ApiService {
   }
 
   static Future<void> rejectQuote(String quoteId) async {
+    if (isMockMode) return;
     await _request('PATCH', '/quotes/$quoteId/reject');
   }
 
   /// 호스트가 게시글에 견적(가격+설명) 제출 — 제출과 동시에 백엔드가 채팅방 자동 생성
-  static Future<bool> createQuote({required String postId, required int price, required String description}) async {
-    try {
-      await _request('POST', '/quotes?postId=$postId', body: {'price': price, 'description': description});
-      return true;
-    } catch (_) {
-      return false;
+  /// 실패하면 ApiException — 이미 보낸 글, 마감된 글이면 서버의 이유를 그대로 보여준다.
+  static Future<void> createQuote({required String postId, required int price, required String description}) async {
+    if (isMockMode) {
+      if (_mockSentQuotes.any((q) => q['postId'] == postId)) throw ApiException('이미 견적을 제출했습니다.');
+      final i = _mockPosts.indexWhere((p) => p.id == postId);
+      final quoteId = 'mock-quote-${_mockSentQuotes.length + 1}';
+      _mockSentQuotes.insert(0, {
+        'quoteId': quoteId,
+        'postId': postId,
+        'postTitle': i >= 0 ? _mockPosts[i].title : '게시글',
+        'hostId': UserSession.instance.userId,
+        'price': price,
+        'description': description,
+        'status': 'PENDING',
+      });
+      if (i >= 0) {
+        final post = _mockPosts[i];
+        _mockPosts[i] = post.copyWith(bids: [
+          ...post.bids,
+          BidItem(id: quoteId, hostName: UserSession.instance.name, badge: '호스트', price: '₩${_formatWon(price)}', message: description, time: '방금', color: AppColors.primary, hostId: UserSession.instance.userId),
+        ]);
+      }
+      return;
     }
+    await _request('POST', '/quotes?postId=$postId', body: {'price': price, 'description': description});
   }
 
   /// 내가(호스트로서) 제출한 견적 목록
   static Future<List<Map<String, dynamic>>> fetchMyQuotes() async {
-    if (isMockMode) return [];
+    if (isMockMode) return _mockSentQuotes.map((q) => Map<String, dynamic>.from(q)).toList();
     final list = await _request('GET', '/quotes/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
@@ -836,12 +859,14 @@ class ApiService {
 
   // ── 사용자 ────────────────────────────────────
   static Future<Map<String, String>> fetchMe() async {
+    if (isMockMode) return {'name': UserSession.instance.name, 'email': UserSession.instance.email};
     final data = await _request('GET', '/users/me') as Map<String, dynamic>;
     return {'name': data['name'] as String, 'email': data['email'] as String};
   }
 
   /// 백엔드는 name/phone만 지원 (email/birth는 개념 자체가 없음 — 로컬 표시용으로만 유지)
   static Future<bool> updateProfile({required String name, String? phone}) async {
+    if (isMockMode) return true;
     try {
       await _request('PATCH', '/users/me', body: {'name': name, 'phone': phone});
       return true;
@@ -853,23 +878,16 @@ class ApiService {
   /// 내가 등록한 게시글(견적 요청) 목록
   static Future<List<PostData>> fetchMyPosts() async {
     if (isMockMode) return _mockPosts.where((p) => p.authorName == UserSession.instance.name).toList();
-    try {
-      final list = await _request('GET', '/posts/me') as List<dynamic>;
-      return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
-    } catch (_) {
-      return [];
-    }
+    final list = await _request('GET', '/posts/me') as List<dynamic>;
+    return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
 
   // ── 서비스/탐색 ────────────────────────────────
   static Future<List<ServiceItem>> fetchServices() async {
     if (isMockMode) return List<ServiceItem>.unmodifiable(_mockServices);
-    try {
-      final list = await _request('GET', '/services') as List<dynamic>;
-      return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
-    } catch (_) {
-      return [];
-    }
+    // 실패하면 예외를 던진다 — 호출하는 쪽이 "서비스가 없음"과 "못 불러옴"을 구분한다
+    final list = await _request('GET', '/services') as List<dynamic>;
+    return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
   }
 
   static List<ImageItem> imagesFromJson(dynamic images) =>
@@ -1331,12 +1349,8 @@ class ApiService {
   /// 이미 존재하는 채팅방 목록만 조회한다.
   static Future<List<ChatRoom>> fetchChatRooms() async {
     if (isMockMode) return List<ChatRoom>.unmodifiable(_mockChatRooms);
-    try {
-      final list = await _request('GET', '/chatrooms') as List<dynamic>;
-      return await Future.wait(list.map((c) => _toChatRoom(c as Map<String, dynamic>)));
-    } catch (_) {
-      return [];
-    }
+    final list = await _request('GET', '/chatrooms') as List<dynamic>;
+    return await Future.wait(list.map((c) => _toChatRoom(c as Map<String, dynamic>)));
   }
 
   static Future<ChatRoom> _toChatRoom(Map<String, dynamic> m) async {
@@ -1394,6 +1408,7 @@ class ApiService {
   }
 
   static Future<List<Map<String, dynamic>>> fetchMessages(String chatroomId) async {
+    if (isMockMode) return List.of(_mockMessages[chatroomId] ?? const []);
     final list = await _request('GET', '/chatrooms/$chatroomId/messages') as List<dynamic>;
     final myId = UserSession.instance.userId;
     return list.map((m) {
@@ -1407,6 +1422,10 @@ class ApiService {
   }
 
   static Future<void> sendMessage(String roomId, String text) async {
+    if (isMockMode) {
+      (_mockMessages[roomId] ??= []).add({'isMe': true, 'text': text, 'time': '방금'});
+      return;
+    }
     await _request('POST', '/chatrooms/$roomId/messages', body: {'content': text});
   }
 
@@ -1594,15 +1613,12 @@ class ApiService {
   /// 내(호스트)가 받은 예약 요청 목록
   static Future<List<Map<String, dynamic>>> fetchHostReservations() async {
     if (isMockMode) return [];
-    try {
-      final list = await _request('GET', '/reservations/host/me') as List<dynamic>;
-      return list.cast<Map<String, dynamic>>();
-    } catch (_) {
-      return [];
-    }
+    final list = await _request('GET', '/reservations/host/me') as List<dynamic>;
+    return list.cast<Map<String, dynamic>>();
   }
 
   static Future<bool> confirmReservation(String reservationId) async {
+    if (isMockMode) return true;
     try {
       await _request('PATCH', '/reservations/$reservationId/confirm');
       return true;
@@ -1726,6 +1742,7 @@ class ApiService {
 
   // ── 계정 설정 ──────────────────────────────────
   static Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    if (isMockMode) return;
     final data = await _request('PATCH', '/users/me/password', body: {
       'currentPassword': currentPassword,
       'newPassword': newPassword,

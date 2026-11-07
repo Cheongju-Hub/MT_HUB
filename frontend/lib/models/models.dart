@@ -79,12 +79,12 @@ class PostData {
   bool get isCompleted => status == 'COMPLETED';
 
   /// 바뀐 값만 넣어 새 객체를 만든다 (Mock 모드의 요청글 수정·마감용)
-  PostData copyWith({String? title, String? loc, String? count, String? budget, String? detail, String? deadline, String? schedule, String? status}) => PostData(
+  PostData copyWith({List<BidItem>? bids, String? title, String? loc, String? count, String? budget, String? detail, String? deadline, String? schedule, String? status}) => PostData(
     id: id, title: title ?? this.title, cat: cat, catEmoji: catEmoji, loc: loc ?? this.loc,
-    count: count ?? this.count, budget: budget ?? this.budget, bidCount: bidCount,
+    count: count ?? this.count, budget: budget ?? this.budget, bidCount: bids?.length ?? bidCount,
     authorName: authorName, authorBadge: authorBadge, detail: detail ?? this.detail,
     deadline: deadline ?? this.deadline, schedule: schedule ?? this.schedule,
-    tags: tags, bids: bids, status: status ?? this.status, userId: userId,
+    tags: tags, bids: bids ?? this.bids, status: status ?? this.status, userId: userId,
   );
 
   const PostData({
@@ -129,7 +129,8 @@ class BidItem {
   final String id; // ✅ API 연동 기준 키
   final String hostName, badge, price, message, time;
   final Color color;
-  const BidItem({required this.id, required this.hostName, required this.badge, required this.price, required this.message, required this.time, required this.color});
+  final int? hostId; // 내가 보낸 견적인지 구분
+  const BidItem({this.hostId, required this.id, required this.hostName, required this.badge, required this.price, required this.message, required this.time, required this.color});
 
   factory BidItem.fromJson(Map<String, dynamic> j) => BidItem(
     id: j['id'] as String,
@@ -406,7 +407,7 @@ class ChatRoom {
   );
 
   // ✅ lastMessage/time 갱신용 — ChatRoom이 불변이라 교체 방식으로 업데이트
-  ChatRoom copyWith({String? lastMessage, String? time, bool? isOnline}) => ChatRoom(
+  ChatRoom copyWith({String? lastMessage, String? time, bool? isOnline, String? quoteStatus}) => ChatRoom(
     id: id,
     hostName: hostName,
     hostType: hostType,
@@ -421,7 +422,7 @@ class ChatRoom {
     quotePeople: quotePeople,
     quoteDeadline: quoteDeadline,
     quoteId: quoteId,
-    quoteStatus: quoteStatus,
+    quoteStatus: quoteStatus ?? this.quoteStatus,
   );
 }
 

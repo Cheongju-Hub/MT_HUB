@@ -50,6 +50,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   final _svcFocus = FocusNode();
   String _svcSort = '추천순';
   bool _loadingServices = false;
+  bool _servicesFailed = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
   static const _popularKeywords = ['가평', '바비큐', '독채', '45인승', '단체 회식', '빔프로젝터', '파티룸'];
 
@@ -87,12 +88,12 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   /// 홈을 거치지 않고 들어온 경우를 대비해 서비스 목록이 비어 있으면 불러온다
   Future<void> _ensureServices() async {
     if (kServices.isNotEmpty || _loadingServices) return;
-    setState(() => _loadingServices = true);
+    setState(() { _loadingServices = true; _servicesFailed = false; });
     try {
       final list = await ApiService.fetchServices();
       if (mounted && kServices.isEmpty) kServices.addAll(list);
     } catch (_) {
-      // 실패하면 빈 결과 화면으로 안내
+      _servicesFailed = true; // "서비스가 없다"가 아니라 "못 불러왔다"고 알린다
     }
     if (mounted) setState(() => _loadingServices = false);
   }
@@ -351,6 +352,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           padding: EdgeInsets.symmetric(vertical: 48),
           child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary)),
         )
+      else if (_servicesFailed && kServices.isEmpty)
+        ErrorView(message: '서비스를 불러오지 못했어요', onRetry: _ensureServices)
       else if (results.isEmpty)
         _NoService(
           query: _svcQuery,

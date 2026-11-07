@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
-import '../models/reverse_data.dart';
 import '../models/user_session.dart';
+import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 import '../widgets/post_edit_sheet.dart';
 
@@ -45,6 +45,36 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   // ✅ 이 게시글의 작성자(게스트)가 나 자신인지 — 아니면 호스트로서 견적 제출 가능
   bool get _isOwner => isMyPost(widget.post);
+
+  /// 수정·마감·견적 제출 결과가 바로 보이도록 최신 목록의 글을 우선한다
+  PostData get _post => kPosts.where((p) => p.id == widget.post.id).firstOrNull ?? widget.post;
+
+  /// 이 글에 내가 보낸 견적 — 서버는 글 하나에 호스트당 견적 하나만 받는다
+  BidItem? _myBid(PostData post) {
+    final me = UserSession.instance.userId;
+    if (me == null) return null;
+    return post.bids.where((b) => b.hostId == me).firstOrNull;
+  }
+
+  /// 서비스를 등록한 호스트만 견적을 보낼 수 있다. 확인이 실패하면 서버 판단에 맡긴다
+  Future<void> _openQuoteSheet() async {
+    try {
+      final mine = await ApiService.fetchMyServices();
+      if (!mounted) return;
+      if (mine.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('견적은 호스트만 보낼 수 있어요. 마이 > 호스트 관리에서 서비스를 먼저 등록해주세요'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.orange,
+          duration: Duration(seconds: 3),
+        ));
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+    }
+    _showSubmitQuoteSheet();
+  }
 
   /// 목록을 다시 받아 수정·마감 결과를 모든 화면에 반영한다
   Future<void> _refreshPosts() async {
@@ -123,7 +153,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final post = widget.post;
+    final post = _post;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) { if (!didPop) widget.onBack(); },
@@ -399,10 +429,21 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: !_isOwner
+                    child: !post.isOpen || (!_isOwner && _myBid(post) != null)
+                      // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
+                      ? Container(
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
+                          child: Text(
+                            !post.isOpen ? '마감된 요청이에요' : '견적을 보냈어요 · ${_myBid(post)!.price}',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
+                          ),
+                        )
+                      : !_isOwner
                       // ── 남의 게시글일 때: 호스트로서 견적 제출하기 ──────
                       ? ElevatedButton(
-                          onPressed: _showSubmitQuoteSheet,
+                          onPressed: _openQuoteSheet,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.primary,
                             minimumSize: const Size.fromHeight(52),
@@ -616,6 +657,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           ),
                           child: Text('채팅하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: bid.color)),
                         ),
+                      if (_post.isOpen) ...[
                       const SizedBox(width: 8),
                       // 견적 거절
                       IconButton(
@@ -641,6 +683,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ),
                         child: Text(isTop ? '수락하기 ✓' : '수락', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: isTop ? Colors.white : AppColors.mid)),
                       ),
+                      ],
                     ],
                   ),
                 ],
@@ -670,7 +713,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               } catch (e) {
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('견적 거절에 실패했어요: $e'),
+                  content: Text(ApiService.errorMessage(e, fallback: '견적 거절에 실패했어요')),
                   behavior: SnackBarBehavior.floating,
                   backgroundColor: AppColors.orange,
                   duration: const Duration(seconds: 2),
@@ -679,7 +722,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               }
               if (!mounted) return;
               setState(() {
-                widget.post.bids.removeWhere((b) => b.id == bid.id);
+                _post.bids.removeWhere((b) => b.id == bid.id);
               });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('견적을 거절했어요'),
@@ -781,18 +824,25 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             return;
                           }
                           setSheetState(() { submitting = true; error = null; });
-                          final ok = await ApiService.createQuote(
-                            postId: widget.post.id,
-                            price: price,
-                            description: descCtrl.text.trim(),
-                          );
-                          if (!ok) {
-                            setSheetState(() { submitting = false; error = '견적 제출에 실패했어요. 다시 시도해주세요'; });
+                          try {
+                            await ApiService.createQuote(
+                              postId: widget.post.id,
+                              price: price,
+                              description: descCtrl.text.trim(),
+                            );
+                          } catch (e) {
+                            if (sheetCtx.mounted) {
+                              setSheetState(() { submitting = false; error = ApiService.errorMessage(e, fallback: '견적 제출에 실패했어요. 다시 시도해주세요'); });
+                            }
                             return;
                           }
-                          if (!sheetCtx.mounted) return;
-                          Navigator.pop(sheetCtx);
+                          // 내 견적이 글에 바로 보이게 — 실패해도 제출은 끝났다
+                          try {
+                            await _refreshPosts();
+                          } catch (_) {}
+                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
                           if (!mounted) return;
+                          setState(() {});
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                             content: Text('견적을 제출했어요! 채팅방에서 대화를 이어가세요'),
                             behavior: SnackBarBehavior.floating,
@@ -920,7 +970,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('견적 수락에 실패했어요: $e'),
+        content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
@@ -932,16 +982,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (_isWished) ApiService.removePostWish(widget.post.id);
     final next = Set<String>.from(wishedPostIds.value)..remove(widget.post.id);
     wishedPostIds.value = next;
-    // ✅ 예약 확정 → onNavigateToChat으로 채팅방 이동 + 알림 추가
-    kNotifs.insert(0, NotifItem(
-      id: 'notif_bid_${DateTime.now().millisecondsSinceEpoch}',
-      type: 'quote',
-      title: '견적을 수락했어요! 🎉',
-      body: '${bid.hostName}의 ${bid.price} 견적을 수락했어요. 채팅으로 세부 일정을 조율해보세요!',
-      time: '방금',
-      isRead: false,
-    ));
-    // ✅ 확정 다이얼로그
+    // 수락하면 서버가 글을 마감한다 — 이 화면과 목록에 바로 반영
+    try {
+      await _refreshPosts();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {});
+    // ✅ 수락 안내 다이얼로그
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -953,7 +1000,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 16),
             const Text('견적을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 8),
-            Text('${bid.hostName}에게\n확정 알림이 전송됐어요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            Text('마이 > 예약 내역에서 결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율해보세요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],
         ),
         actions: [

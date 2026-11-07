@@ -31,7 +31,7 @@ class _CategoryPageState extends State<CategoryPage> {
     ApiService.fetchPriceStats(widget.category).then((s) { if (mounted) setState(() => _stats = s); }).catchError((_) {});
     if (!ApiService.isMockMode) {
       _realListings = kServices.map(listingFromService).toList();
-      ApiService.fetchServices().then((list) { if (mounted && list.isNotEmpty) setState(() => _realListings = list.map(listingFromService).toList()); });
+      ApiService.fetchServices().then((list) { if (mounted && list.isNotEmpty) setState(() => _realListings = list.map(listingFromService).toList()); }).catchError((_) {});
     }
   }
 

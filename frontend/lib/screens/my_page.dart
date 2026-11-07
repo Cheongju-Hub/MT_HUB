@@ -3,6 +3,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../models/reverse_data.dart';
 import '../widgets/cancel_reservation_dialog.dart';
 import '../widgets/common.dart';
 import '../models/payment.dart';
@@ -114,12 +115,11 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
 
 class MyPage extends StatefulWidget {
   final Map<String, String>? newQuote;
-  final Map<String, dynamic>? newReservation;
   final VoidCallback? onNavigateToSearch; // ✅ 찜 빈 상태 → 탐색탭
   final void Function(String hostName)? onNavigateToChat; // ✅ 찜 상세 → 채팅 바로 이동
   final String? initialSubPage; // ✅ 외부에서 서브페이지 지정 (예: 'quotes')
   final int? refreshTrigger; // ✅ 값이 바뀔 때마다 예약/견적/리뷰 재조회 (마이 탭 재진입 시)
-  const MyPage({super.key, this.newQuote, this.newReservation, this.onNavigateToSearch, this.onNavigateToChat, this.initialSubPage, this.refreshTrigger});
+  const MyPage({super.key, this.newQuote, this.onNavigateToSearch, this.onNavigateToChat, this.initialSubPage, this.refreshTrigger});
 
   @override
   State<MyPage> createState() => _MyPageState();
@@ -130,6 +130,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
   PostData? _selectedQuotePost; // ✅ 견적 등록 후 바로 PostDetailPage 렌더링
 
   bool _reservationsLoading = true;
+  bool _reservationsFailed = false;
+  bool _quotesFailed = false;
+  bool _reviewsFailed = false;
 
   @override
   void initState() {
@@ -147,29 +150,52 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
       final posts = await ApiService.fetchMyPosts();
       if (!mounted) return;
       setState(() {
+        _quotesFailed = false;
         kMyQuotes
           ..clear()
           ..addAll(posts.map((p) => {
+            'postId': p.id,
             'title': p.title,
             'cat': '${p.catEmoji} ${p.cat}',
             'date': p.deadline,
-            'status': p.isOpen ? '모집중' : '완료', // CLOSED·COMPLETED 모두 완료로 표시
+            'status': p.isOpen ? '모집중' : p.isCompleted ? '완료' : '마감',
             'bids': '${p.bidCount}',
             'budget': p.budget,
           }));
       });
     } catch (_) {
       // 조회 실패 시 로컬에 낙관적으로 추가된 항목만 유지
+      if (mounted) setState(() => _quotesFailed = true);
+    }
+  }
+
+  /// 내 요청 마감 — 서버에 남는 기록이므로 목록에서 지우지 않고 상태만 바꾼다
+  Future<void> _closeRequest(String? postId) async {
+    if (postId == null) return;
+    try {
+      await ApiService.closePost(postId);
+      final i = kPosts.indexWhere((p) => p.id == postId);
+      if (i >= 0) kPosts[i] = kPosts[i].copyWith(status: 'CLOSED');
+      postsRevision.value++;
+      await _fetchMyPosts();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ApiService.errorMessage(e, fallback: '요청을 마감하지 못했어요')),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+        duration: const Duration(seconds: 2),
+      ));
     }
   }
 
   static const _reservationStatusLabel = {
-    'PENDING': '대기중', 'CONFIRMED': '완료', 'CANCELLED': '취소됨',
+    'PENDING': '대기중', 'CONFIRMED': '확정', 'CANCELLED': '취소됨',
   };
 
   Future<void> _fetchReservations() async {
     if (!mounted) return;
-    setState(() => _reservationsLoading = true);
+    setState(() { _reservationsLoading = true; _reservationsFailed = false; });
     try {
       final list = await ApiService.fetchMyReservations();
       if (!mounted) return;
@@ -194,7 +220,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
         _reservationsLoading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _reservationsLoading = false);
+      if (mounted) setState(() { _reservationsLoading = false; _reservationsFailed = true; });
     }
   }
 
@@ -236,7 +262,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
   final Set<String> _reviewedReservationIds = {};
   // ✅ 리뷰 작성 대기 = 완료된(CONFIRMED) 예약 중 아직 리뷰를 안 쓴 것
   List<Map<String, dynamic>> get _pendingReviews => _reservations
-      .where((r) => r['reservationStatus'] == 'CONFIRMED' && !_reviewedReservationIds.contains(r['reservationId']))
+      .where((r) => r['reservationStatus'] == 'CONFIRMED' && r['paymentStatus'] == 'PAID' && !_reviewedReservationIds.contains(r['reservationId']))
       .toList();
 
   Future<void> _fetchReviews() async {
@@ -244,6 +270,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
       final list = await ApiService.fetchMyReviews();
       if (!mounted) return;
       setState(() {
+        _reviewsFailed = false;
         _reviews
           ..clear()
           ..addAll(list.map((r) => {
@@ -257,7 +284,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
           ..addAll(list.where((r) => r['reservationId'] != null).map((r) => '${r['reservationId']}'));
       });
     } catch (_) {
-      // 조회 실패 시 빈 목록 유지
+      // 조회 실패 시 기존 목록 유지 — 비어 있으면 "리뷰 없음" 대신 실패를 알린다
+      if (mounted) setState(() => _reviewsFailed = true);
     }
   }
   final List<Map<String, dynamic>> _reservations = [
@@ -307,6 +335,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
     // (즉시예약 등은 newReservation 콜백이 연결돼있지 않아 캐시된 목록이 낡을 수 있음)
     if (widget.refreshTrigger != null && widget.refreshTrigger != old.refreshTrigger) {
       _fetchReservations();
+      _fetchMyPosts();
+      _fetchReviews();
     }
     // ✅ initialSubPage 변화 감지 → _subPage 즉시 반영 + quotes면 최근 견적 PostDetailPage push
     if (widget.initialSubPage != null && widget.initialSubPage != old.initialSubPage) {
@@ -327,23 +357,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
       // ✅ kMyQuotes는 _pushQuotePage에서 이미 insert됨 → 여기선 setState만
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
-      });
-    }
-    if (widget.newReservation != null && widget.newReservation != old.newReservation) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _reservations.insert(0, widget.newReservation!);
-          // ✅ 수락된 견적의 hostName과 매칭되는 _quotes 항목 → 상태 '완료'로 변경
-          final hostName = widget.newReservation!['title'] as String? ?? '';
-          for (int i = 0; i < _quotes.length; i++) {
-            if (_quotes[i]['status'] == '모집중' &&
-                (_quotes[i]['title'] ?? '').contains(hostName.split(' ').first)) {
-              _quotes[i] = {..._quotes[i], 'status': '완료'};
-              break;
-            }
-          }
-        });
       });
     }
   }
@@ -511,7 +524,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                     final items = [
                       ('내 견적',  '${_quotes.length}건',  'quotes',        false),
                       ('찜 목록',  '${wished.length}개',   'wishlist',      false),
-                      ('완료 예약', '${_reservations.where((r) => r['status']?.toString() == '완료').length}건', 'reservations', false),
+                      ('확정 예약', '${_reservations.where((r) => r['reservationStatus'] == 'CONFIRMED').length}건', 'reservations', false),
                       ('작성 리뷰', '${_reviews.length}개', 'reviews',      false),
                     ];
                     return Container(
@@ -901,16 +914,20 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             _buildSubPageHeader(context, '내 견적 요청'),
             Container(height: 1, color: AppColors.border),
             Expanded(
-              child: ListView.builder(
+              child: quotes.isEmpty
+                ? (_quotesFailed
+                    ? ErrorView(message: '내 요청을 불러오지 못했어요', onRetry: _fetchMyPosts)
+                    : const Center(child: Text('아직 올린 요청이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark))))
+                : ListView.builder(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.all(18),
                 itemCount: quotes.length,
                 itemBuilder: (ctx, i) {
                   final q = quotes[i];
-                  final isDone = q['status']?.toString() == '완료';
+                  final isDone = q['status']?.toString() != '모집중';
                   final canDelete = !isDone;
                   return Dismissible(
-                    key: Key('quote_$i'),
+                    key: ValueKey(q['postId'] ?? 'quote_$i'),
                     direction: canDelete ? DismissDirection.endToStart : DismissDirection.none,
                     background: Container(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -922,23 +939,26 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                         children: [
                           Icon(Icons.delete_outline_rounded, color: AppColors.orange, size: 24),
                           SizedBox(height: 4),
-                          Text('취소', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.orange)),
+                          Text('마감', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.orange)),
                         ],
                       ),
                     ),
-                    confirmDismiss: (_) async => await showDialog<bool>(
+                    confirmDismiss: (_) async {
+                      final yes = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        title: const Text('견적 취소', style: TextStyle(fontWeight: FontWeight.w900)),
-                        content: const Text('이 견적 요청을 취소할까요?\n취소 후 복구가 불가능해요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+                        title: const Text('요청 마감', style: TextStyle(fontWeight: FontWeight.w900)),
+                        content: const Text('이 요청을 마감할까요?\n마감하면 더 이상 견적을 받을 수 없어요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('아니요', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
-                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('취소하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900))),
+                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('마감하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w800))),
                         ],
                       ),
-                    ) ?? false,
-                    onDismissed: (_) => setState(() => _quotes.removeAt(i)),
+                      );
+                      if (yes == true) await _closeRequest(q['postId']);
+                      return false; // 카드는 남기고 상태만 '마감'으로 바뀐다
+                    },
                     child: Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(16),
@@ -984,11 +1004,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                             ),
                             const Spacer(),
                             // ✅ 모집중 → PostDetailPage(bids) 직접 진입
-                            if (q['status'] == '모집중')
+                            if (q['postId'] != null)
                               GestureDetector(
                                 onTap: () {
-                                  // 제목 매칭으로 kPosts에서 찾기
-                                  final post = kPosts.where((p) => p.title == q['title']).firstOrNull;
+                                  final post = kPosts.where((p) => p.id == q['postId']).firstOrNull;
                                   if (post != null) {
                                     setState(() {
                                       _subPage = null;
@@ -1019,7 +1038,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text('견적 ${q['bids']}개 확인', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
+                                      Text(q['bids'] == '0' ? '요청 보기' : '견적 ${q['bids']}개 확인', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
                                       const SizedBox(width: 4),
                                       const Icon(Icons.arrow_forward_rounded, size: 12, color: Colors.white),
                                     ],
@@ -1173,7 +1192,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             _buildSubPageHeader(context, '리뷰 관리'),
             Container(height: 1, color: AppColors.border),
             Expanded(
-              child: ListView(
+              child: _reviewsFailed && reviews.isEmpty
+                ? ErrorView(message: '리뷰를 불러오지 못했어요', onRetry: _fetchReviews)
+                : ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.all(18),
                 children: [
@@ -1465,6 +1486,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             Expanded(
               child: _reservationsLoading
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                  : _reservationsFailed && reservations.isEmpty
+                  ? ErrorView(message: '예약 내역을 불러오지 못했어요', onRetry: _fetchReservations)
                   : reservations.isEmpty
                   ? Center(
                       child: Column(
@@ -1550,14 +1573,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: (r['status']?.toString() == '완료') ? AppColors.green3 : AppColors.primary3,
+                                  color: (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green3 : AppColors.primary3,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  r['status']?.toString() ?? '완료',
+                                  r['status']?.toString() ?? '대기중',
                                   style: TextStyle(
                                     fontSize: 11, fontWeight: FontWeight.w800,
-                                    color: (r['status']?.toString() == '완료') ? AppColors.green : AppColors.primary,
+                                    color: (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green : AppColors.primary,
                                   ),
                                 ),
                               ),
@@ -1846,7 +1869,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                      content: Text('$e'),
+                                      content: Text(ApiService.errorMessage(e, fallback: '비밀번호를 변경하지 못했어요')),
                                       behavior: SnackBarBehavior.floating,
                                       backgroundColor: AppColors.orange,
                                       duration: const Duration(seconds: 2),

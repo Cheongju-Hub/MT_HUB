@@ -4,12 +4,13 @@ import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
+import '../widgets/common.dart';
 
 class ChatRoomPage extends StatefulWidget {
   final ChatRoom room;
   final VoidCallback onBack;
-  final void Function(Map<String, dynamic> reservation)? onReservationConfirmed; // ✅ 예약 확정 → MyPage 동기화
-  const ChatRoomPage({super.key, required this.room, required this.onBack, this.onReservationConfirmed});
+  final VoidCallback? onOpenReservations; // 견적 수락 후 결제하러 예약 내역으로
+  const ChatRoomPage({super.key, required this.room, required this.onBack, this.onOpenReservations});
 
   @override
   State<ChatRoomPage> createState() => _ChatRoomPageState();
@@ -22,6 +23,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   List<Map<String, dynamic>> _messages = [];
   bool _hasText = false; // ✅ 전송 버튼 활성/비활성 상태
   bool _isLoading = true;
+  bool _loadFailed = false;
+  late String? _quoteStatus = widget.room.quoteStatus; // 수락·거절이 바로 보이도록 여기서 들고 있는다
 
   @override
   void initState() {
@@ -60,6 +63,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   Future<void> _fetchMessages() async {
+    setState(() { _isLoading = true; _loadFailed = false; });
     try {
       final fetched = await ApiService.fetchMessages(widget.room.id);
       if (!mounted) return;
@@ -68,7 +72,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         _isLoading = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() { _isLoading = false; _loadFailed = true; });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
   }
@@ -86,8 +90,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   void _sendMessage() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
+    final sent = <String, dynamic>{'isMe': true, 'text': text, 'time': _nowTimeStr()};
     setState(() {
-      _messages.add({'isMe': true, 'text': text, 'time': _nowTimeStr()});
+      _messages.add(sent);
       _controller.clear();
     });
     // ✅ kChatRooms lastMessage/time 갱신 — 채팅 목록에 즉시 반영
@@ -103,8 +108,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     if (!sentViaSocket) {
       ApiService.sendMessage(widget.room.id, text).catchError((e) {
         if (!mounted) return;
+        // 보내지 못한 말이 보낸 것처럼 남지 않게 되돌리고, 다시 보낼 수 있게 입력창에 넣어 준다
+        setState(() {
+          _messages.remove(sent);
+          if (_controller.text.isEmpty) _controller.text = text;
+        });
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('메시지 전송에 실패했어요: $e'),
+          content: Text(ApiService.errorMessage(e, fallback: '메시지를 보내지 못했어요')),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.orange,
           duration: const Duration(seconds: 2),
@@ -184,7 +194,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 const Icon(Icons.receipt_long_rounded, size: 16, color: AppColors.primary),
                 const SizedBox(width: 8),
                 Expanded(child: Text(
-                  widget.room.quoteStatus == 'ACCEPTED' ? '견적을 수락했어요 ✓' : '견적서가 도착했어요! 확인해보세요',
+                  switch (_quoteStatus) {
+                    'ACCEPTED' => widget.room.isGuest ? '견적을 수락했어요. 예약 내역에서 결제해주세요' : '게스트가 견적을 수락했어요 ✓',
+                    'REJECTED' => widget.room.isGuest ? '거절한 견적이에요' : '게스트가 견적을 거절했어요',
+                    _ => widget.room.isGuest ? '견적서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
+                  },
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
                 )),
                 Container(
@@ -200,6 +214,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           Expanded(
             child: _isLoading
               ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+              : _loadFailed
+              ? ErrorView(message: '메시지를 불러오지 못했어요', onRetry: _fetchMessages)
+              : _messages.isEmpty
+              ? const Center(child: Text('첫 메시지를 보내 일정을 조율해보세요', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)))
               : ListView.builder(
               controller: _scrollController,
               physics: const BouncingScrollPhysics(),
@@ -309,7 +327,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 children: [
                   Icon(Icons.info_outline_rounded, size: 14, color: AppColors.green),
                   SizedBox(width: 8),
-                  Expanded(child: Text('견적 수락 시 예약이 확정됩니다. 취소 정책을 확인해주세요.', style: TextStyle(fontSize: 11, color: AppColors.green, fontWeight: FontWeight.w600, height: 1.5))),
+                  Expanded(child: Text('수락하면 마이 > 예약 내역에서 결제할 수 있어요. 취소 정책을 확인해주세요.', style: TextStyle(fontSize: 11, color: AppColors.green, fontWeight: FontWeight.w600, height: 1.5))),
                 ],
               ),
             ),
@@ -321,7 +339,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                 child: Text(
-                  switch (widget.room.quoteStatus) {
+                  switch (_quoteStatus) {
                     'ACCEPTED' => '게스트가 견적을 수락했어요 ✓',
                     'REJECTED' => '게스트가 견적을 거절했어요',
                     _ => '게스트의 응답을 기다리는 중이에요',
@@ -335,7 +353,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: widget.room.quoteStatus == 'PENDING'
+                      onPressed: _quoteStatus == 'PENDING'
                           ? () {
                               Navigator.pop(ctx);
                               _rejectQuote();
@@ -343,7 +361,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                           : () => Navigator.pop(ctx),
                       style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: const BorderSide(color: AppColors.border, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       child: Text(
-                        widget.room.quoteStatus == 'PENDING' ? '거절' : '닫기',
+                        _quoteStatus == 'PENDING' ? '거절' : '닫기',
                         style: const TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -351,7 +369,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton(
-                      onPressed: widget.room.quoteStatus == 'PENDING'
+                      onPressed: _quoteStatus == 'PENDING'
                           ? () {
                               Navigator.pop(ctx);
                               _acceptQuote();
@@ -359,7 +377,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                           : null,
                       style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       child: Text(
-                        widget.room.quoteStatus == 'ACCEPTED' ? '이미 수락됨' : '견적 수락 ✓',
+                        switch (_quoteStatus) {
+                          'ACCEPTED' => '이미 수락됨',
+                          'REJECTED' => '거절한 견적',
+                          _ => '견적 수락 ✓',
+                        },
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
@@ -393,14 +415,21 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('견적 수락에 실패했어요: $e'),
+        content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
       ));
       return;
     }
+    _setQuoteStatus('ACCEPTED');
     if (mounted) _showReservationConfirm();
+  }
+
+  void _setQuoteStatus(String status) {
+    final i = kChatRooms.indexWhere((r) => r.id == widget.room.id);
+    if (i >= 0) kChatRooms[i] = kChatRooms[i].copyWith(quoteStatus: status);
+    if (mounted) setState(() => _quoteStatus = status);
   }
 
   Future<void> _rejectQuote() async {
@@ -410,13 +439,14 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('견적 거절에 실패했어요: $e'),
+        content: Text(ApiService.errorMessage(e, fallback: '견적 거절에 실패했어요')),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: const Duration(seconds: 3),
       ));
       return;
     }
+    _setQuoteStatus('REJECTED');
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       content: Text('견적을 거절했어요'),
@@ -431,45 +461,36 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
+        content: const Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 64, height: 64, decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(20)), child: const Icon(Icons.check_circle_rounded, color: AppColors.green, size: 36)),
-            const SizedBox(height: 16),
-            const Text('예약이 확정됐어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
-            const SizedBox(height: 8),
-            const Text('호스트에게 확정 알림이 전송됐어요.\n즐거운 모임 되세요 🏕️', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            Icon(Icons.check_circle_rounded, size: 56, color: AppColors.green),
+            SizedBox(height: 16),
+            Text('견적을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            SizedBox(height: 8),
+            Text('예약 내역에서 결제하면 예약이 마무리돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
           ],
         ),
         actions: [
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                // ✅ 새 예약 데이터 → MyPage _reservations 동기화
-                widget.onReservationConfirmed?.call({
-                  'title': widget.room.hostName,
-                  'date': DateTime.now().toString().substring(0, 10).replaceAll('-', '.'),
-                  'people': widget.room.quotePeople ?? '-',
-                  'price': widget.room.quotePrice ?? '-',
-                  'status': '완료',
-                  'cat': widget.room.hostType,
-                  'color': widget.room.color,
-                });
-                // ✅ 예약 확정 알림 추가
-                kNotifs.insert(0, NotifItem(
-                  id: 'notif_reserve_${DateTime.now().millisecondsSinceEpoch}',
-                  type: 'quote',
-                  title: '예약이 확정됐어요! 🎉',
-                  body: '${widget.room.hostName}과의 예약이 확정됐어요. 즐거운 모임 되세요!',
-                  time: '방금',
-                  isRead: false,
-                ));
-              },
-              style: ElevatedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              child: const Text('확인', style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('나중에', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    widget.onOpenReservations?.call();
+                  },
+                  child: const Text('결제하러 가기', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
           ),
         ],
       ),

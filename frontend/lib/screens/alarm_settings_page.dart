@@ -59,7 +59,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _kwAdding = false);
-      _showError('$e');
+      _showError(ApiService.errorMessage(e, fallback: '키워드를 추가하지 못했어요'));
     }
   }
 
@@ -71,7 +71,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _keywords.insert(index.clamp(0, _keywords.length), k)); // 실패 시 원래 자리로 되돌림
-      _showError('키워드 삭제에 실패했어요: $e');
+      _showError(ApiService.errorMessage(e, fallback: '키워드 삭제에 실패했어요'));
     }
   }
 
@@ -172,7 +172,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                         if (!mounted) return;
                         setState(() => _isSaving = false);
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('알림 설정 저장에 실패했어요: $e'),
+                          content: Text(ApiService.errorMessage(e, fallback: '알림 설정 저장에 실패했어요')),
                           behavior: SnackBarBehavior.floating,
                           backgroundColor: AppColors.orange,
                           duration: const Duration(seconds: 2),

@@ -20,6 +20,7 @@ class HostQuotesPage extends StatefulWidget {
 class _HostQuotesPageState extends State<HostQuotesPage> {
   List<Map<String, dynamic>> _quotes = [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -28,10 +29,13 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final list = await ApiService.fetchMyQuotes();
-    if (!mounted) return;
-    setState(() { _quotes = list; _loading = false; });
+    setState(() { _loading = true; _failed = false; });
+    try {
+      final list = await ApiService.fetchMyQuotes();
+      if (mounted) setState(() { _quotes = list; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { _failed = true; _loading = false; });
+    }
   }
 
 
@@ -56,6 +60,8 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
             Expanded(
               child: _loading
                 ? const Center(child: CircularProgressIndicator())
+                : _failed
+                  ? ErrorView(message: '보낸 견적을 불러오지 못했어요', onRetry: _load)
                 : _quotes.isEmpty
                   ? _buildEmpty()
                   : RefreshIndicator(

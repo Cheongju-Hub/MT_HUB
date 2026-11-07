@@ -22,6 +22,7 @@ class HostReservationsPage extends StatefulWidget {
 class _HostReservationsPageState extends State<HostReservationsPage> {
   List<Map<String, dynamic>> _reservations = [];
   bool _loading = true;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -30,10 +31,13 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
-    final list = await ApiService.fetchHostReservations();
-    if (!mounted) return;
-    setState(() { _reservations = list; _loading = false; });
+    setState(() { _loading = true; _failed = false; });
+    try {
+      final list = await ApiService.fetchHostReservations();
+      if (mounted) setState(() { _reservations = list; _loading = false; });
+    } catch (_) {
+      if (mounted) setState(() { _failed = true; _loading = false; });
+    }
   }
 
   Future<void> _confirm(Map<String, dynamic> r) async {
@@ -87,6 +91,8 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
             Expanded(
               child: _loading
                 ? const Center(child: CircularProgressIndicator())
+                : _failed
+                  ? ErrorView(message: '받은 예약을 불러오지 못했어요', onRetry: _load)
                 : _reservations.isEmpty
                   ? _buildEmpty()
                   : RefreshIndicator(
