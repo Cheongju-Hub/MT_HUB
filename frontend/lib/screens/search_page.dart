@@ -139,6 +139,23 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     });
   }
 
+  DateTime? _lastVisitRefresh;
+
+  /// 홈·탐색 탭에 들어올 때 요청글을 조용히 다시 받는다 (30초에 한 번까지 — 글마다 견적 조회가 따라붙는다).
+  /// 처음 받은 목록만 쓰면 앱을 켜 둔 사장님에게 새 손님 요청이 보이지 않았다
+  Future<void> refreshOnVisit() async {
+    final now = DateTime.now();
+    if (_lastVisitRefresh != null && now.difference(_lastVisitRefresh!) < const Duration(seconds: 30)) return;
+    _lastVisitRefresh = now;
+    try {
+      final posts = await ApiService.fetchPosts();
+      if (posts.isEmpty) return; // 빈 결과로 화면의 목록을 지우지 않는다
+      kPosts..clear()..addAll(posts);
+      postsRevision.value++;
+      if (mounted) setState(() {});
+    } catch (_) {} // 조용한 새로고침 — 실패해도 지금 목록을 그대로 보여준다
+  }
+
   /// 당겨서 새로고침 — 요청글·서비스를 다시 받아 모든 화면에 반영
   Future<void> _refreshAll() async {
     try {

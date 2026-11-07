@@ -61,6 +61,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       if (index == 4) _myPageRefreshTick++;
     });
     if (index == 3) _chatPageKey.currentState?.refreshRooms(); // 새 제안으로 생긴 방이 바로 보이게
+    if (index == 0 || index == 1) _searchPageKey.currentState?.refreshOnVisit(); // 새 손님 요청·도착한 제안이 보이게
   }
 
   // ✅ 채팅 탭 이동 — 실제 채팅방은 호스트가 게시글에 견적을 제출하는 순간 백엔드가 자동 생성하므로

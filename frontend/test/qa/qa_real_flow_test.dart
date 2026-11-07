@@ -523,6 +523,31 @@ void main() {
   }, skip: skip);
 
   // 서버의 AI 픽 알림에는 이동 대상이 없다 — 누르면 아무 일도 없던 막다른 길 대신 맞는 요청 보드로
+  // 앱을 켜 둔 사이 올라온 손님 요청이 탐색 탭에 들어가면 보여야 한다 (전에는 처음 받은 목록만 썼다)
+  testWidgets('사장님: 로그인 뒤 올라온 새 요청이 탐색 탭에 보인다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true);
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      // 사장님이 홈을 보는 사이 손님이 새 요청을 올렸다
+      server.createdPost = {
+        'postId': 101, 'userId': FakeBackend.guestId, 'userName': '손님', 'title': '30명 워크숍 펜션 급구', 'content': '세미나실 필요',
+        'region': '충북 청주', 'startDate': DateTime.now().add(const Duration(days: 20)).toIso8601String().substring(0, 10),
+        'endDate': DateTime.now().add(const Duration(days: 21)).toIso8601String().substring(0, 10),
+        'headcount': 30, 'budget': 1500000, 'category': 'PENSION', 'status': 'RECRUITING', 'createdAt': DateTime.now().toIso8601String().substring(0, 19),
+      };
+      await tab(tester, '탐색');
+      await settle(tester, const Duration(seconds: 2));
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      await shot(tester, '12_new_request_on_visit');
+      expect(find.text('30명 워크숍 펜션 급구'), findsOneWidget);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 거절된 견적은 목록에서 빠지지만, 사장님에게 "견적 보내기"가 다시 나오면 안 된다(서버가 두 번째 견적을 거절)
   testWidgets('사장님: 거절된 견적의 요청은 다시 견적 보내기가 아니라 거절됐다고 보인다', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');
