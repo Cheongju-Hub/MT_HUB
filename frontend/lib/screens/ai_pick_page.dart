@@ -1015,13 +1015,17 @@ class _CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: const BoxDecoration(color: Color(0x26FFFFFF), shape: BoxShape.circle),
-        child: Icon(icon, size: 20, color: Colors.white),
+    // 화면 읽기 프로그램이 "버튼"이라고만 읽지 않게 이름을 붙인다
+    return Tooltip(
+      message: icon == Icons.close_rounded ? '닫기' : '뒤로',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: const BoxDecoration(color: Color(0x26FFFFFF), shape: BoxShape.circle),
+          child: Icon(icon, size: 20, color: Colors.white),
+        ),
       ),
     );
   }

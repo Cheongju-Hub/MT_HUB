@@ -200,6 +200,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                         decoration: BoxDecoration(color: Colors.white.withAlpha(38), borderRadius: BorderRadius.circular(12)),
                                         child: const Icon(Icons.chevron_left, color: Colors.white, size: 22),
                                       ),
+                                      tooltip: '뒤로',
                                       onPressed: widget.onBack,
                                     ),
                                     // 찜은 하단 버튼 하나로 (위·아래 두 개가 같은 일을 했다)

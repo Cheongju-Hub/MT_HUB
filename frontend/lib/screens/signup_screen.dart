@@ -384,6 +384,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   IconButton(
                     splashRadius: 18,
+                    tooltip: '약관 전문 보기',
                     onPressed: () => _showTerm(t.$3, t.$4, t.$1),
                     icon: const Icon(Icons.chevron_right_rounded, color: AppColors.light),
                   ),

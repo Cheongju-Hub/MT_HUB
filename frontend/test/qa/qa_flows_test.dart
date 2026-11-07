@@ -150,6 +150,7 @@ void main() {
     await scrollToTop(tester);
     if (await tapText(tester, '단체 숙소 및 바비큐 제안 요청')) {
       await shot(tester, '03_post_detail');
+      expect(find.byTooltip('뒤로'), findsWidgets); // 아이콘만 있는 뒤로 버튼도 화면 읽기에서 이름이 있다
       await scrollShot(tester, '04_post_detail_bids', by: 900);
     }
     writeQaReport();
