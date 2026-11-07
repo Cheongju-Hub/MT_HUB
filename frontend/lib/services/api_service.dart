@@ -48,9 +48,10 @@ class ApiService {
   static final Map<String, String> _mockNames = {
     'demo@spacehub.local': '데모 사용자',
   };
-  // 찜은 계정마다 따로 — 데모 계정만 시연용으로 svc-1을 찜해 둔 상태에서 시작한다
+  // 찜은 계정마다 따로 — 데모 계정만 시연용으로 다른 사장님 서비스(대청호 호수뷰, demo-svc-1)를 찜해 둔 상태에서 시작한다
+  // (전에는 데모 계정 본인의 svc-1이라 자기 서비스를 찜한 모양이었다)
   static final Map<String, Set<String>> _mockWishesByEmail = {};
-  static Set<String> get _mockWishedServices => _mockWishesByEmail.putIfAbsent(UserSession.instance.email, () => _isMockDemo ? {'svc-1'} : <String>{});
+  static Set<String> get _mockWishedServices => _mockWishesByEmail.putIfAbsent(UserSession.instance.email, () => _isMockDemo ? {'demo-svc-1'} : <String>{});
   static final Set<String> _mockWishedPosts = <String>{};
   static Map<String, dynamic>? _mockPostDraft;
 
