@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:html' as html;
 
 import '../../models/payment.dart';
+import 'toss_result.dart';
 
 /// 팝업으로 토스 결제창을 열고(web/toss_pay.html), 인증이 끝나면 paymentKey를 돌려준다.
 /// 사용자가 취소하면 PaymentException(canceled: true), 실패하면 PaymentException.
@@ -28,21 +29,11 @@ Future<String> openTossPayment(PaymentPrepare prepare, PayMethod method) async {
     if (event.origin != html.window.location.origin) return; // 우리 팝업이 보낸 것만 받는다
     final data = event.data;
     if (data is! Map || data['type'] != 'spacehub-toss-result' || completer.isCompleted) return;
-    if (data['status'] != 'success') {
-      final code = data['code'];
-      if (code == 'PAY_PROCESS_CANCELED' || code == 'USER_CANCEL') {
-        completer.completeError(const PaymentException('결제를 취소했어요', canceled: true));
-      } else {
-        completer.completeError(PaymentException('${data['message'] ?? '결제에 실패했어요. 잠시 후 다시 시도해주세요.'}'));
-      }
-      return;
+    try {
+      completer.complete(paymentKeyFromResult(data, prepare));
+    } catch (e) {
+      completer.completeError(e);
     }
-    // 결제창이 돌려준 주문·금액이 서버가 정한 값과 같은지 확인 (서버도 다시 확인한다)
-    if (data['orderId'] != prepare.paymentId || data['amount'] != prepare.amount) {
-      completer.completeError(const PaymentException('결제 금액이 일치하지 않아요. 다시 시도해주세요.'));
-      return;
-    }
-    completer.complete(data['paymentKey'] as String);
   });
 
   closeChecker = Timer.periodic(const Duration(milliseconds: 500), (timer) {

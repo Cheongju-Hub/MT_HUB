@@ -242,6 +242,20 @@ DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
 
 `GET /posts`는 글마다 `/quotes`, `GET /services`는 서비스마다 `/reviews/service`를 따로 불러요. 글·서비스가 N개면 요청이 N+1번 나가요. `PostResponse`에 제안 수, `ServiceResponse`에 리뷰 수·서비스별 평균 평점이 있으면 목록은 요청 한 번으로 끝낼 수 있어요.
 
+## 앱 소셜 로그인 방식 결정 필요
+
+웹은 팝업으로 동작하지만, 앱은 같은 방식을 쓸 수 없어요. 구글이 앱 내 WebView 로그인을 차단하고, 콜백 페이지의 `window.opener`도 앱에는 없어요. 앱 시연에 소셜 로그인이 필요하면 아래 방식을 제안해요.
+
+1. 앱이 외부 브라우저로 `/oauth/{provider}/authorize?client=app`을 연다
+2. 서버 콜백이 로그인을 마치고 `spacehub://oauth?code=일회용코드`로 이동시킨다 (토큰을 주소에 직접 넣지 않기 위해 일회용 코드 사용)
+3. 앱이 주소를 받아 새 API로 코드를 토큰으로 바꾼다
+
+서버에서 필요한 일은 `client=app` 분기와 코드 교환 API예요. 카카오·네이버·구글 콘솔의 Redirect URI는 지금 값을 그대로 써요. 프론트는 API가 정해지면 앱 주소 수신을 붙일게요. 시연에 필요 없다면 앱에서는 이메일 로그인만 두어도 돼요.
+
+## 앱 결제는 배포된 결제 페이지를 사용
+
+앱의 토스 결제는 배포된 `toss_pay.html`을 WebView로 열어요(`WEB_BASE_URL`, 기본값 `https://mthubtest.vercel.app`). 이 파일을 고친 커밋이 Vercel에 배포돼야 앱 결제가 동작해요. 배포 주소가 바뀌면 앱 빌드 때 `--dart-define=WEB_BASE_URL=주소`로 지정해주세요.
+
 ## 회원 탈퇴 API 없음
 
 서버에 탈퇴 API(`DELETE /users/me` 등)가 없어요. 앱의 탈퇴 버튼이 서버 호출 없이 로그인 정보만 지우고 있어서 버튼을 뺐어요. 넣기로 하면 API 추가 후 화면을 다시 연결해요.

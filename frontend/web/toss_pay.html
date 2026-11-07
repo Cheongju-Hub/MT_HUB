@@ -18,6 +18,12 @@
     var statusEl = document.getElementById('status');
 
     function finish(result) {
+      // 앱의 WebView — 앱이 넣어 준 통로로 결과를 돌려준다
+      if (window.SpaceHubToss) {
+        result.type = 'spacehub-toss-result';
+        window.SpaceHubToss.postMessage(JSON.stringify(result));
+        return;
+      }
       if (window.opener) {
         result.type = 'spacehub-toss-result';
         window.opener.postMessage(result, location.origin);

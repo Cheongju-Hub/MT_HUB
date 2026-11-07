@@ -8,7 +8,7 @@ import 'toss/toss_popup.dart';
 //   2) PaymentGateway.request      : PG 결제창에서 사용자 인증 → paymentKey
 //   3) ApiService.confirmPayment   : 서버가 PG에 승인 요청 → 영수증
 //
-// 토스: 웹은 팝업(web/toss_pay.html), 앱은 웹뷰로 연결 예정 (lib/services/toss/).
+// 토스: 웹은 팝업, 앱은 WebView로 같은 결제창(web/toss_pay.html)을 연다 (lib/services/toss/).
 // ════════════════════════════════════════════════
 class PaymentGateway {
   PaymentGateway._();

@@ -45,7 +45,7 @@ Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨�
 
 ```powershell
 # 연동 형식 + 화면 흐름 (서버 없이, 스크린샷은 build/qa)
-flutter test test/api_contract_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
+flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
 
 # 작은 화면·큰 글씨로 같은 흐름 확인 (QA_DEVICE=small 또는 large_text)
 flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=small --timeout 60s

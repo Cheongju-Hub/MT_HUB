@@ -1,1 +1,1 @@
-export 'toss_popup_stub.dart' if (dart.library.html) 'toss_popup_web.dart';
+export 'toss_popup_app.dart' if (dart.library.html) 'toss_popup_web.dart';
