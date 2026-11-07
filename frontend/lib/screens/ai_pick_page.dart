@@ -588,13 +588,24 @@ class _AiMatchPageState extends State<_AiMatchPage> {
         );
       case _Phase.result:
         body = _matches.isEmpty
-            ? _buildMessage(
-                key: 'empty',
-                title: '조건에 맞는 곳을 못 찾았어요',
-                sub: '지역·인원·원하는 시설을 조금 더 적어주세요',
-                button: '다시 적기',
-                onTap: () => Navigator.of(context).pop(),
-              )
+            // 맞는 곳이 없을 때가 역매칭이 필요한 순간 — 조건을 올려 두면 사장님이 먼저 제안할 수 있다
+            ? widget.parsed.cat != null
+                ? _buildMessage(
+                    key: 'empty',
+                    title: '지금 등록된 곳 중엔 딱 맞는 곳이 없어요',
+                    sub: '조건을 올려 두면 맞는 사장님이 먼저 제안을 보내요',
+                    button: '요청 올려서 제안 받기',
+                    onTap: () => Navigator.of(context).pop(widget.parsed.cat),
+                    secondary: '다시 적기',
+                    onSecondary: () => Navigator.of(context).pop(),
+                  )
+                : _buildMessage(
+                    key: 'empty',
+                    title: '조건에 맞는 곳을 못 찾았어요',
+                    sub: '지역·인원·원하는 시설을 조금 더 적어주세요',
+                    button: '다시 적기',
+                    onTap: () => Navigator.of(context).pop(),
+                  )
             : _buildResult();
       case _Phase.sent:
         body = _buildSent();
@@ -658,7 +669,7 @@ class _AiMatchPageState extends State<_AiMatchPage> {
     );
   }
 
-  Widget _buildMessage({required String key, required String title, required String sub, required String button, required VoidCallback onTap}) {
+  Widget _buildMessage({required String key, required String title, required String sub, required String button, required VoidCallback onTap, String? secondary, VoidCallback? onSecondary}) {
     return Center(
       key: ValueKey(key),
       child: Padding(
@@ -666,11 +677,18 @@ class _AiMatchPageState extends State<_AiMatchPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _Ai.text)),
+            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _Ai.text)),
             const SizedBox(height: 8),
             Text(sub, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: _Ai.sub)),
             const SizedBox(height: 24),
             _YellowButton(label: button, onTap: onTap),
+            if (secondary != null && onSecondary != null) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: onSecondary,
+                child: Text(secondary, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _Ai.sub)),
+              ),
+            ],
           ],
         ),
       ),

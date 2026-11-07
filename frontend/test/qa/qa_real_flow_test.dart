@@ -485,7 +485,12 @@ void main() {
       await shot(tester, '14_aipick_own_excluded');
       expect(server.requests, contains('POST /ai-pick/matches'));
       expect(find.text('청주 숲속 펜션'), findsNothing);
-      expect(find.text('조건에 맞는 곳을 못 찾았어요'), findsOneWidget);
+      expect(find.text('지금 등록된 곳 중엔 딱 맞는 곳이 없어요'), findsOneWidget);
+      // 맞는 곳이 없으면 요청을 올려 두는 길로 — 말한 조건이 채워진 요청서가 열린다
+      expect(await tapText(tester, '요청 올려서 제안 받기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
+      expect(find.text('20명'), findsWidgets);
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);
