@@ -105,16 +105,22 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
     }
   }
 
+  // 전체 알림은 서비스 알림(활동·시스템) 기준이다. 마케팅은 따로 동의받는 항목이라 전체 켜기로 켜지 않는다.
+  // (전에는 마케팅까지 모두 켜져야 전체가 켜짐이라, 기본값 그대로 저장해도 서버 알림이 통째로 꺼졌다)
   void _toggleAll(bool val) => setState(() {
     _notiAll = val;
     _notiQuote = val; _notiChat = val;
-    _notiReview = val; _notiMarketing = val; _notiSystem = val;
+    _notiReview = val; _notiSystem = val;
+    if (!val) _notiMarketing = false;
   });
 
   void _syncAll() {
-    final allOn = _notiQuote && _notiChat && _notiReview && _notiMarketing && _notiSystem;
-    if (allOn != _notiAll) setState(() => _notiAll = allOn);
+    final anyOn = _notiQuote || _notiChat || _notiReview || _notiSystem;
+    if (anyOn != _notiAll) setState(() => _notiAll = anyOn);
   }
+
+  /// 서버의 on/off는 모든 알림을 막는 스위치라, 켜 둔 알림이 하나라도 있으면 켜 둔다
+  bool get _serverEnabled => _notiQuote || _notiChat || _notiReview || _notiSystem || _notiMarketing;
 
   @override
   Widget build(BuildContext context) {
@@ -142,12 +148,12 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                 children: [
                   // 전체 알림
                   _buildAlarmSection('전체 알림', [
-                    _buildAlarmTile('전체 알림 켜기', '모든 알림을 한 번에 설정해요', _notiAll, (v) => _toggleAll(v)),
+                    _buildAlarmTile('전체 알림 켜기', '마케팅을 뺀 모든 알림을 한 번에 설정해요', _notiAll, (v) => _toggleAll(v)),
                   ]),
                   const SizedBox(height: 12),
                   // 활동 알림
                   _buildAlarmSection('활동 알림', [
-                    _buildAlarmTile('견적 알림', '새 견적 도착 및 마감 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
+                    _buildAlarmTile('제안·견적 알림', '받은 제안, 보낸 견적의 수락·거절 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
                     _buildAlarmTile('채팅 알림', '새 메시지 도착 알림', _notiChat, (v) { setState(() => _notiChat = v); _syncAll(); }),
                     _buildAlarmTile('리뷰 알림', '새 리뷰 도착 및 리뷰 작성 요청 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
                   ]),
@@ -170,7 +176,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                           'quote': _notiQuote, 'chat': _notiChat, 'review': _notiReview,
                           'marketing': _notiMarketing, 'system': _notiSystem,
                         });
-                        await ApiService.updateNotificationsEnabled(_notiAll);
+                        await ApiService.updateNotificationsEnabled(_serverEnabled);
                       } catch (e) {
                         if (!mounted) return;
                         setState(() => _isSaving = false);

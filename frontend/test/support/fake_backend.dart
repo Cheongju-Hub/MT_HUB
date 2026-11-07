@@ -16,6 +16,9 @@ class FakeBackend {
   final requests = <String>[];
   final List<String> failPaths = [];
 
+  /// 서버의 전체 알림 on/off — 꺼지면 서버가 모든 알림을 만들지 않는다
+  bool notificationsEnabled = true;
+
   /// true면 액세스·리프레시 토큰이 모두 거부된다 (세션 만료)
   bool expired = false;
 
@@ -197,7 +200,10 @@ class FakeBackend {
       case 'GET /reservations/me':
         return _ok(_reservations);
       case 'GET /users/me':
-        return _ok({'userId': guestId, 'email': 'guest@test.com', 'name': '손님', 'phone': '010-2222-3333', 'notificationsEnabled': true});
+        return _ok({'userId': guestId, 'email': 'guest@test.com', 'name': '손님', 'phone': '010-2222-3333', 'notificationsEnabled': notificationsEnabled});
+      case 'PATCH /users/me/notification-setting':
+        notificationsEnabled = body['enabled'] as bool;
+        return _ok(null);
       case 'GET /post-drafts/me':
         return _ok(null);
       case 'POST /payments/prepare':

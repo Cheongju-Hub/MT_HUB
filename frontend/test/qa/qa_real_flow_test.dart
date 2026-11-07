@@ -438,6 +438,14 @@ void main() {
       await shot(tester, '07_keyword_added');
       expect(server.requests, contains('POST /keyword-alerts'));
       expect(find.text('바비큐'), findsWidgets);
+
+      // 기본값(마케팅만 꺼짐) 그대로 저장해도 서버 알림은 켜져 있어야 한다 — 꺼지면 서버가 모든 알림을 만들지 않는다
+      await tester.ensureVisible(find.text('저장하기'));
+      await settle(tester);
+      await tester.tap(find.text('저장하기'), warnIfMissed: false);
+      await settle(tester, const Duration(seconds: 2));
+      expect(server.requests, contains('PATCH /users/me/notification-setting'));
+      expect(server.notificationsEnabled, isTrue);
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);
