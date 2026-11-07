@@ -30,6 +30,9 @@ void main() {
 
     final list = await ApiService.fetchHostReservations();
     expect(list.where((r) => r['reservationStatus'] == 'PENDING').length, 1);
+    // 견적 수락으로 확정됐지만 아직 결제 전인 예약은 '확정됨'이 아니라 '손님 결제 대기'
+    await tester.scrollUntilVisible(find.text('손님 결제 대기'), 300);
+    expect(find.text('손님 결제 대기'), findsOneWidget);
   });
 
   testWidgets('대기 예약을 거절하면 취소 상태가 된다', (tester) async {

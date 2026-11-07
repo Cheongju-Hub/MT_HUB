@@ -137,7 +137,10 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
 
   Widget _buildCard(Map<String, dynamic> r, {required bool actionable}) {
     final status = r['reservationStatus'] as String? ?? 'PENDING';
-    final statusColor = _kStatusColor[status] ?? AppColors.mid;
+    // 견적 수락으로 확정됐어도 손님이 아직 결제하지 않았으면 "결제 대기" — "확정됨"이면 준비를 시작해 버릴 수 있다
+    final awaitingPay = status == 'CONFIRMED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING';
+    final statusColor = awaitingPay ? AppColors.orange : _kStatusColor[status] ?? AppColors.mid;
+    final statusLabel = awaitingPay ? '손님 결제 대기' : _kStatusLabel[status] ?? status;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -153,7 +156,7 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: statusColor.withAlpha(31), borderRadius: BorderRadius.circular(20)),
-                child: Text(_kStatusLabel[status] ?? status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor)),
+                child: Text(statusLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor)),
               ),
             ],
           ),

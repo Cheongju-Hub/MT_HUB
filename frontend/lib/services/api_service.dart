@@ -798,7 +798,7 @@ class ApiService {
   static final List<ChatRoom> _mockChatRooms = [];
   static final List<Map<String, dynamic>> _mockSentQuotes = [];
 
-  /// 호스트 화면 시연용 예약 — 대기 2건, 결제까지 끝난 확정 1건
+  /// 호스트 화면 시연용 예약 — 확정 대기 2건, 결제까지 끝난 확정 1건, 견적 수락 후 손님 결제 대기 1건
   static final List<Map<String, dynamic>> _mockHostReservations = () {
     String day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
     Map<String, dynamic> item(String id, String guest, String option, int after, int people, int price, String status, String payment) => {
@@ -817,6 +817,7 @@ class ApiService {
       item('mock-host-res-1', '박서연', '단체동 1박', 10, 24, 680000, 'PENDING', 'PAID'),
       item('mock-host-res-2', '이도윤', '독채 1박', 18, 12, 420000, 'PENDING', 'PENDING'),
       item('mock-host-res-3', '최지우', '단체동 1박', 5, 30, 680000, 'CONFIRMED', 'PAID'),
+      item('mock-host-res-4', '정하늘', '본관 전체', 16, 30, 950000, 'CONFIRMED', 'PENDING'), // 손님이 견적을 수락했지만 아직 결제 전
     ];
   }();
   static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};

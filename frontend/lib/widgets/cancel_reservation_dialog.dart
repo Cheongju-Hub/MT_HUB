@@ -79,7 +79,9 @@ class _CancelDialogState extends State<_CancelDialog> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-        Text(value, style: TextStyle(fontSize: strong ? 15 : 12, fontWeight: strong ? FontWeight.w900 : FontWeight.w700, color: strong ? AppColors.primary : AppColors.dark)),
+        const SizedBox(width: 12),
+        // "사장님 취소 · 전액 환불"처럼 긴 값이 폭 390 폰의 대화상자에서 넘치던 것 — 길면 오른쪽 정렬로 줄바꿈
+        Flexible(child: Text(value, textAlign: TextAlign.end, style: TextStyle(fontSize: strong ? 15 : 12, fontWeight: strong ? FontWeight.w900 : FontWeight.w700, color: strong ? AppColors.primary : AppColors.dark))),
       ],
     ),
   );
