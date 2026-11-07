@@ -57,6 +57,28 @@ void main() {
     expect(find.text('서비스 등록하고 사장님 시작하기'), findsOneWidget);
     expect(find.text('받은 예약 요청'), findsNothing);
     expect(find.text('0개'), findsNWidgets(2)); // 찜 0개, 작성 리뷰 0개 — 데모 계정의 찜이 섞이지 않는다
+
+    // ── 사장님 시작: 서비스 등록 → 다음 할 일 안내 → 맞는 손님 요청 ──
+    expect(await tapText(tester, '서비스 등록하고 사장님 시작하기'), isTrue);
+    await settle(tester);
+    await shot(tester, '05_host_empty');
+    expect(find.textContaining('견적을 보낼 수 있고'), findsOneWidget);
+    expect(await tapText(tester, '서비스 등록하기'), isTrue);
+    await settle(tester);
+    final fields = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+    await tester.enterText(fields.at(0), '새봄 펜션');
+    await tester.enterText(fields.at(1), '충북 청주');
+    await tester.enterText(fields.at(2), '단체 손님 환영해요');
+    await settle(tester);
+    await tapText(tester, '등록하기', contains: false, last: true);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '06_next_steps');
+    expect(find.text('가격 옵션 추가하기'), findsOneWidget);
+    expect(find.text('새봄 펜션'), findsWidgets); // 새 계정의 내 서비스 목록에 잡힌다
+    expect(await tapText(tester, '맞는 손님 요청 보기'), isTrue);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '07_host_board');
+    expect(find.text('전체 보기'), findsOneWidget); // 내 서비스(펜션)에 맞는 요청 모아 보기
     writeQaReport();
   });
 }

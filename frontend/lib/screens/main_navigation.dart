@@ -364,7 +364,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final sub = openMySubPage.value;
     if (sub == null) return;
     openMySubPage.value = null;
-    if (mounted) _openMySubPage(sub);
+    if (!mounted) return;
+    if (sub == 'hostBoard') {
+      // 마이 화면이 아니라 탐색 탭의 요청 보드 (내 서비스에 맞는 요청 모아 보기)
+      _onTabTapped(1);
+      _searchPageKey.currentState?.updateCategory('전체', mode: 'posts', hostMatch: true);
+      return;
+    }
+    _openMySubPage(sub);
   }
 
   void _onRequestAgain() {

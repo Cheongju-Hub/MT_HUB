@@ -63,15 +63,19 @@ class ApiService {
   /// 전에는 모두 1이라 새로 가입한 손님이 데모 계정의 요청을 자기 글로 봤다
   static int _mockUserId(String email) => email == _mockDemoEmail ? 1 : 1000 + (email.hashCode & 0xFFFFF);
 
-  /// Mock 데모 계정이 사장님으로 가진 서비스 — 처음 두 개 (호스트 화면도 둘러볼 수 있게). 새 계정은 없음
-  static Iterable<ServiceItem> get _mockMyServices => _isMockDemo ? _mockServices.take(2) : const <ServiceItem>[];
+  /// Mock에서 내가 사장님으로 가진 서비스 — 주인(hostId)으로 고른다. 데모 계정은 svc-1·svc-2를 가진 채 시작하고,
+  /// 새 계정은 직접 등록한 서비스만 (전에는 '목록의 처음 두 개'라 새로 등록하면 기존 서비스가 밀려났다)
+  static Iterable<ServiceItem> get _mockMyServices {
+    final me = UserSession.instance.userId;
+    return me == null ? const <ServiceItem>[] : _mockServices.where((s) => s.hostId == me);
+  }
 
   /// Mock 데모 계정 본인의 서비스 ID — AI 픽 등에서 나에게 알림을 보내지 않게
   static Set<String> get mockMyServiceIds => _mockMyServices.map((s) => s.id).toSet();
 
   static final List<ServiceItem> _mockServices = [
     ServiceItem(
-      id: 'svc-1', title: '가평 숲속 독채 펜션', location: '경기 가평',
+      id: 'svc-1', hostId: 1, title: '가평 숲속 독채 펜션', location: '경기 가평',
       price: '₩150,000~', score: '4.7', reviewCount: '3',
       tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
@@ -95,7 +99,7 @@ class ApiService {
       ],
     ),
     ServiceItem(
-      id: 'svc-2', title: '충청권 단체 전세버스', location: '충북 청주',
+      id: 'svc-2', hostId: 1, title: '충청권 단체 전세버스', location: '충북 청주',
       price: '₩350,000~', score: '0.0', reviewCount: '0',
       tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
@@ -1187,6 +1191,7 @@ class ApiService {
         id: id, title: title, location: region, price: '가격 문의', score: '0.0', reviewCount: '0', tag: '',
         tagColor: style.$1, cardColor: style.$2, icon: style.$3, category: categoryLabel, chips: const [],
         hostName: UserSession.instance.name, hostBadge: '사장님', description: description, highlights: const [], reviews: const [],
+        hostId: UserSession.instance.userId, // 누구의 서비스인지 — 내 서비스 목록과 '내 서비스 제외'에 쓴다
       ));
       return id;
     }

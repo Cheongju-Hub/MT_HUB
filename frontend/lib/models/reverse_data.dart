@@ -22,7 +22,7 @@ bool matchesMyService(PostData p, Set<String> categories) {
 final requestAgain = ValueNotifier<({String category, Map<String, dynamic> prefill})?>(null);
 
 /// 마이의 하위 화면을 열어 달라는 신호 — 어느 화면에서든 이름을 넣으면 내비게이션이 연다
-/// (reservations: 손님 예약 내역·결제, hostReservations: 사장님 받은 예약)
+/// (reservations: 손님 예약 내역·결제, hostReservations: 사장님 받은 예약, hostBoard: 요청 보드의 내 서비스에 맞는 요청)
 final openMySubPage = ValueNotifier<String?>(null);
 
 /// 지난 요청글 → 요청서에 미리 채울 값 (인원, 예산, 지역). 맞지 않는 값은 요청서가 무시한다

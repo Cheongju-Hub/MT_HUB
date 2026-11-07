@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart' show openMySubPage;
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 import '../widgets/photo_widgets.dart';
@@ -188,7 +189,11 @@ class _HostServicesPageState extends State<HostServicesPage> {
         const SizedBox(height: 12),
         const Center(child: Text('등록한 서비스가 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
         const SizedBox(height: 4),
-        const Center(child: Text('새 서비스를 등록하고 예약을 받아보세요', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600))),
+        // 사장님 쪽 역매칭 설명 — 등록하면 손님 요청에 견적을 보내고, 바로 예약도 받는다
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 32),
+          child: Text('서비스를 등록하면 손님이 올린 요청에 견적을 보낼 수 있고, 바로 예약도 받을 수 있어요', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
+        ),
         const SizedBox(height: 20),
         Center(
           child: ElevatedButton(
@@ -536,8 +541,10 @@ class _HostServicesPageState extends State<HostServicesPage> {
                           await _load();
                           if (photoError != null) {
                             _snack('서비스는 등록했지만 사진은 올리지 못했어요. $photoError');
+                          } else if (existing == null) {
+                            _showNextSteps(serviceId); // 새 서비스는 다음 할 일(가격 옵션, 손님 요청)로 이어 준다
                           } else {
-                            _snack(existing == null ? '서비스를 등록했어요' : '서비스를 수정했어요', color: AppColors.successGreen);
+                            _snack('서비스를 수정했어요', color: AppColors.successGreen);
                           }
                         },
                         style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
@@ -632,6 +639,53 @@ class _HostServicesPageState extends State<HostServicesPage> {
     padding: const EdgeInsets.only(bottom: 8),
     child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
   );
+
+  /// 새 서비스를 등록한 직후 — 가격 옵션이 없으면 손님 화면에 "가격 문의"로 보이고 바로 예약도 안 된다.
+  /// 그래서 옵션 추가와, 역매칭의 다른 길인 손님 요청 보기를 바로 고를 수 있게 한다
+  void _showNextSteps(String serviceId) {
+    final s = _services.where((e) => e.id == serviceId).firstOrNull;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('서비스를 등록했어요', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              const SizedBox(height: 6),
+              const Text('가격 옵션을 추가하면 손님이 가격을 보고 바로 예약할 수 있어요. 요청 보드에서 맞는 손님 요청에 견적을 보낼 수도 있어요.',
+                  style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
+              const SizedBox(height: 18),
+              if (s != null) ...[
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showOptionForm(s);
+                  },
+                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
+                  child: const Text('가격 옵션 추가하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  widget.onBack();
+                  openMySubPage.value = 'hostBoard';
+                },
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), side: const BorderSide(color: AppColors.primary), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: const Text('맞는 손님 요청 보기', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   // ── 옵션 추가·수정 폼 ─────────────────────────────
   void _showOptionForm(ServiceItem s, {ServiceOptionData? existing}) {
