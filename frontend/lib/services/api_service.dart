@@ -117,14 +117,14 @@ class ApiService {
   static final List<PostData> _mockPosts = [
     PostData(
       id: 'post-1', title: '단체 숙소 및 바비큐 제안 요청',
-      cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
+      cat: '펜션', catEmoji: '🏡', loc: '충북 보은', count: '35명',
       budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '손님',
       detail: '1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
       deadline: _demoDay(5), schedule: '${_demoDay(5)} — ${_demoDay(6)}',
       tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
       bids: [
-        BidItem(id: 'bid-1', hostName: '강릉 바다펜션', badge: '사장님', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
-        BidItem(id: 'bid-2', hostName: '솔향기 스테이', badge: '사장님', price: '₩1,350,000', message: '독채 전체 이용 기준입니다.', time: '1시간 전', color: AppColors.green),
+        BidItem(id: 'bid-1', hostName: '의림지황토', badge: '사장님', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
+        BidItem(id: 'bid-2', hostName: '속리산힐링', badge: '사장님', price: '₩1,350,000', message: '독채 전체 이용 기준입니다.', time: '1시간 전', color: AppColors.green),
       ],
     ),
     PostData(
@@ -135,7 +135,7 @@ class ApiService {
       deadline: _demoDay(10), schedule: _demoDay(10),
       tags: const ['워크숍', '왕복', '전세버스'], status: 'RECRUITING',
       bids: [
-        BidItem(id: 'bid-3', hostName: '청주관광버스', badge: '사장님', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
+        BidItem(id: 'bid-3', hostName: '세종관광', badge: '사장님', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
       ],
     ),
     PostData(
