@@ -322,7 +322,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
         _reviews
           ..clear()
           ..addAll(list.map((r) => {
-            'service': r['hostName'] as String,
+            'service': r['hostName'] as String? ?? '사장님',
+            // 무엇을 이용했는지 — 즉시 예약은 서비스 이름, 견적 수락 예약은 서버가 비워 두므로 예약 내역의 제목(요청 제목)으로 찾는다
+            'serviceTitle': r['serviceTitle'] as String?,
+            'reservationId': r['reservationId'] == null ? null : '${r['reservationId']}',
             'date': (r['createdAt'] as String).substring(0, 10).replaceAll('-', '.'),
             'rating': (r['rating'] as num).toDouble(),
             'comment': (r['content'] as String?)?.isNotEmpty == true ? r['content'] as String : '별점만 남겼어요',
@@ -338,6 +341,18 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   }
   final List<Map<String, dynamic>> _reservations = [
   ];
+
+  /// 리뷰 카드의 둘째 줄 — 어떤 이용에 대한 리뷰인지 (업체 이름만으로는 어느 예약인지 모른다)
+  String? _reviewedWhat(Map<String, dynamic> review) {
+    final title = review['serviceTitle'] as String?;
+    if (title != null && title.isNotEmpty) return title;
+    final id = review['reservationId'];
+    if (id == null) return null;
+    for (final r in _reservations) {
+      if (r['reservationId'] == id) return r['title'] as String?;
+    }
+    return null;
+  }
 
   void _showProfileEdit(BuildContext context) {
     showModalBottomSheet(
@@ -1347,7 +1362,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(r['service'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(r['service'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      if (_reviewedWhat(r) case final what?)
+                                        Text(what, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    ],
+                                  ),
                                 ),
                                 Text(r['date'] as String, style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
                               ],

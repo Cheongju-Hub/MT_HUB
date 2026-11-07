@@ -96,6 +96,10 @@ void main() {
     await tapText(tester, '리뷰 등록하기');
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '15_review_done');
+    // 리뷰 카드: 어느 업체에 쓴 리뷰인지(첫 줄) + 무엇을 이용했는지(둘째 줄) — 전에는 요청 제목만 보였다
+    final reviewCard = find.ancestor(of: find.text('별점만 남겼어요'), matching: find.byType(Container)).first;
+    expect(find.descendant(of: reviewCard, matching: find.text('청주 숲속펜션')), findsOneWidget);
+    expect(find.descendant(of: reviewCard, matching: find.text('25명 펜션 찾아요')), findsOneWidget);
     writeQaReport();
   });
 }

@@ -1685,7 +1685,10 @@ class ApiService {
         'price': opt?.price ?? 0,
         'reservationStatus': 'PENDING',
         'paymentStatus': 'PENDING',
-        'hostId': 0,
+        // 실서버 예약 응답처럼 사장님 정보 — 예약 카드의 사장님 이름·리뷰 카드의 업체 이름에 쓰인다
+        'hostId': svc?.hostId ?? 0,
+        if (svc != null) 'hostName': svc.hostName,
+        if (svc != null) 'serviceTitle': svc.title,
       });
       return id;
     }
@@ -1865,7 +1868,7 @@ class ApiService {
   }) async {
     if (isMockMode) {
       final r = [..._mockReservations, ..._mockHostReservations].firstWhere((e) => e['reservationId'] == reservationId, orElse: () => const {});
-      _mockReviews.insert(0, {'reservationId': reservationId, 'hostName': r['optionName'] ?? '예약', 'rating': rating, 'content': content, 'createdAt': DateTime.now().toIso8601String()});
+      _mockReviews.insert(0, {'reservationId': reservationId, 'hostName': r['hostName'] ?? '사장님', 'serviceTitle': r['serviceTitle'], 'rating': rating, 'content': content, 'createdAt': DateTime.now().toIso8601String()});
       return true;
     }
     try {
