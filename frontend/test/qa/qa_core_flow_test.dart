@@ -59,6 +59,11 @@ void main() {
     await settle(tester);
     await tapText(tester, '최저가 수락');
     await shot(tester, '06_accept_sheet');
+    // 수락하면 요청이 마감된다는 것과 무엇을 수락하는지(1인당·이용일)가 보인다
+    expect(find.textContaining('요청은 마감돼요'), findsOneWidget);
+    expect(find.textContaining('다른 제안 1개는 더 이상 고를 수 없어요'), findsOneWidget);
+    expect(find.text('1인당'), findsOneWidget);
+    expect(find.text('등록'), findsNothing);
     await tapText(tester, '제안 수락 ✓');
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '07_accepted');

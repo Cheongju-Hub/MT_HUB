@@ -1066,11 +1066,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
               decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
               child: Column(
                 children: [
+                  // 무엇을 수락하는지 — 금액·1인당·이용일 (전에는 머리에 이미 있는 사장님 이름과 뜻 없는 "등록: 사장님"이 있었다)
                   _buildAcceptRow('제안 금액', bid.price, highlight: true),
-                  const Divider(height: 16, color: AppColors.border),
-                  _buildAcceptRow('사장님', bid.hostName),
-                  const Divider(height: 16, color: AppColors.border),
-                  _buildAcceptRow('등록', bid.badge),
+                  if (_perPerson(bid) case final perPerson?) ...[
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildAcceptRow('1인당', perPerson.replaceFirst('1인 ', '')),
+                  ],
+                  if (scheduleLabel(_post.schedule).isNotEmpty) ...[
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildAcceptRow('이용일', scheduleLabel(_post.schedule)),
+                  ],
                 ],
               ),
             ),
@@ -1078,11 +1083,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.green.withAlpha(76))),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 14, color: AppColors.successGreen),
-                  SizedBox(width: 8),
-                  Expanded(child: Text('수락 시 사장님에게 예약 확정 알림이 전송됩니다.', style: TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600, height: 1.5))),
+                  const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.successGreen),
+                  const SizedBox(width: 8),
+                  // 수락하면 서버가 요청을 마감하고 예약을 만든다(QuoteService.acceptQuote) — 다른 제안은 더 고를 수 없게 된다는 걸 미리 알린다
+                  Expanded(child: Text(
+                    '수락하면 예약이 잡히고 요청은 마감돼요. 결제까지 마치면 예약이 끝나요.'
+                    '${_post.bids.length > 1 ? '\n다른 제안 ${_post.bids.length - 1}개는 더 이상 고를 수 없어요.' : ''}',
+                    style: const TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600, height: 1.5),
+                  )),
                 ],
               ),
             ),
