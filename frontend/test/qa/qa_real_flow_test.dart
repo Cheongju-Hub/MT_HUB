@@ -192,6 +192,7 @@ void main() {
       await settle(tester);
       await shot(tester, '03c_chat_list');
       expect(find.text('20명 펜션 찾아요'), findsOneWidget); // 목록에서도 어떤 요청인지 보인다
+      expect(find.text('보낸 견적 ₩600,000'), findsOneWidget); // 메시지가 없으면 "채팅방이 생성됐어요" 대신 왜 생긴 방인지
 
       await tab(tester, '마이');
       await settle(tester);

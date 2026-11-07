@@ -425,6 +425,16 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         _quoteDescription = mine['description'] as String?;
                       }
                     });
+                    // 채팅 목록도 고친 금액으로 — 안 그러면 목록으로 돌아갔을 때 옛 금액("보낸 견적 ₩…")이 남는다
+                    final i = kChatRooms.indexWhere((r) => r.id == widget.room.id);
+                    if (mine != null && i >= 0) {
+                      final old = kChatRooms[i];
+                      kChatRooms[i] = old.copyWith(
+                        quotePrice: _quotePrice,
+                        quoteDescription: _quoteDescription,
+                        lastMessage: old.lastMessage.startsWith('보낸 견적 ₩') ? '보낸 견적 $_quotePrice' : null,
+                      );
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                       content: Text('견적을 수정했어요'),
                       behavior: SnackBarBehavior.floating,

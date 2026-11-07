@@ -1595,7 +1595,12 @@ class ApiService {
       postTitle: m['postTitle'] as String?,
       hostName: otherName,
       hostType: '${_catEmoji(category)} ${_catLabel(category)}',
-      lastMessage: last != null ? last['content'] as String : '채팅방이 생성됐어요',
+      // 메시지가 아직 없으면 왜 생긴 방인지 — 제안 금액을 보여주면 손님이 목록에서 바로 비교할 수 있다
+      lastMessage: last != null
+          ? last['content'] as String
+          : matchedQuote?['price'] is int
+              ? (isHost ? '보낸 견적 ₩${_formatWon(matchedQuote!['price'] as int)}' : '제안 도착 ₩${_formatWon(matchedQuote!['price'] as int)}')
+              : '채팅방이 생성됐어요',
       time: last != null ? _relativeTime(last['createdAt'] as String) : _relativeTime(m['createdAt'] as String),
       color: style.$1,
       icon: style.$3,

@@ -424,7 +424,7 @@ class ChatRoom {
   );
 
   // ✅ lastMessage/time 갱신용 — ChatRoom이 불변이라 교체 방식으로 업데이트
-  ChatRoom copyWith({String? lastMessage, String? time, bool? isOnline, String? quoteStatus}) => ChatRoom(
+  ChatRoom copyWith({String? lastMessage, String? time, bool? isOnline, String? quoteStatus, String? quotePrice, String? quoteDescription}) => ChatRoom(
     id: id,
     hostName: hostName,
     hostType: hostType,
@@ -434,11 +434,11 @@ class ChatRoom {
     icon: icon,
     isOnline: isOnline ?? this.isOnline,
     isGuest: isGuest,
-    quotePrice: quotePrice,
+    quotePrice: quotePrice ?? this.quotePrice,
     quotePeriod: quotePeriod,
     quotePeople: quotePeople,
     quoteDeadline: quoteDeadline,
-    quoteDescription: quoteDescription,
+    quoteDescription: quoteDescription ?? this.quoteDescription,
     quoteId: quoteId,
     quoteStatus: quoteStatus ?? this.quoteStatus,
     postId: postId,
