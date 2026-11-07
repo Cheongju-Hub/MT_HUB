@@ -494,6 +494,29 @@ void main() {
   }, skip: skip);
 
   // 서버의 AI 픽 알림에는 이동 대상이 없다 — 누르면 아무 일도 없던 막다른 길 대신 맞는 요청 보드로
+  // 거절된 견적은 목록에서 빠지지만, 사장님에게 "견적 보내기"가 다시 나오면 안 된다(서버가 두 번째 견적을 거절)
+  testWidgets('사장님: 거절된 견적의 요청은 다시 견적 보내기가 아니라 거절됐다고 보인다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true)..markHostQuoteRejected();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('사장님 현황'), findsOneWidget);
+      await tab(tester, '탐색');
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      expect(find.text('내 서비스에 맞는 요청 0건'), findsOneWidget); // 거절당한 글은 "맞는 새 요청"으로 세지 않는다
+      await tapText(tester, '20명 펜션 찾아요');
+      await settle(tester);
+      await shot(tester, '11_rejected_quote_post');
+      expect(find.text('보낸 견적이 거절됐어요'), findsOneWidget);
+      expect(find.text('이 요청에 견적 보내기'), findsNothing);
+      expect(server.requests.where((r) => r == 'POST /quotes'), isEmpty);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 견적 수락 알림 → 마감된 요청 상세. 수락됐다는 사실과 다음 할 일(받은 예약)이 보여야 한다
   testWidgets('사장님: 견적 수락 알림 → 수락됐어요 → 받은 예약', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');

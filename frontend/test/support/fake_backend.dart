@@ -38,6 +38,12 @@ class FakeBackend {
     _post['status'] = 'CLOSED';
   }
 
+  /// 사장님이 보낸 견적을 손님이 거절한 상태로 시작한다 (글은 아직 모집 중)
+  void markHostQuoteRejected() {
+    _quoteSent = true;
+    _quote['status'] = 'REJECTED';
+  }
+
   String get _now => DateTime.now().toIso8601String().substring(0, 19);
   String _day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
 

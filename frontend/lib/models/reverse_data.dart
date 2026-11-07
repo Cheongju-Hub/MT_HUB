@@ -12,10 +12,14 @@ import 'user_session.dart';
 /// 요청이 새로 생기거나 제안이 도착할 때 올려서, 화면들이 다시 그려지게 하는 신호
 final postsRevision = ValueNotifier<int>(0);
 
-/// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것
+/// 내가(사장님으로) 보낸 견적이 손님에게 거절된 요청글 ID (ApiService가 견적 목록을 받을 때 채운다).
+/// 거절된 견적은 목록에서 빠지므로, 이게 없으면 요청 상세에 "견적 보내기"가 다시 나오고 "맞는 새 요청"으로도 다시 센다
+final myRejectedQuotePosts = <String>{};
+
+/// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것 (거절당한 글도 제외)
 bool matchesMyService(PostData p, Set<String> categories) {
   final me = UserSession.instance.userId;
-  return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me);
+  return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me) && !myRejectedQuotePosts.contains(p.id);
 }
 
 /// 지난 요청과 같은 조건으로 새 요청서를 열어 달라는 신호 — 어느 화면에서든 보내면 내비게이션이 연다

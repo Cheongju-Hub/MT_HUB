@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision;
+import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision, myRejectedQuotePosts;
 import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
@@ -720,6 +720,7 @@ class ApiService {
     if (isMockMode) return List<PostData>.unmodifiable(_mockPosts);
     // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음
     final list = await _request('GET', '/posts') as List<dynamic>;
+    myRejectedQuotePosts.clear(); // 전체 목록을 새로 받을 때 다시 채운다 (계정이 바뀌어도 남지 않게)
     return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));
   }
 
@@ -736,7 +737,12 @@ class ApiService {
     final bids = <BidItem>[];
     for (var i = 0; i < quotes.length; i++) {
       final qm = quotes[i] as Map<String, dynamic>;
-      if (qm['status'] == 'REJECTED') continue; // 거절한 견적은 다시 수락할 수 없다
+      if (qm['status'] == 'REJECTED') {
+        // 거절한 견적은 다시 수락할 수 없어 목록에서 뺀다. 다만 내가 보낸 견적이 거절됐다면 기억해 둔다 —
+        // 안 그러면 사장님 화면에 "견적 보내기"가 다시 나오는데 서버는 같은 글에 두 번째 견적을 받지 않는다
+        if (qm['hostId'] != null && qm['hostId'] == UserSession.instance.userId) myRejectedQuotePosts.add('$postId');
+        continue;
+      }
       bids.add(BidItem(
         id: '${qm['quoteId']}',
         hostId: qm['hostId'] as int?,

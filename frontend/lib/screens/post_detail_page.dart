@@ -503,6 +503,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             elevation: 0,
                           ),
                         )
+                      : !_isOwner && _myBid(post) == null && myRejectedQuotePosts.contains(post.id)
+                      // ── 내 견적이 거절된 글: 서버가 두 번째 견적을 받지 않으니 "견적 보내기"를 다시 보여주지 않는다 ──────
+                      ? Container(
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
+                          child: const Text('보낸 견적이 거절됐어요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                        )
                       : !post.isOpen || (!_isOwner && (daysLeftOf(post) ?? 0) < 0)
                       // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
                       ? Container(
