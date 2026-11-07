@@ -137,6 +137,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       return true;
     }
     if (_subPage == null) return false;
+    if (_subPage == 'hostServices') _fetchServiceCount(); // 서비스를 등록·삭제했을 수 있다
     setState(() => _subPage = null);
     return true;
   }
@@ -159,6 +160,16 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     _fetchReviews();
     _fetchMyPosts();
     _syncProfile();
+    _fetchServiceCount();
+  }
+
+  /// 등록한 서비스가 있으면 이름 옆 배지를 '사장님'으로. 실패하면 배지를 '손님'으로 둔다
+  int _myServiceCount = 0;
+  Future<void> _fetchServiceCount() async {
+    try {
+      final n = await ApiService.fetchMyServiceCount();
+      if (mounted) setState(() => _myServiceCount = n);
+    } catch (_) {}
   }
 
   /// 전화번호 등은 로그인 응답에 없어 서버에서 받아 둔다
@@ -422,7 +433,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (_subPage == 'editProfile') return _buildEditProfilePage(context);
     if (_subPage == 'changePw') return _buildChangePwPage(context);
     if (_subPage == 'alarmSettings') return _buildAlarmSettingsPage(context);
-    if (_subPage == 'hostServices') return HostServicesPage(onBack: () => setState(() => _subPage = null));
+    if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); setState(() => _subPage = null); });
     if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () => setState(() => _subPage = null));
     if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null));
     if (_subPage == 'hostReviews') return HostReviewsPage(onBack: () => setState(() => _subPage = null));
@@ -521,7 +532,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(20)),
-                                child: const Text('일반', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                child: Text(_myServiceCount > 0 ? '사장님' : '손님', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
                               ),
                             ],
                           ),
@@ -626,7 +637,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             icon: Icons.storefront_outlined,
             iconColor: AppColors.primary,
             children: [
-              _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', onTap: () => setState(() => _subPage = 'hostServices')),
+              _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', badge: _myServiceCount > 0 ? '$_myServiceCount' : null, onTap: () => setState(() => _subPage = 'hostServices')),
               _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
               _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
               _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),

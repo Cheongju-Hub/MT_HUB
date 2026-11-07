@@ -655,7 +655,7 @@ class _AiMatchPageState extends State<_AiMatchPage> {
           const Text('더 많은 응답을 받고 싶다면?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: _Ai.sub)),
           const SizedBox(height: 12),
           _YellowButton(
-            label: '견적 게시글도 등록할까요?',
+            label: '요청도 올려서 제안 더 받기',
             leading: Icons.auto_awesome,
             onTap: () => Navigator.of(context).pop(_category),
           ),

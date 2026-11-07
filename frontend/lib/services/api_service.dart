@@ -144,7 +144,7 @@ class ApiService {
     PostData(
       id: 'post-1', title: '단체 숙소 및 바비큐 제안 요청',
       cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
-      budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '일반',
+      budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '손님',
       detail: '11월 초 1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
       deadline: _demoDay(5), schedule: '${_demoDay(5)} — ${_demoDay(6)}',
       tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
@@ -156,7 +156,7 @@ class ApiService {
     PostData(
       id: 'post-2', title: '워크숍 전세버스 제안 받아요',
       cat: '전세버스', catEmoji: '🚌', loc: '충북 청주', count: '42명',
-      budget: '50만원', bidCount: 1, authorName: '이서연', authorBadge: '일반',
+      budget: '50만원', bidCount: 1, authorName: '이서연', authorBadge: '손님',
       detail: '청주에서 출발해 제천으로 왕복 이동할 전세버스를 찾고 있습니다.',
       deadline: _demoDay(10), schedule: _demoDay(10),
       tags: const ['워크숍', '왕복', '전세버스'], status: 'RECRUITING',
@@ -167,7 +167,7 @@ class ApiService {
     PostData(
       id: 'post-3', title: '동아리 행사 음식 케이터링 요청',
       cat: '식당', catEmoji: '🍽️', loc: '충북 청주', count: '60명',
-      budget: '100만원', bidCount: 0, authorName: '박지훈', authorBadge: '일반',
+      budget: '100만원', bidCount: 0, authorName: '박지훈', authorBadge: '손님',
       detail: '저녁 행사에 제공할 단체 식사와 간식 견적을 받고 싶습니다.',
       deadline: _demoDay(18), schedule: _demoDay(18),
       tags: const ['동아리', '단체 식사'], status: 'RECRUITING', bids: const [],
@@ -175,7 +175,7 @@ class ApiService {
     PostData(
       id: 'post-4', title: '신입생 워크숍 레크리에이션 진행자',
       cat: '워크숍', catEmoji: '🧩', loc: '충북 괴산', count: '55명',
-      budget: '30만원', bidCount: 0, authorName: '최유진', authorBadge: '일반',
+      budget: '30만원', bidCount: 0, authorName: '최유진', authorBadge: '손님',
       detail: '실내에서 진행할 수 있는 팀 빌딩 게임과 레크리에이션을 찾습니다.',
       deadline: _demoDay(23), schedule: _demoDay(23),
       tags: const ['워크숍', '팀 빌딩'], status: 'RECRUITING', bids: const [],
@@ -453,7 +453,7 @@ class ApiService {
       return PostData(
         id: 'demo-post-$n', title: d.title, cat: d.category, catEmoji: catMeta(d.category).emoji, loc: d.region,
         count: '${d.people}명', budget: '${d.budgetMan}만원', bidCount: d.bids.length,
-        authorName: mine ? _mockNames['demo@spacehub.local']! : d.author, authorBadge: '일반',
+        authorName: mine ? _mockNames['demo@spacehub.local']! : d.author, authorBadge: '손님',
         detail: d.detail, deadline: start, schedule: d.nights == 0 ? start : '$start — ${_demoDay(d.daysAhead + d.nights)}',
         tags: d.tags, status: 'RECRUITING', userId: mine ? 1 : 9000 + n,
         bids: [
@@ -610,7 +610,7 @@ class ApiService {
         NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 제안이 도착했어요!', body: '단체 숙소 요청에 제안이 도착했어요.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'post-1'),
         NotifItem(id: 'mock-notif-3', type: 'review', title: '새 리뷰가 달렸어요!', body: '가평 숲속 독채 펜션에 새 리뷰가 등록됐어요.', time: '1시간 전', isRead: false, kind: 'REVIEW_RECEIVED', targetType: 'SERVICE', targetId: 'svc-1'),
         NotifItem(id: 'mock-notif-4', type: 'quote', title: '예약이 취소됐어요', body: '예약 내역에서 환불 내용을 확인해 보세요.', time: '3시간 전', isRead: true, kind: 'RESERVATION_CANCELLED', targetType: 'RESERVATION', targetId: 'mock-res-1'),
-        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '방금', isRead: false),
+        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '어제', isRead: false),
       ];
     }
     final list = await _request('GET', '/notifications') as List<dynamic>;
@@ -777,7 +777,7 @@ class ApiService {
       budget: (budget != null && budget > 0) ? '${(budget / 10000).round()}만원' : '제한 없음',
       bidCount: bids.length,
       authorName: m['userName'] as String,
-      authorBadge: '일반',
+      authorBadge: '손님',
       detail: m['content'] as String? ?? '',
       deadline: startDate != null ? _formatIsoDate(startDate) : _formatDate(m['createdAt'] as String),
       schedule: (startDate != null && endDate != null) ? '${_formatIsoDate(startDate)} — ${_formatIsoDate(endDate)}' : null,
@@ -910,7 +910,7 @@ class ApiService {
       _mockSentQuotes.insert(0, {
         'quoteId': quoteId,
         'postId': postId,
-        'postTitle': i >= 0 ? _mockPosts[i].title : '게시글',
+        'postTitle': i >= 0 ? _mockPosts[i].title : '요청',
         'hostId': UserSession.instance.userId,
         'price': price,
         'description': description,
@@ -1115,6 +1115,13 @@ class ApiService {
   }
 
   /// 내가(호스트로서) 등록한 서비스 목록 — 실패 시 예외를 던져 호출부가 "없음"과 "로딩 실패"를 구분할 수 있게 함
+  /// 내 서비스 개수만 — 마이페이지 배지용이라 서비스별 추가 조회(_toServiceItem)를 하지 않는다
+  static Future<int> fetchMyServiceCount() async {
+    if (isMockMode) return (await fetchMyServices()).length;
+    final list = await _request('GET', '/services/me') as List<dynamic>;
+    return list.length;
+  }
+
   static Future<List<ServiceItem>> fetchMyServices() async {
     if (isMockMode) return _mockServices.take(2).toList(); // 데모 계정은 호스트 화면도 둘러볼 수 있게 서비스 2개를 가진 것으로
     final list = await _request('GET', '/services/me') as List<dynamic>;

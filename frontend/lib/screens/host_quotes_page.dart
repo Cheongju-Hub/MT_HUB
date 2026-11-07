@@ -91,7 +91,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
         SizedBox(height: 12),
         Center(child: Text('아직 보낸 견적이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
         SizedBox(height: 4),
-        Center(child: Text('게시글 상세에서 "이 요청에 견적 보내기"를 눌러보세요', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600))),
+        Center(child: Text('요청 보드에서 요청을 열고 "이 요청에 견적 보내기"를 눌러보세요', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600))),
       ],
     );
   }
@@ -109,7 +109,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
           Row(
             children: [
               Expanded(
-                child: Text(q['postTitle'] as String? ?? '게시글', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                child: Text(q['postTitle'] as String? ?? '요청', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

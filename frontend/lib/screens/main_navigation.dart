@@ -253,7 +253,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       budget: budgetWon > 0 ? '${budgetWon ~/ 10000}만원' : '제한 없음',
       bidCount: 0,
       authorName: UserSession.instance.name,
-      authorBadge: '일반',
+      authorBadge: '손님',
       detail: q['detail'] ?? '',
       deadline: DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
       schedule: q['schedule'],
