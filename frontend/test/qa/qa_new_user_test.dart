@@ -75,6 +75,7 @@ void main() {
     await shot(tester, '06_next_steps');
     expect(find.text('가격 옵션 추가하기'), findsOneWidget);
     expect(find.text('새봄 펜션'), findsWidgets); // 새 계정의 내 서비스 목록에 잡힌다
+    expect(find.textContaining('가격 옵션이 없어'), findsOneWidget); // 옵션이 왜 필요한지 카드에서 알려 준다
     expect(await tapText(tester, '맞는 손님 요청 보기'), isTrue);
     await settle(tester, const Duration(seconds: 2));
     await shot(tester, '07_host_board');

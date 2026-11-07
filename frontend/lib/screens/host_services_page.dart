@@ -292,7 +292,8 @@ class _HostServicesPageState extends State<HostServicesPage> {
             ),
             const SizedBox(height: 8),
             if (s.options.isEmpty)
-              const Text('등록된 옵션이 없어요', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600))
+              // 옵션이 없으면 손님 화면에 "가격 문의"로 보이고 바로 예약도 안 된다 — 사장님이 왜 추가해야 하는지 알게
+              const Text('가격 옵션이 없어 손님에게 "가격 문의"로 보이고 바로 예약을 받을 수 없어요. 옵션을 추가해 주세요', style: TextStyle(fontSize: 11, color: AppColors.orange, fontWeight: FontWeight.w700, height: 1.4))
             else
               ...s.options.map((o) => InkWell(
                 onTap: () => _showOptionForm(s, existing: o),
