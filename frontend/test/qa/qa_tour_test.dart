@@ -95,6 +95,9 @@ Future<void> runTour(WidgetTester tester) async {
     await shot(tester, '22_host_services');
     if (await tapText(tester, '가평 숲속 독채 펜션')) {
       await shot(tester, '25_host_service_detail');
+      expect(find.byTooltip('찜하기'), findsNothing); // 내 서비스는 찜하지 않는다
+      expect(find.byTooltip('찜 해제'), findsNothing);
+      expect(find.byTooltip('공유'), findsOneWidget);
       await back(tester);
     }
     await back(tester);

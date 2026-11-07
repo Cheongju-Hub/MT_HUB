@@ -446,6 +446,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               IconButton(
+                                tooltip: '뒤로',
                                 icon: Container(
                                   width: 36, height: 36,
                                   decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
@@ -455,7 +456,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                               ),
                               Row(
                                 children: [
-                                  IconButton(
+                                  // 내 서비스를 볼 때는 찜하지 않는다 (아래 찜·예약 버튼도 숨김)
+                                  if (!widget.isOwnerView) IconButton(
+                                    tooltip: _isWished ? '찜 해제' : '찜하기',
                                     icon: Container(
                                       width: 36, height: 36,
                                       decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
@@ -464,6 +467,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                                     onPressed: () => _toggleWish(),
                                   ),
                                   IconButton(
+                                    tooltip: '공유',
                                     icon: Container(
                                       width: 36, height: 36,
                                       decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(12)),
