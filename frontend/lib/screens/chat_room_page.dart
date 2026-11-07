@@ -5,6 +5,7 @@ import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
 import '../widgets/common.dart';
+import '../widgets/quote_sheet.dart';
 
 class ChatRoomPage extends StatefulWidget {
   final ChatRoom room;
@@ -25,7 +26,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   late final AppLifecycleListener _lifecycle;
   bool _isLoading = true;
   bool _loadFailed = false;
-  late String? _quoteStatus = widget.room.quoteStatus; // 수락·거절이 바로 보이도록 여기서 들고 있는다
+  late String? _quoteStatus = widget.room.quoteStatus;
+  late String? _quotePrice = widget.room.quotePrice; // 사장님이 고치면 바로 바뀐다
+  late String? _quoteDescription = widget.room.quoteDescription; // 수락·거절이 바로 보이도록 여기서 들고 있는다
 
   @override
   void initState() {
@@ -321,10 +324,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             const Text('견적서', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 14),
             _buildQuoteRow('서비스', widget.room.hostType),
-            _buildQuoteRow('견적 금액', widget.room.quotePrice ?? '-'),
+            _buildQuoteRow('견적 금액', _quotePrice ?? '-'),
             _buildQuoteRow('인원', widget.room.quotePeople ?? '-'),
             _buildQuoteRow('기간', widget.room.quotePeriod ?? '-'),
-            _buildQuoteRow('유효기간', widget.room.quoteDeadline != null ? '${widget.room.quoteDeadline}까지' : '-'),
+            if (widget.room.quoteDeadline != null) _buildQuoteRow('유효기간', '${widget.room.quoteDeadline}까지'),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -353,8 +356,39 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
                 ),
-              )
-            else
+              ),
+            // 사장님은 손님이 답하기 전까지 채팅에서 바로 견적을 고칠 수 있다
+            if (!widget.room.isGuest && _quoteStatus == 'PENDING' && widget.room.quoteId != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    final saved = await showQuoteSheet(context, quoteId: widget.room.quoteId,
+                        price: int.tryParse((_quotePrice ?? '').replaceAll(RegExp(r'[^\d]'), '')), description: _quoteDescription);
+                    if (!saved || !mounted) return;
+                    final quotes = await ApiService.fetchMyQuotes().catchError((_) => <Map<String, dynamic>>[]);
+                    final mine = quotes.where((q) => '${q['quoteId']}' == widget.room.quoteId).firstOrNull;
+                    if (!mounted) return;
+                    setState(() {
+                      if (mine != null) {
+                        _quotePrice = '₩${formatWon(mine['price'] as int)}';
+                        _quoteDescription = mine['description'] as String?;
+                      }
+                    });
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('견적을 수정했어요'),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: AppColors.successGreen,
+                    ));
+                  },
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), side: const BorderSide(color: AppColors.primary, width: 1.5), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  child: const Text('견적 수정', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
+            if (widget.room.isGuest)
               Row(
                 children: [
                   Expanded(

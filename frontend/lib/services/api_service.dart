@@ -1496,6 +1496,7 @@ class ApiService {
       quotePeriod: (startDate != null && endDate != null) ? '${_formatIsoDate(startDate)} — ${_formatIsoDate(endDate)}' : null,
       quotePeople: headcount != null ? '$headcount명' : null,
       quoteDeadline: null, // 백엔드에 견적 유효기간 개념 없음
+      quoteDescription: matchedQuote?['description'] as String?,
       quoteId: matchedQuote != null ? '${matchedQuote['quoteId']}' : null,
       quoteStatus: matchedQuote != null ? matchedQuote['status'] as String? : null,
     );

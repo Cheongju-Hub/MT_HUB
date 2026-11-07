@@ -176,6 +176,17 @@ void main() {
       await shot(tester, '03b_host_chat');
       expect(find.text('20명 펜션 찾아요'), findsOneWidget);
       expect(find.text('손님'), findsOneWidget);
+      // 채팅의 견적서에서도 수락 전이면 바로 고칠 수 있다
+      await tapText(tester, '확인', contains: false);
+      await settle(tester);
+      await shot(tester, '03b2_quote_sheet');
+      expect(find.text('유효기간'), findsNothing);
+      await tapText(tester, '견적 수정', contains: false);
+      await settle(tester);
+      await tester.enterText(find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).first, '600000');
+      await tapText(tester, '수정하기', contains: false);
+      await settle(tester, const Duration(seconds: 3));
+      expect(server.requests.where((r) => r == 'PATCH /quotes/200').length, 2);
       await tester.binding.handlePopRoute();
       await settle(tester);
       await shot(tester, '03c_chat_list');
@@ -186,7 +197,7 @@ void main() {
       await tapText(tester, '내가 보낸 견적');
       await settle(tester);
       await shot(tester, '04_sent_quotes');
-      expect(find.text('₩650,000'), findsOneWidget);
+      expect(find.text('₩600,000'), findsOneWidget); // 채팅에서 고친 금액이 보낸 견적에도 반영된다
       await tester.binding.handlePopRoute();
       await settle(tester);
 
@@ -377,6 +388,15 @@ void main() {
     await http.runWithClient(() async {
       await _login(tester);
       await tab(tester, '탐색');
+      await settle(tester);
+      // 단체 인원 조건: 최대 30명 서비스는 40명 이상에서 빠진다
+      await tapText(tester, '40명 이상');
+      await settle(tester);
+      expect(find.text('청주 숲속 펜션'), findsNothing);
+      await tapText(tester, '20명 이상');
+      await settle(tester);
+      expect(find.text('청주 숲속 펜션'), findsOneWidget);
+      await tapText(tester, '인원 무관');
       await settle(tester);
       await tester.tap(find.byIcon(Icons.favorite_border_rounded).first);
       await settle(tester);

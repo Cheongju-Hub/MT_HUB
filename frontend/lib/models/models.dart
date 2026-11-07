@@ -370,6 +370,7 @@ class ChatRoom {
   final String? quotePeriod;
   final String? quotePeople;
   final String? quoteDeadline;
+  final String? quoteDescription; // 사장님이 채팅에서 견적을 고칠 때 원래 설명을 채운다
   final String? quoteId;    // ✅ 실제 견적 수락/거절 API 호출용
   final String? quoteStatus; // PENDING/ACCEPTED/REJECTED
   final String? postId; // 같은 호스트와 글마다 방이 따로 있어 글로 구분한다
@@ -392,6 +393,7 @@ class ChatRoom {
     this.quotePeriod,
     this.quotePeople,
     this.quoteDeadline,
+    this.quoteDescription,
     this.quoteId,
     this.quoteStatus,
   });
@@ -431,6 +433,7 @@ class ChatRoom {
     quotePeriod: quotePeriod,
     quotePeople: quotePeople,
     quoteDeadline: quoteDeadline,
+    quoteDescription: quoteDescription,
     quoteId: quoteId,
     quoteStatus: quoteStatus ?? this.quoteStatus,
     postId: postId,

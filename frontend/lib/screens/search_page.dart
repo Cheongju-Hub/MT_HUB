@@ -56,6 +56,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   late final _svcCtrl = TextEditingController(text: widget.initialQuery);
   final _svcFocus = FocusNode();
   String _svcSort = '추천순';
+  int _minPeople = 0; // 단체 인원 조건 — 옵션 최대 수용 인원 기준
+  static const _peopleSteps = [0, 20, 40, 60];
   bool _loadingServices = false;
   bool _servicesFailed = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
@@ -167,6 +169,12 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     return words.every(hay.contains); // 여러 단어면 모두 포함
   }
 
+  bool _fitsPeople(ServiceItem s) {
+    if (_minPeople == 0) return true;
+    final most = s.options.isEmpty ? 0 : s.options.map((o) => o.capacity).reduce(math.max);
+    return most >= _minPeople;
+  }
+
   static double _rating(ServiceItem s) => double.tryParse(s.score) ?? 0;
   static int _reviews(ServiceItem s) => int.tryParse(s.reviewCount) ?? 0;
   static int _price(ServiceItem s) {
@@ -175,7 +183,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   List<ServiceItem> get _svcResults {
-    final list = kServices.where((s) => (_svcCat == '전체' || s.category == _svcCat) && _svcMatches(s)).toList();
+    final list = kServices.where((s) => (_svcCat == '전체' || s.category == _svcCat) && _svcMatches(s) && _fitsPeople(s)).toList();
     switch (_svcSort) {
       case '평점순':
         list.sort((a, b) => _rating(b).compareTo(_rating(a)));
@@ -376,6 +384,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       ],
       const SizedBox(height: 14),
       _CategoryChips(selected: _svcCat, onSelect: (c) => setState(() => _svcCat = c)),
+      _PeopleChips(steps: _peopleSteps, selected: _minPeople, onSelect: (n) => setState(() => _minPeople = n)),
       _ResultBar(
         label: searching ? '‘$_svcQuery’ 결과' : (_svcCat == '전체' ? '전체 서비스' : _svcCat),
         count: results.length,
@@ -1411,6 +1420,55 @@ class _HostMatchBanner extends StatelessWidget {
             Text(active ? '전체 보기' : '모아 보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? Colors.white : AppColors.primary)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 단체 인원 조건 — 이 인원을 받을 수 있는 곳만 본다
+class _PeopleChips extends StatelessWidget {
+  final List<int> steps;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  const _PeopleChips({required this.steps, required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.groups_rounded, size: 16, color: AppColors.mid),
+          const SizedBox(width: 6),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final n in steps)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: GestureDetector(
+                        onTap: () => onSelect(n),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: selected == n ? AppColors.dark : AppColors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: selected == n ? AppColors.dark : AppColors.border),
+                          ),
+                          child: Text(
+                            n == 0 ? '인원 무관' : '$n명 이상',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected == n ? Colors.white : AppColors.mid),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
