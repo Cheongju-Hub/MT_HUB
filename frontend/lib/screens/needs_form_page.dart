@@ -106,6 +106,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
       };
 
   late final List<NeedField> _fields = needSpec(widget.category);
+  late final Map<String, GlobalKey> _fieldKeys = {for (final f in _fields) f.key: GlobalKey()}; // 빠진 칸으로 스크롤할 때 쓴다
   final Map<String, dynamic> _v = {};
   final Map<String, TextEditingController> _tc = {};
   final _noteCtrl = TextEditingController();
@@ -343,16 +344,24 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
     return _budgetField.perPerson ? b * _people : b;
   }
 
+  /// 빠진 칸이 화면 밖에 있으면 안내만 떠서 손님이 직접 찾아야 했다 — 그 칸으로 스크롤한다
+  void _scrollToField(NeedField f) {
+    final ctx = _fieldKeys[f.key]?.currentContext;
+    if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300), alignment: 0.1);
+  }
+
   Future<void> _submit() async {
     if (_submitting) return;
     for (final f in _fields) {
       if (f.type == NeedType.date && _v[f.key] == null) {
         setState(() => _showValidation = true);
+        _scrollToField(f);
         _warn('${withObjectParticle(f.label)} 선택해주세요');
         return;
       }
       if (f.type == NeedType.text && _tc[f.key]!.text.trim().isEmpty) {
         setState(() => _showValidation = true);
+        _scrollToField(f);
         _warn('${withObjectParticle(f.label)} 입력해주세요');
         return;
       }
@@ -667,6 +676,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
           children: [
             Expanded(
               child: ListView(
+                // 요청서는 길지 않다 — 화면 밖 칸도 만들어 두어야 빠진 칸으로 스크롤할 수 있다
+                cacheExtent: 4000,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 children: [
                   Align(
@@ -694,7 +705,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                   const Text('조건을 고르면\n사장님들이 가격을 제안해요',
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.25, letterSpacing: -1)),
                   const SizedBox(height: 28),
-                  ..._fields.map(_buildField),
+                  ..._fields.map((f) => KeyedSubtree(key: _fieldKeys[f.key], child: _buildField(f))),
                   _section(
                     label: '추가로 전할 말',
                     hint: '선택',

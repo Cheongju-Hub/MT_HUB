@@ -42,6 +42,7 @@ void main() {
     // 아무것도 안 채우고 제출 → 무엇이 빠졌는지 알려줘야 한다
     await tapText(tester, '사장님들께 제안 요청하기');
     await shot(tester, '05_needs_form_empty_submit');
+    expect(find.text('날짜를 선택해주세요'), findsOneWidget); // 빠진 날짜 칸으로 스크롤돼 화면에 보인다
     writeQaReport();
   });
 
