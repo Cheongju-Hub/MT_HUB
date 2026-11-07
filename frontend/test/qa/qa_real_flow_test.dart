@@ -617,6 +617,16 @@ void main() {
       await shot(tester, '10_to_host_reservations');
       expect(find.text('받은 예약 요청'), findsWidgets);
       expect(server.requests, contains('GET /reservations/host/me'));
+      // 내가 보낸 견적에서도 수락됨 → 받은 예약으로 이어진다
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(await tapText(tester, '내가 보낸 견적'), isTrue);
+      await settle(tester);
+      await shot(tester, '10b_sent_quotes_accepted');
+      expect(find.text('수락됨'), findsOneWidget);
+      expect(await tapText(tester, '받은 예약 보기'), isTrue);
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('받은 예약 요청'), findsWidgets);
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

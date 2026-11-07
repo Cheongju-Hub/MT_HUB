@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart' show openMySubPage;
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 import '../widgets/quote_sheet.dart';
 import 'post_detail_page.dart';
 
 const _kStatusLabel = {
-  'PENDING': '대기중', 'ACCEPTED': '채택됨', 'REJECTED': '거절됨',
+  'PENDING': '답변 대기', 'ACCEPTED': '수락됨', 'REJECTED': '거절됨', // 앱 전체가 "수락"이라 "채택" 대신
 };
 const _kStatusColor = {
   'PENDING': AppColors.orange, 'ACCEPTED': AppColors.successGreen, 'REJECTED': AppColors.light,
@@ -178,6 +179,12 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
                     if (saved) await _load();
                   },
                   child: const Text('수정', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                ),
+              // 수락된 견적의 다음 할 일 — 받은 예약에서 결제·일정 확인
+              if (status == 'ACCEPTED')
+                TextButton(
+                  onPressed: () => openMySubPage.value = 'hostReservations',
+                  child: const Text('받은 예약 보기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
                 ),
               if (post != null)
                 TextButton(
