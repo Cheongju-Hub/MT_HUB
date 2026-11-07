@@ -58,11 +58,16 @@ Future<void> runTour(WidgetTester tester) async {
 
   await tab(tester, '채팅');
   await shot(tester, '15_chat');
-  // 빈 채팅 화면의 버튼이 조건 올리기(카테고리 선택)를 연다
-  await tapText(tester, '조건 올리고 제안 받기 →');
-  expect(find.text('파티룸'), findsWidgets);
-  await shot(tester, '15b_chat_to_request');
+  // 실서버처럼 제안을 보낸 사장님마다 방이 있다 (빈 채팅 화면은 qa_chat_empty_test)
+  expect(find.text('대청호스테이'), findsOneWidget);
+  expect(find.text('의림지황토'), findsOneWidget);
+  expect(await tapText(tester, '대청호스테이'), isTrue);
+  await shot(tester, '15b_chat_room_pending_quote');
+  expect(await tapText(tester, '확인', contains: false), isTrue); // "제안서가 도착했어요" 배너
+  await shot(tester, '15c_chat_quote_card');
+  expect(find.textContaining('950,000'), findsWidgets); // 수락 전 제안 금액
   await back(tester);
+  if (find.text('메시지를 입력하세요').evaluate().isNotEmpty) await back(tester);
 
   await tab(tester, '마이');
   await shot(tester, '16_my');

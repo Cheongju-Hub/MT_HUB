@@ -359,11 +359,21 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             const SizedBox(height: 20),
             Text(widget.room.isGuest ? '받은 제안' : '보낸 견적', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 14),
-            _buildQuoteRow('서비스', widget.room.hostType),
+            // 머리글에 사장님·카테고리가 이미 있어 "서비스" 칸은 두지 않는다(값이 카테고리라 이름과 맞지 않았다)
             _buildQuoteRow(widget.room.isGuest ? '제안 금액' : '견적 금액', _quotePrice ?? '-'),
             _buildQuoteRow('인원', widget.room.quotePeople ?? '-'),
             _buildQuoteRow('기간', widget.room.quotePeriod ?? '-'),
             if (widget.room.quoteDeadline != null) _buildQuoteRow('유효기간', '${widget.room.quoteDeadline}까지'),
+            // 사장님이 금액과 함께 보낸 설명 — 무엇이 포함된 가격인지
+            if ((_quoteDescription ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+                child: Text(_quoteDescription!.trim(), style: const TextStyle(fontSize: 13, color: AppColors.dark, height: 1.5)),
+              ),
+            ],
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),

@@ -832,12 +832,13 @@ class ApiService {
           'paymentStatus': 'PENDING',
           'hostId': 0,
         });
+        _mockChatRooms.removeWhere((r) => r.quoteId == quoteId); // 제안이 올 때 생긴 방을 수락한 방으로 바꾼다
         _mockChatRooms.insert(0, ChatRoom(
           id: 'mock-room-$quoteId',
           postId: post.id,
           postTitle: post.title,
           hostName: bid.hostName,
-          hostType: '사장님',
+          hostType: '${post.catEmoji} ${post.cat}', // 실서버 방과 같은 표기
           lastMessage: '제안을 수락하셨어요. 세부 일정을 조율해보세요!',
           time: '방금',
           color: bid.color,
@@ -846,6 +847,7 @@ class ApiService {
           quotePrice: bid.price,
           quotePeriod: start == end ? start.replaceAll('-', '.') : '${start.replaceAll('-', '.')} — ${end.replaceAll('-', '.')}',
           quotePeople: post.count,
+          quoteDescription: bid.message,
           quoteId: quoteId,
           quoteStatus: 'ACCEPTED',
         ));
@@ -1474,10 +1476,45 @@ class ApiService {
   }
 
   // ── 채팅 ──────────────────────────────────────
+  static bool _demoRoomsSeeded = false;
+
+  /// 실서버는 사장님이 견적을 보내면 채팅방이 생긴다(시드한 demo-guest-1도 방 2개).
+  /// Mock 데모 계정도 같은 모습이 되게, 내 요청에 온 제안마다 수락 전 방을 한 번 만들어 둔다.
+  static void _seedDemoQuoteRooms() {
+    if (_demoRoomsSeeded || UserSession.instance.email != 'demo@spacehub.local') return;
+    _demoRoomsSeeded = true;
+    for (final post in _mockPosts.where((p) => p.userId == 1 && p.isOpen)) {
+      for (final bid in post.bids.reversed) {
+        if (_mockChatRooms.any((r) => r.quoteId == bid.id)) continue;
+        _mockChatRooms.insert(0, ChatRoom(
+          id: 'mock-room-${bid.id}',
+          postId: post.id,
+          postTitle: post.title,
+          hostName: bid.hostName,
+          hostType: '${post.catEmoji} ${post.cat}', // 실서버 방과 같은 표기
+          lastMessage: bid.message,
+          time: bid.time,
+          color: bid.color,
+          icon: Icons.storefront_rounded,
+          isOnline: false,
+          quotePrice: bid.price,
+          quotePeriod: post.schedule,
+          quotePeople: post.count,
+          quoteDescription: bid.message,
+          quoteId: bid.id,
+          quoteStatus: 'PENDING',
+        ));
+      }
+    }
+  }
+
   /// 🔄 실제 채팅방은 견적 수락 시 자동 생성되는 구조라 여기서는 생성하지 않음.
   /// 이미 존재하는 채팅방 목록만 조회한다.
   static Future<List<ChatRoom>> fetchChatRooms() async {
-    if (isMockMode) return List<ChatRoom>.unmodifiable(_mockChatRooms);
+    if (isMockMode) {
+      _seedDemoQuoteRooms();
+      return List<ChatRoom>.unmodifiable(_mockChatRooms);
+    }
     final list = await _request('GET', '/chatrooms') as List<dynamic>;
     return await Future.wait(list.map((c) => _toChatRoom(c as Map<String, dynamic>)));
   }
