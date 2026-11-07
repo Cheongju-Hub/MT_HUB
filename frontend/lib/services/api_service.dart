@@ -146,7 +146,7 @@ class ApiService {
       cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
       budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '일반',
       detail: '11월 초 1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
-      deadline: '2026.11.03', schedule: '2026.11.03 — 2026.11.04',
+      deadline: _demoDay(5), schedule: '${_demoDay(5)} — ${_demoDay(6)}',
       tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
       bids: [
         BidItem(id: 'bid-1', hostName: '강릉 바다펜션', badge: '사장님', price: '₩1,200,000', message: '단체 숙박과 바비큐 포함 견적입니다.', time: '20분 전', color: AppColors.primary),
@@ -158,7 +158,7 @@ class ApiService {
       cat: '전세버스', catEmoji: '🚌', loc: '충북 청주', count: '42명',
       budget: '50만원', bidCount: 1, authorName: '이서연', authorBadge: '일반',
       detail: '청주에서 출발해 제천으로 왕복 이동할 전세버스를 찾고 있습니다.',
-      deadline: '2026.11.12', schedule: '2026.11.12 — 2026.11.12',
+      deadline: _demoDay(10), schedule: _demoDay(10),
       tags: const ['워크숍', '왕복', '전세버스'], status: 'RECRUITING',
       bids: [
         BidItem(id: 'bid-3', hostName: '청주관광버스', badge: '사장님', price: '₩420,000', message: '45인승 왕복 운행 가능합니다.', time: '방금', color: AppColors.blue),
@@ -169,7 +169,7 @@ class ApiService {
       cat: '식당', catEmoji: '🍽️', loc: '충북 청주', count: '60명',
       budget: '100만원', bidCount: 0, authorName: '박지훈', authorBadge: '일반',
       detail: '저녁 행사에 제공할 단체 식사와 간식 견적을 받고 싶습니다.',
-      deadline: '2026.11.20', schedule: '2026.11.20 — 2026.11.20',
+      deadline: _demoDay(18), schedule: _demoDay(18),
       tags: const ['동아리', '단체 식사'], status: 'RECRUITING', bids: const [],
     ),
     PostData(
@@ -177,7 +177,7 @@ class ApiService {
       cat: '워크숍', catEmoji: '🧩', loc: '충북 괴산', count: '55명',
       budget: '30만원', bidCount: 0, authorName: '최유진', authorBadge: '일반',
       detail: '실내에서 진행할 수 있는 팀 빌딩 게임과 레크리에이션을 찾습니다.',
-      deadline: '2026.11.25', schedule: '2026.11.25 — 2026.11.25',
+      deadline: _demoDay(23), schedule: _demoDay(23),
       tags: const ['워크숍', '팀 빌딩'], status: 'RECRUITING', bids: const [],
     ),
     ..._demoPostItems(),
@@ -448,11 +448,14 @@ class ApiService {
     return demoRequests.map((d) {
       n++;
       final start = _demoDay(d.daysAhead);
+      // 첫 요청은 Mock 데모 계정(userId 1)의 글 — 실서버 시연 계정(demo-guest-1)처럼 홈 "진행 중"에 제안이 온 요청이 보이게
+      final mine = n == 1;
       return PostData(
         id: 'demo-post-$n', title: d.title, cat: d.category, catEmoji: catMeta(d.category).emoji, loc: d.region,
-        count: '${d.people}명', budget: '${d.budgetMan}만원', bidCount: d.bids.length, authorName: d.author, authorBadge: '일반',
+        count: '${d.people}명', budget: '${d.budgetMan}만원', bidCount: d.bids.length,
+        authorName: mine ? _mockNames['demo@spacehub.local']! : d.author, authorBadge: '일반',
         detail: d.detail, deadline: start, schedule: d.nights == 0 ? start : '$start — ${_demoDay(d.daysAhead + d.nights)}',
-        tags: d.tags, status: 'RECRUITING', userId: 9000 + n,
+        tags: d.tags, status: 'RECRUITING', userId: mine ? 1 : 9000 + n,
         bids: [
           for (var i = 0; i < d.bids.length; i++)
             BidItem(

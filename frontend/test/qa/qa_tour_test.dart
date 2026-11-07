@@ -56,7 +56,7 @@ Future<void> runTour(WidgetTester tester) async {
   await shot(tester, '16_my');
   await scrollShot(tester, '17_my_scrolled');
 
-  for (final (menu, name) in [('예약 내역', '18_reservations'), ('찜 목록', '19_wishlist'), ('내 견적 요청', '20_my_quotes'), ('받은 예약 요청', '23_host_reservations'), ('내가 보낸 견적', '24_host_quotes')]) {
+  for (final (menu, name) in [('예약 내역', '18_reservations'), ('찜 목록', '19_wishlist'), ('내 요청', '20_my_quotes'), ('받은 예약 요청', '23_host_reservations'), ('내가 보낸 견적', '24_host_quotes')]) {
     await tab(tester, '마이');
     await scrollToTop(tester);
     if (await tapText(tester, menu)) {

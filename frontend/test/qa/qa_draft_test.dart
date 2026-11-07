@@ -9,9 +9,7 @@ import 'package:space_hub/services/api_service.dart';
 import 'qa_harness.dart';
 
 Future<void> _openPensionForm(WidgetTester tester) async {
-  await tapText(tester, '첫 조건 올리고 제안 받기');
-  await tapText(tester, '펜션', last: true);
-  await settle(tester);
+  await openRequestForm(tester, '펜션');
 }
 
 void main() {

@@ -60,7 +60,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  /// 사용자가 직접 넘기기 시작하면 자동 슬라이드는 멈춘다 — 버튼을 누른 직후 타이머까지 겹쳐 한 장을 건너뛰던 문제
+  void _stopAuto() {
+    _autoTimer?.cancel();
+    _autoTimer = null;
+  }
+
   void _goNext() async {
+    _stopAuto();
     if (_currentPage < _pages.length - 1) {
       _pageCtrl.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
     } else {
@@ -82,10 +89,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       backgroundColor: AppColors.bg,
       body: Stack(
         children: [
-          PageView(
-            controller: _pageCtrl,
-            onPageChanged: (i) => setState(() => _currentPage = i),
-            children: _pages,
+          NotificationListener<ScrollStartNotification>(
+            onNotification: (n) {
+              if (n.dragDetails != null) _stopAuto(); // 손가락으로 넘길 때만 (자동 슬라이드는 dragDetails 없음)
+              return false;
+            },
+            child: PageView(
+              controller: _pageCtrl,
+              onPageChanged: (i) => setState(() => _currentPage = i),
+              children: _pages,
+            ),
           ),
           // 하단 컨트롤
           Positioned(
@@ -98,10 +111,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(_pages.length, (i) => GestureDetector(
-                      onTap: () => _pageCtrl.animateToPage(i,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut,
-                      ),
+                      onTap: () {
+                        _stopAuto();
+                        _pageCtrl.animateToPage(i,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      },
                       child: AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       margin: const EdgeInsets.symmetric(horizontal: 4),

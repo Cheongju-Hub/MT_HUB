@@ -197,7 +197,7 @@ void main() {
         headcount: 10,
       );
       expect(id, isNotNull);
-      reservationId = id!;
+      reservationId = id;
 
       // 화면 금액이 달라도 서버가 확정한 금액을 돌려준다
       final prepare = await ApiService.preparePayment(
@@ -339,7 +339,7 @@ void main() {
       expect(toCancel, isNotNull);
 
       await asHost();
-      expect((await ApiService.fetchHostReservations()).map((r) => '${r['reservationId']}'), containsAll([toConfirm!, toCancel!]));
+      expect((await ApiService.fetchHostReservations()).map((r) => '${r['reservationId']}'), containsAll([toConfirm, toCancel]));
       expect(await ApiService.confirmReservation(toConfirm), isTrue);
 
       await asGuest();
@@ -373,7 +373,7 @@ void main() {
 
       final extra = await ApiService.addServiceOption(serviceId: restaurantId, name: '추가', description: '', price: 1000, capacity: 5);
       expect(extra, isNotNull);
-      expect(await ApiService.deleteServiceOption(serviceId: restaurantId, optionId: extra!), isTrue);
+      expect(await ApiService.deleteServiceOption(serviceId: restaurantId, optionId: extra), isTrue);
       expect(await ApiService.deleteService(restaurantId), isTrue);
       expect((await ApiService.fetchMyServices()).map((s) => s.id), isNot(contains(restaurantId)));
 

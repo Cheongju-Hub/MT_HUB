@@ -39,6 +39,7 @@ void main() {
     kPosts.insert(0, post);
     await tab(tester, '탐색');
     await tapText(tester, '요청 보드');
+    await tapText(tester, '다른 요청'); // 내 요청이 있으면 내 요청 탭부터 열린다
     await settle(tester);
     await tapText(tester, '뒤로가기 확인 글');
     await settle(tester);
@@ -55,6 +56,7 @@ void main() {
     await startLoggedIn(tester);
     await tab(tester, '탐색');
     await tapText(tester, '요청 보드');
+    await tapText(tester, '다른 요청'); // 내 요청이 있으면 내 요청 탭부터 열린다
     await settle(tester);
     await tapText(tester, '뒤로가기 확인 글');
     await settle(tester);

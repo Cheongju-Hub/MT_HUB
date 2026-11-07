@@ -201,14 +201,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                       ),
                                       onPressed: widget.onBack,
                                     ),
-                                    IconButton(
-                                      icon: Container(
-                                        width: 36, height: 36,
-                                        decoration: BoxDecoration(color: Colors.white.withAlpha(38), borderRadius: BorderRadius.circular(12)),
-                                        child: Icon(_isWished ? Icons.bookmark : Icons.bookmark_border, color: Colors.white, size: 20),
-                                      ),
-                                      onPressed: _toggleWish,
-                                    ),
+                                    // 찜은 하단 버튼 하나로 (위·아래 두 개가 같은 일을 했다)
                                   ],
                                 ),
                               ),
@@ -434,7 +427,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
               ),
               child: Row(
                 children: [
-                  GestureDetector(
+                  // 내 요청은 찜할 이유가 없다 (마이 > 내 요청에서 본다)
+                  if (!_isOwner) GestureDetector(
                     onTap: () => _toggleWish(),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
@@ -461,7 +455,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       ),
                     ),
                   ],
-                  const SizedBox(width: 10),
+                  if (!_isOwner) const SizedBox(width: 10),
                   Expanded(
                     child: post.isOpen && !_isOwner && _myBid(post) != null
                       // ── 내가 견적을 보낸 글: 수락 전까지 고칠 수 있다 ──────

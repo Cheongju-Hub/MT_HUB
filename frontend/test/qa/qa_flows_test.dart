@@ -35,9 +35,7 @@ void main() {
   testWidgets('흐름: 조건 올리기(요청서 작성)', (tester) async {
     setUpQaView(tester, folder: 'flow_request');
     await startLoggedIn(tester);
-    await tapText(tester, '첫 조건 올리고 제안 받기');
-    await shot(tester, '01_category_sheet');
-    await tapText(tester, '펜션', last: true);
+    await openRequestForm(tester, '펜션', sheetShot: '01_category_sheet');
     await shot(tester, '02_needs_form');
     await scrollShot(tester, '03_needs_form_scrolled');
     await scrollShot(tester, '04_needs_form_bottom', by: 1400);
@@ -108,7 +106,8 @@ void main() {
     await startLoggedIn(tester);
     await tab(tester, '탐색');
     await tapText(tester, '요청 보드');
-    await shot(tester, '01_board');
+    await shot(tester, '01_board'); // 내 요청이 있으면 내 요청 탭부터 열린다
+    await tapText(tester, '다른 요청');
     await scrollShot(tester, '02_board_scrolled');
     await scrollToTop(tester);
     if (await tapText(tester, '단체 숙소 및 바비큐 제안 요청')) {
@@ -126,12 +125,11 @@ void main() {
       await shot(tester, '01_edit_profile');
       await back(tester);
     }
+    // 설정 시트 (비밀번호 변경은 마이 메뉴로 옮겨 qa_account_flow_test에서 확인)
     if (await tapIcon(tester, Icons.settings_outlined)) {
       await shot(tester, '02_settings');
-      if (await tapText(tester, '비밀번호 변경')) {
-        await shot(tester, '03_change_pw');
-        await back(tester);
-      }
+      await tester.tapAt(const Offset(10, 10)); // 시트 바깥을 눌러 닫기
+      await settle(tester);
     }
     await tab(tester, '마이');
     if (await tapText(tester, '내 서비스 관리')) {

@@ -167,6 +167,16 @@ Future<void> tab(WidgetTester tester, String label) async {
   await settle(tester);
 }
 
+/// 요청서 열기 — 탐색 상단 "조건 올리기" → 카테고리 시트.
+/// 홈의 "첫 조건 올리고 제안 받기"는 내 요청이 없을 때만 보여서(데모 계정은 요청이 있다) 탐색 버튼을 쓴다.
+Future<void> openRequestForm(WidgetTester tester, String category, {String? sheetShot}) async {
+  await tab(tester, '탐색');
+  await tapText(tester, '조건 올리기');
+  if (sheetShot != null) await shot(tester, sheetShot);
+  await tapText(tester, category, last: true);
+  await settle(tester);
+}
+
 /// 화면 안의 첫 스크롤 영역을 밀어 아래쪽을 캡처
 Future<void> scrollShot(WidgetTester tester, String name, {double by = 700}) async {
   final s = find.byType(Scrollable);

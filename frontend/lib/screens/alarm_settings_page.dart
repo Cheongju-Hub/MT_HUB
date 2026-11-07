@@ -162,6 +162,8 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: _isSaving ? null : () async {
+                      // 저장 뒤 화면이 닫혀도 안내를 띄울 수 있게 미리 잡아 둔다
+                      final messenger = ScaffoldMessenger.of(context);
                       setState(() => _isSaving = true);
                       try {
                         await ApiService.saveNotiPrefs({
@@ -172,7 +174,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                       } catch (e) {
                         if (!mounted) return;
                         setState(() => _isSaving = false);
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        messenger.showSnackBar(SnackBar(
                           content: Text(ApiService.errorMessage(e, fallback: '알림 설정 저장에 실패했어요')),
                           behavior: SnackBarBehavior.floating,
                           backgroundColor: AppColors.orange,
@@ -182,7 +184,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                       }
                       if (!mounted) return;
                       widget.onBack();
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      messenger.showSnackBar(const SnackBar(
                         content: Text('알림 설정이 저장됐어요! 🔔'),
                         behavior: SnackBarBehavior.floating,
                         backgroundColor: AppColors.green,
