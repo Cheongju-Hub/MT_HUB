@@ -43,6 +43,18 @@ flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define-fro
 
 테스트는 `e2e-*@test.com` 계정과 데이터를 남겨요. 시연 데이터에 섞이지 않게 끝나면 `test/cleanup_e2e.sql`로 지워주세요(개발 DB 전용).
 
+### 2-1. 시연용 데모 데이터 넣기 (한 번만)
+
+시연 화면이 비어 보이지 않게 서비스 15개(옵션·리뷰 포함)와 요청 8개(사장님 제안 포함)를 넣어요. Mock 앱과 같은 내용이에요(`lib/services/demo_catalog.dart`).
+
+```powershell
+flutter test test/tools/seed_demo_data_test.dart --dart-define=SEED=true --dart-define-from-file=config/prod.json
+```
+
+- 계정은 `demo-*@spacehub.test`, 비밀번호 `spacehub2026`이라 시연 때 그대로 로그인할 수 있어요. 사장님 계정은 `demo-host-1@spacehub.test`부터예요.
+- 다시 실행해도 같은 서비스·요청은 건너뛰어요.
+- 리뷰는 예약과 결제를 거쳐 만들어요. 서버의 `PAYMENT_PROVIDER`가 `mock`일 때만 리뷰까지 들어가요.
+
 ### 3. 화면에서 직접 확인
 
 ```powershell

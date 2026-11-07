@@ -8,7 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFor;
+import '../models/reverse_data.dart' show PriceStats, statsFor, catMeta;
+import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
 
@@ -136,6 +137,7 @@ class ApiService {
         ServiceOptionData(id: 'opt-6', name: '파티룸 2시간 대관', price: 150000, capacity: 100),
       ],
     ),
+    ..._demoServiceItems(),
   ];
 
   static final List<PostData> _mockPosts = [
@@ -178,6 +180,7 @@ class ApiService {
       deadline: '2026.11.25', schedule: '2026.11.25 — 2026.11.25',
       tags: const ['워크숍', '팀 빌딩'], status: 'RECRUITING', bids: const [],
     ),
+    ..._demoPostItems(),
   ];
 
   /// ✅ 세션 만료(401) 감지 시 호출 — main.dart에서 로그인 화면 강제 이동 콜백을 등록
@@ -405,6 +408,61 @@ class ApiService {
   };
   static String _catLabel(String backend) => _catLabels[backend] ?? '기타';
   static String _catEmoji(String backend) => _catEmojis[backend] ?? '📋';
+
+  // ── 시연용 데모 데이터 (lib/services/demo_catalog.dart) → 화면 모델 ──
+  static String _demoDay(int offsetDays) {
+    final d = DateTime.now().add(Duration(days: offsetDays));
+    return '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+  }
+
+  static List<ServiceItem> _demoServiceItems() {
+    var n = 0;
+    return demoServices.map((d) {
+      n++;
+      final style = _categoryStyle(_categoryToBackend[d.category] ?? 'ETC');
+      final reviews = [
+        for (var i = 0; i < d.reviews.length; i++)
+          ReviewItem(id: 'demo-r-$n-$i', name: d.reviews[i].guest, date: _demoDay(-(i * 9 + 4)), rating: d.reviews[i].rating.toDouble(), comment: d.reviews[i].comment),
+      ];
+      final avg = reviews.isEmpty ? 0.0 : reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length;
+      final options = [
+        for (var i = 0; i < d.options.length; i++)
+          ServiceOptionData(
+            id: 'demo-opt-$n-$i', name: d.options[i].name, description: d.options[i].description, price: d.options[i].price,
+            capacity: d.options[i].capacity, baseCapacity: d.options[i].baseCapacity, amenities: d.options[i].amenities,
+          ),
+      ];
+      final minPrice = options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+      return ServiceItem(
+        id: 'demo-svc-$n', title: d.title, location: d.region, price: '₩${_formatWon(minPrice)}~',
+        score: avg.toStringAsFixed(1), reviewCount: '${reviews.length}', tag: '', tagColor: style.$1, cardColor: style.$2,
+        icon: style.$3, category: d.category, chips: d.highlights, hostName: d.host, hostBadge: '인증 사장님',
+        description: d.description, highlights: d.highlights, reviews: reviews, options: options,
+      );
+    }).toList();
+  }
+
+  static List<PostData> _demoPostItems() {
+    const colors = [AppColors.primary, AppColors.green, AppColors.orange, AppColors.blue];
+    var n = 0;
+    return demoRequests.map((d) {
+      n++;
+      final start = _demoDay(d.daysAhead);
+      return PostData(
+        id: 'demo-post-$n', title: d.title, cat: d.category, catEmoji: catMeta(d.category).emoji, loc: d.region,
+        count: '${d.people}명', budget: '${d.budgetMan}만원', bidCount: d.bids.length, authorName: d.author, authorBadge: '일반',
+        detail: d.detail, deadline: start, schedule: d.nights == 0 ? start : '$start — ${_demoDay(d.daysAhead + d.nights)}',
+        tags: d.tags, status: 'RECRUITING', userId: 9000 + n,
+        bids: [
+          for (var i = 0; i < d.bids.length; i++)
+            BidItem(
+              id: 'demo-bid-$n-$i', hostName: d.bids[i].host, badge: '사장님', price: '₩${_formatWon(d.bids[i].priceMan * 10000)}',
+              message: d.bids[i].message, time: '${i + 2}시간 전', color: colors[i % colors.length],
+            ),
+        ],
+      );
+    }).toList();
+  }
 
   static (Color, Color, IconData) _categoryStyle(String backend) {
     switch (backend) {
