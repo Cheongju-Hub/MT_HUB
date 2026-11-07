@@ -323,3 +323,10 @@ bool isMyPost(PostData p) {
   if (p.userId != null) return p.userId == me.userId; // ID가 있으면 ID로만 판단 (동명이인 구분)
   return me.name.isNotEmpty && p.authorName == me.name;
 }
+
+/// 요청 일정 표시 — 하루짜리('11.20 — 11.20')는 날짜 하나만
+String scheduleLabel(String? schedule) {
+  final s = schedule ?? '';
+  final dates = s.split(' — ');
+  return dates.length == 2 && dates[0] == dates[1] ? dates[0] : s;
+}

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../models/models.dart';
+import '../models/reverse_data.dart';
 import '../services/api_service.dart';
+import 'common.dart';
 
 /// 견적 작성·수정 시트 — [quoteId]가 있으면 수정, 없으면 [postId]에 새로 제출한다. 저장했으면 true
+/// [postId]를 주면(수정일 때도) 손님 요청의 인원·예산·일정을 함께 보여 주고, 금액을 예산과 비교해 준다.
 Future<bool> showQuoteSheet(BuildContext context, {String? postId, String? quoteId, int? price, String? description}) async {
   assert(postId != null || quoteId != null);
   final saved = await showModalBottomSheet<bool>(
@@ -33,15 +37,30 @@ class _QuoteSheetState extends State<_QuoteSheet> {
 
   bool get _editing => widget.quoteId != null;
 
+  /// 견적을 낼 손님 요청 (목록에 없으면 요약 없이 금액만 받는다)
+  late final PostData? _post = widget.postId == null ? null : kPosts.where((p) => p.id == widget.postId).firstOrNull;
+  int get _budget => _post == null ? 0 : parseWon(_post.budget);
+  int get _people => _post == null ? 0 : int.tryParse(_post.count.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+  int? get _priceValue => int.tryParse(_price.text.replaceAll(RegExp(r'[^\d]'), ''));
+
+  @override
+  void initState() {
+    super.initState();
+    _price.addListener(_refresh);
+  }
+
+  void _refresh() => setState(() {});
+
   @override
   void dispose() {
+    _price.removeListener(_refresh);
     _price.dispose();
     _description.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final price = int.tryParse(_price.text.replaceAll(RegExp(r'[^\d]'), ''));
+    final price = _priceValue;
     final description = _description.text.trim();
     if (price == null || price <= 0) {
       setState(() => _error = '견적 금액을 올바르게 입력해주세요');
@@ -68,6 +87,20 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     }
   }
 
+  void _setPrice(int v) {
+    // 만원 단위로 맞춰 손님이 읽기 쉽게
+    final rounded = (v / 10000).round() * 10000;
+    _price.text = '$rounded';
+    _price.selection = TextSelection.collapsed(offset: _price.text.length);
+  }
+
+  /// 빈 설명에 넣는 기본 문구 — 손님이 비교할 때 보는 항목(포함 내역·추가 요금)을 빠뜨리지 않게
+  void _fillTemplate() {
+    final people = _people > 0 ? '$_people명 기준 ' : '';
+    _description.text = '$people견적이에요.\n포함 내역: \n추가 요금: 없음\n문의는 채팅으로 편하게 주세요.';
+    _description.selection = TextSelection.collapsed(offset: _description.text.indexOf('포함 내역: ') + '포함 내역: '.length);
+  }
+
   InputDecoration _deco(String hint, {String? suffix, EdgeInsets? padding}) => InputDecoration(
     hintText: hint,
     suffixText: suffix,
@@ -77,8 +110,53 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     contentPadding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
   );
 
+  Widget _chip(String label, VoidCallback onTap) => ActionChip(
+    label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+    onPressed: onTap,
+    backgroundColor: AppColors.primary3,
+    side: BorderSide.none,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    visualDensity: VisualDensity.compact,
+  );
+
+  /// 손님이 올린 조건 한 줄 요약
+  Widget _postSummary(PostData p) {
+    final schedule = scheduleLabel(p.schedule);
+    final facts = [p.count, if (_budget > 0) '예산 ${p.budget}', schedule, p.loc].where((s) => s.isNotEmpty).join(' · ');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+          const SizedBox(height: 4),
+          Text(facts, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.4)),
+        ],
+      ),
+    );
+  }
+
+  /// 입력한 금액 풀이 — 콤마 금액, 1인당, 예산 대비
+  Widget? _priceHint() {
+    final v = _priceValue;
+    if (v == null || v <= 0) return null;
+    final parts = <InlineSpan>[TextSpan(text: '₩${formatWon(v)}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.dark))];
+    if (_people > 0) parts.add(TextSpan(text: ' · 1인 ${formatWon((v / _people).round())}원'));
+    if (_budget > 0) {
+      final diff = ((v - _budget) * 100 / _budget).round();
+      parts.add(TextSpan(
+        text: diff < 0 ? ' · 예산보다 ${-diff}% 낮아요' : diff == 0 ? ' · 예산에 딱 맞아요' : ' · 예산보다 $diff% 높아요',
+        style: TextStyle(fontWeight: FontWeight.w800, color: diff <= 0 ? AppColors.green : AppColors.orange),
+      ));
+    }
+    return Text.rich(TextSpan(children: parts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hint = _priceHint();
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -98,14 +176,43 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                 _editing ? '손님이 수락하기 전까지 고칠 수 있어요.' : '제출과 동시에 손님과의 채팅방이 열려요.',
                 style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
               ),
+              if (_post != null) ...[
+                const SizedBox(height: 14),
+                _postSummary(_post),
+              ],
               const SizedBox(height: 18),
               const Text('견적 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
               const SizedBox(height: 8),
               TextField(controller: _price, keyboardType: TextInputType.number, decoration: _deco('예: 350000', suffix: '원')),
+              if (hint != null) ...[
+                const SizedBox(height: 6),
+                hint,
+              ],
+              if (_budget > 0) ...[
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  _chip('예산 그대로', () => _setPrice(_budget)),
+                  _chip('예산 -5%', () => _setPrice((_budget * 0.95).round())),
+                  _chip('예산 -10%', () => _setPrice((_budget * 0.9).round())),
+                ]),
+              ],
               const SizedBox(height: 14),
-              const Text('견적 설명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
+              Row(
+                children: [
+                  const Expanded(child: Text('견적 설명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark))),
+                  if (_description.text.trim().isEmpty)
+                    GestureDetector(
+                      onTap: () => setState(_fillTemplate),
+                      child: const Text('기본 문구 넣기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                    ),
+                ],
+              ),
               const SizedBox(height: 8),
-              TextField(controller: _description, maxLines: 4, decoration: _deco('포함 내역, 일정, 특이사항 등을 적어주세요', padding: const EdgeInsets.all(14))),
+              TextField(
+                controller: _description, maxLines: 4,
+                onChanged: (_) => setState(() {}), // 비었을 때만 "기본 문구 넣기"를 보인다
+                decoration: _deco('포함 내역, 일정, 특이사항 등을 적어주세요', padding: const EdgeInsets.all(14)),
+              ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),

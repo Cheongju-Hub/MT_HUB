@@ -130,7 +130,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () async {
-                  final saved = await showQuoteSheet(context, quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);
+                  final saved = await showQuoteSheet(context, postId: q['postId']?.toString(), quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);
                   if (saved) await _load();
                 },
                 child: const Text('수정', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),

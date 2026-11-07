@@ -211,7 +211,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   const SizedBox(height: 36),
-                                  Text(post.catEmoji, style: const TextStyle(fontSize: 44)),
+                                  Icon(catMeta(post.cat).icon, size: 44, color: Colors.white),
                                   const SizedBox(height: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -325,7 +325,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             _buildCondRow(Icons.account_balance_wallet_outlined, '예산', post.budget),
                             if (post.schedule != null && post.schedule!.isNotEmpty) ...[
                               const Divider(height: 16, color: AppColors.border),
-                              _buildCondRow(Icons.calendar_today_rounded, '일정', post.schedule!),
+                              _buildCondRow(Icons.calendar_today_rounded, '일정', scheduleLabel(post.schedule)),
                             ],
                           ],
                         ),
@@ -870,7 +870,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _editMyQuote(BidItem bid) async {
-    final saved = await showQuoteSheet(context, quoteId: bid.id, price: parseWon(bid.price), description: bid.message);
+    final saved = await showQuoteSheet(context, postId: widget.post.id, quoteId: bid.id, price: parseWon(bid.price), description: bid.message);
     if (saved) await _afterQuoteSaved('견적을 수정했어요');
   }
 

@@ -96,6 +96,42 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     }
   }
 
+  /// 첫 메시지 고르기 — 무엇부터 물어볼지 막막하지 않게 역할별로 자주 하는 말을 보여 준다
+  Widget _emptyChat() {
+    final suggestions = widget.room.isGuest
+        ? const ['안녕하세요! 제안 잘 받았어요', '주차는 몇 대까지 가능한가요?', '인원이 조금 늘 수 있는데 괜찮을까요?', '입실·퇴실 시간이 궁금해요']
+        : const ['안녕하세요! 요청 보고 연락드려요', '원하시는 시간대가 있으신가요?', '추가로 필요하신 게 있으면 말씀해주세요', '견적 금액은 조정 가능해요'];
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('첫 메시지를 보내 일정을 조율해보세요', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8, runSpacing: 8,
+              children: [
+                for (final s in suggestions)
+                  ActionChip(
+                    label: Text(s, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                    backgroundColor: AppColors.surface,
+                    side: const BorderSide(color: AppColors.primary3, width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    onPressed: () {
+                      _controller.text = s;
+                      _sendMessage();
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _sendMessage() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
@@ -225,7 +261,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               : _loadFailed
               ? ErrorView(message: '메시지를 불러오지 못했어요', onRetry: _fetchMessages)
               : _messages.isEmpty
-              ? const Center(child: Text('첫 메시지를 보내 일정을 조율해보세요', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)))
+              ? _emptyChat()
               : ListView.builder(
               controller: _scrollController,
               physics: const BouncingScrollPhysics(),
@@ -365,7 +401,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 child: OutlinedButton(
                   onPressed: () async {
                     Navigator.pop(ctx);
-                    final saved = await showQuoteSheet(context, quoteId: widget.room.quoteId,
+                    final saved = await showQuoteSheet(context, postId: widget.room.postId, quoteId: widget.room.quoteId,
                         price: int.tryParse((_quotePrice ?? '').replaceAll(RegExp(r'[^\d]'), '')), description: _quoteDescription);
                     if (!saved || !mounted) return;
                     final quotes = await ApiService.fetchMyQuotes().catchError((_) => <Map<String, dynamic>>[]);

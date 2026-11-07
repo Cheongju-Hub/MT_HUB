@@ -1586,10 +1586,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                       itemCount: reservations.length,
                       itemBuilder: (ctx, i) {
                         final r = reservations[i];
-                        final color = (r['color'] is Color ? r['color'] : AppColors.primary) as Color;
-                        // ✅ cat 필드에서 이모지만 추출 ('🏠 숙소' → '🏠')
-                        final catRaw = r['cat'] as String? ?? '📋';
-                        final catEmoji = catRaw.split(' ').first;
+                        // 요청에서 나온 예약은 그 요청의 카테고리 아이콘, 즉시 예약은 달력 아이콘
+                        // (이모지는 웹에서 글꼴을 따로 받아야 해 오프라인 시연장에서 빈칸이 될 수 있다)
+                        final post = r['postId'] == null ? null : kPosts.where((p) => p.id == '${r['postId']}').firstOrNull;
+                        final meta = post == null ? null : catMeta(post.cat);
+                        final color = meta?.color ?? AppColors.primary;
+                        final icon = meta?.icon ?? Icons.event_available_rounded;
                         return Container(
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.all(16),
@@ -1606,7 +1608,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               Container(
                                 width: 48, height: 48,
                                 decoration: BoxDecoration(color: color.withAlpha(31), borderRadius: BorderRadius.circular(14)),
-                                child: Center(child: Text(catEmoji, style: const TextStyle(fontSize: 24))),
+                                child: Icon(icon, color: color, size: 24),
                               ),
                               const SizedBox(width: 12),
                               Expanded(

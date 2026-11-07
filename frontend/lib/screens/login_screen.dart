@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/auth_kit.dart';
@@ -338,7 +339,7 @@ class _StickerStage extends StatelessWidget {
                   alignment: s.$1,
                   child: Transform.translate(
                     offset: Offset(0, math.sin(t + s.$3) * 5),
-                    child: Transform.rotate(angle: s.$2, child: _Sticker(emoji: s.$4, label: s.$5, fg: s.$6, bg: s.$7)),
+                    child: Transform.rotate(angle: s.$2, child: _Sticker(label: s.$5, fg: s.$6, bg: s.$7)),
                   ),
                 ),
               Center(
@@ -356,11 +357,10 @@ class _StickerStage extends StatelessWidget {
 }
 
 class _Sticker extends StatelessWidget {
-  final String emoji;
   final String label;
   final Color fg;
   final Color bg;
-  const _Sticker({required this.emoji, required this.label, required this.fg, required this.bg});
+  const _Sticker({required this.label, required this.fg, required this.bg});
 
   @override
   Widget build(BuildContext context) {
@@ -372,7 +372,11 @@ class _Sticker extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: [BoxShadow(color: fg.withAlpha(40), blurRadius: 12, offset: const Offset(0, 5))],
       ),
-      child: Text('$emoji $label', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: fg)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(catMeta(label).icon, size: 16, color: fg), // 이모지 대신 아이콘 — 웹에서 이모지 글꼴 없이도 보이게
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: fg)),
+      ]),
     );
   }
 }

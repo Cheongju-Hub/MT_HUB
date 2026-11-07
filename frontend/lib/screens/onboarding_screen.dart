@@ -17,19 +17,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final _pages = const [
     _OnboardPage(
-      emoji: '📝',
+      icon: Icons.edit_note_rounded,
       title: '조건만 올리세요\n찾아다닐 필요 없어요',
       subtitle: '인원·날짜·예산만 적으면 끝\n펜션, 식당, 전세버스, 워크숍, 파티룸',
       gradient: [AppColors.primary, AppColors.purple2],
     ),
     _OnboardPage(
-      emoji: '💸',
+      icon: Icons.local_offer_rounded,
       title: '사장님이 먼저\n가격을 제안해요',
       subtitle: '여러 사장님이 내 조건에 맞춰\n가격을 불러줘요',
       gradient: [AppColors.primary, AppColors.purple2],
     ),
     _OnboardPage(
-      emoji: '🤝',
+      icon: Icons.handshake_rounded,
       title: '가장 좋은 제안만\n골라서 수락하세요',
       subtitle: '최저가부터 비교하고\n채팅으로 바로 조율해요',
       gradient: [AppColors.primary, AppColors.purple2],
@@ -171,9 +171,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _OnboardPage extends StatelessWidget {
-  final String emoji, title, subtitle;
+  final IconData icon;
+  final String title, subtitle;
   final List<Color> gradient;
-  const _OnboardPage({required this.emoji, required this.title, required this.subtitle, required this.gradient});
+  const _OnboardPage({required this.icon, required this.title, required this.subtitle, required this.gradient});
 
   @override
   Widget build(BuildContext context) {
@@ -190,7 +191,7 @@ class _OnboardPage extends StatelessWidget {
               Container(
                 width: 80, height: 80,
                 decoration: BoxDecoration(color: Colors.white.withAlpha(51), borderRadius: BorderRadius.circular(24)),
-                child: Center(child: Text(emoji, style: const TextStyle(fontSize: 40))),
+                child: Center(child: Icon(icon, size: 44, color: Colors.white)),
               ),
               const SizedBox(height: 32),
               Text(title, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.2, letterSpacing: -1)),
