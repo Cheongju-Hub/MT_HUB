@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/payment.dart';
-import 'package:space_hub/models/reverse_data.dart' show myRejectedQuotePosts;
+import 'package:space_hub/models/reverse_data.dart' show myRejectedQuotePosts, myRejectedHostIds;
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
 import 'package:space_hub/services/chat_socket_service.dart';
@@ -360,7 +360,15 @@ void main() {
       await asGuest();
       final bid = (await ApiService.fetchPosts()).firstWhere((p) => p.id == post.id).bids.first;
       await ApiService.rejectQuote(bid.id);
+      // 손님 쪽: 거절한 제안은 목록에서 빠지고, 그 사장님은 추천에서 뺄 근거가 남는다 (11/8, Q148·Q150)
+      final again = (await ApiService.fetchPosts()).firstWhere((p) => p.id == post.id);
+      expect(again.bids, isEmpty);
+      expect(myRejectedHostIds, contains(bid.hostId));
       await asHost();
+      // 거절 확인 창의 "사장님께 거절 알림이 가요"가 맞는지
+      final notifs = await ApiService.fetchNotifications();
+      expect(notifs.any((n) => n.kind == 'QUOTE_REJECTED' && n.body.contains('e2e 거절 요청')), isTrue,
+          reason: '사장님 알림: ${notifs.take(5).map((n) => '${n.kind} ${n.body}').join(' / ')}');
       final mine = await ApiService.fetchMyQuotes();
       expect(mine.firstWhere((q) => '${q['quoteId']}' == bid.id)['status'], 'REJECTED');
       // 사장님 화면이 "견적 보내기" 대신 "보낸 견적이 거절됐어요"를 보이는 근거 (11/8, qa_backlog Q117)
