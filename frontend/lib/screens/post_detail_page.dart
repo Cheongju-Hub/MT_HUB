@@ -638,7 +638,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
             children: [
               Text('최저 ${wonShort(low)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
               const Spacer(),
-              Text('내 예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+              // 사장님이 볼 때는 손님의 예산이다
+              Text('${_isOwner ? '내' : '손님'} 예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             ],
           ),
           const SizedBox(height: 10),
@@ -652,7 +653,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(saved > 0 ? '예산보다 $saved% 아낄 수 있어요' : '예산 수준의 제안이에요',
+          Text(saved > 0 ? (_isOwner ? '예산보다 $saved% 아낄 수 있어요' : '최저 제안이 예산보다 $saved% 낮아요') : '예산 수준의 제안이에요',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.successGreen : AppColors.mid)),
         ],
       ),

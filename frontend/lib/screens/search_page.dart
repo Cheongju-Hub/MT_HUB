@@ -1287,8 +1287,8 @@ class _Offers extends StatelessWidget {
                 ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light))
                 : const Icon(Icons.hourglass_empty_rounded, size: 14, color: AppColors.light),
             const SizedBox(width: 8),
-            Text(mine ? '사장님들이 제안을 준비하고 있어요' : '아직 도착한 제안이 없어요',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+            Expanded(child: Text(mine ? '사장님들이 제안을 준비하고 있어요' : '아직 제안이 없어요 · 첫 제안을 보내보세요',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid))),
           ],
         ),
       );

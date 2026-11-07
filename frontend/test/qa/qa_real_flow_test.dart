@@ -198,6 +198,15 @@ void main() {
       await settle(tester);
       await shot(tester, '04_sent_quotes');
       expect(find.text('₩600,000'), findsOneWidget); // 채팅에서 고친 금액이 보낸 견적에도 반영된다
+      expect(find.textContaining('20명 · 충북 청주'), findsOneWidget); // 어떤 모임인지 일정·인원·지역
+      expect(await tapText(tester, '요청 보기 ›'), isTrue);
+      await settle(tester);
+      await shot(tester, '04b_sent_quote_post');
+      expect(find.text('상세 내용'), findsOneWidget); // 요청 상세가 열린다
+      expect(find.textContaining('보낸 견적 ₩600,000'), findsOneWidget); // 채팅에서 고친 금액 (캐시에 옛 금액이 남지 않게)
+      expect(find.textContaining('손님 예산'), findsOneWidget); // 사장님 화면이라 "내 예산"이 아니다
+      await tester.binding.handlePopRoute();
+      await settle(tester);
       await tester.binding.handlePopRoute();
       await settle(tester);
 

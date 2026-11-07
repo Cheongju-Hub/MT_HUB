@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
 import '../widgets/quote_sheet.dart';
+import 'post_detail_page.dart';
 
 const _kStatusLabel = {
   'PENDING': '대기중', 'ACCEPTED': '채택됨', 'REJECTED': '거절됨',
@@ -13,7 +15,8 @@ const _kStatusColor = {
 
 class HostQuotesPage extends StatefulWidget {
   final VoidCallback onBack;
-  const HostQuotesPage({super.key, required this.onBack});
+  final void Function(String hostName, {String? postId})? onNavigateToChat; // 요청 상세에서 손님과 채팅
+  const HostQuotesPage({super.key, required this.onBack, this.onNavigateToChat});
   @override
   State<HostQuotesPage> createState() => _HostQuotesPageState();
 }
@@ -36,7 +39,37 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
       if (mounted) setState(() { _quotes = list; _loading = false; });
     } catch (_) {
       if (mounted) setState(() { _failed = true; _loading = false; });
+      return;
     }
+    await _ensurePosts();
+  }
+
+  /// 견적을 보낸 요청의 일정·인원을 보여주려고 요청글을 캐시에서 찾고, 없으면 한 번 받아온다
+  Future<void> _ensurePosts() async {
+    if (!_quotes.any((q) => _postOf(q) == null)) return;
+    try {
+      final fresh = await ApiService.fetchPosts();
+      if (fresh.isEmpty) return; // 빈 결과로 홈 목록을 지우지 않는다
+      kPosts
+        ..clear()
+        ..addAll(fresh);
+      if (mounted) setState(() {});
+    } catch (_) {} // 요청 정보가 없어도 견적 카드는 보인다
+  }
+
+  PostData? _postOf(Map<String, dynamic> q) => kPosts.where((p) => p.id == '${q['postId']}').firstOrNull;
+
+  void _openPost(PostData post) {
+    final toChat = widget.onNavigateToChat;
+    Navigator.of(context).push(SlideRoute(page: PostDetailPage(
+      post: post,
+      onBack: () => Navigator.of(context).pop(),
+      onNavigateToQuote: () => Navigator.of(context).pop(),
+      onNavigateToChat: toChat == null ? null : (name, {postId}) {
+        Navigator.of(context).pop();
+        toChat(name, postId: postId);
+      },
+    ))).then((_) { if (mounted) _load(); }); // 상세에서 견적을 고쳤을 수 있다
   }
 
 
@@ -99,7 +132,13 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
   Widget _buildCard(Map<String, dynamic> q) {
     final status = q['status'] as String? ?? 'PENDING';
     final statusColor = _kStatusColor[status] ?? AppColors.mid;
-    return Container(
+    final post = _postOf(q);
+    // 요청의 일정·인원·지역 — 어떤 모임에 보낸 견적인지 한눈에
+    final summary = post == null ? '' : [post.schedule, post.count, post.loc].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: post == null ? null : () => _openPost(post),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border, width: 1.5)),
@@ -118,26 +157,38 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
               ),
             ],
           ),
+          if (summary.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          ],
           const SizedBox(height: 10),
           Text('₩${formatWon(q['price'] as int? ?? 0)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
           if ((q['description'] as String? ?? '').isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(q['description'] as String, style: const TextStyle(fontSize: 12, color: AppColors.mid, height: 1.5)),
           ],
-          // 게스트가 답하기 전까지 고칠 수 있다
-          if (status == 'PENDING')
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () async {
-                  final saved = await showQuoteSheet(context, postId: q['postId']?.toString(), quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);
-                  if (saved) await _load();
-                },
-                child: const Text('수정', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
-              ),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              // 게스트가 답하기 전까지 고칠 수 있다
+              if (status == 'PENDING')
+                TextButton(
+                  onPressed: () async {
+                    final saved = await showQuoteSheet(context, postId: q['postId']?.toString(), quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);
+                    if (saved) await _load();
+                  },
+                  child: const Text('수정', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                ),
+              if (post != null)
+                TextButton(
+                  onPressed: () => _openPost(post),
+                  child: const Text('요청 보기 ›', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
+                ),
+            ],
+          ),
         ],
       ),
+    ),
     );
   }
 }

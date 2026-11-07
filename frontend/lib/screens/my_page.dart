@@ -435,7 +435,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (_subPage == 'alarmSettings') return _buildAlarmSettingsPage(context);
     if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); setState(() => _subPage = null); });
     if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () => setState(() => _subPage = null));
-    if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null));
+    if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null), onNavigateToChat: widget.onNavigateToChat);
     if (_subPage == 'hostReviews') return HostReviewsPage(onBack: () => setState(() => _subPage = null));
 
     return Scaffold(

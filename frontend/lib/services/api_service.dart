@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta;
+import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision;
 import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
@@ -901,18 +901,28 @@ class ApiService {
       final q = _mockSentQuotes.firstWhere((e) => e['quoteId'] == quoteId, orElse: () => throw ApiException('견적을 찾을 수 없습니다.'));
       q['price'] = price;
       q['description'] = description;
-      final i = _mockPosts.indexWhere((p) => p.id == q['postId']);
-      if (i >= 0) {
-        _mockPosts[i] = _mockPosts[i].copyWith(bids: [
-          for (final b in _mockPosts[i].bids)
-            b.id == quoteId
-                ? BidItem(id: b.id, hostId: b.hostId, hostName: b.hostName, badge: b.badge, price: '₩${_formatWon(price)}', message: description, time: b.time, color: b.color)
-                : b,
-        ]);
-      }
-      return;
+      _patchBid(_mockPosts, quoteId, price, description);
+    } else {
+      await _request('PATCH', '/quotes/$quoteId', body: {'price': price, 'description': description});
     }
-    await _request('PATCH', '/quotes/$quoteId', body: {'price': price, 'description': description});
+    // 화면이 쓰는 요청글 캐시도 고친다 — 안 고치면 요청 상세에 고치기 전 금액이 남는다
+    if (_patchBid(kPosts, quoteId, price, description)) postsRevision.value++;
+  }
+
+  /// 목록에서 그 견적이 들어 있는 요청글의 금액·설명을 바꾼다. 바꾼 글이 있으면 true
+  static bool _patchBid(List<PostData> posts, String quoteId, int price, String description) {
+    var changed = false;
+    for (var i = 0; i < posts.length; i++) {
+      if (!posts[i].bids.any((b) => b.id == quoteId)) continue;
+      posts[i] = posts[i].copyWith(bids: [
+        for (final b in posts[i].bids)
+          b.id == quoteId
+              ? BidItem(id: b.id, hostId: b.hostId, hostName: b.hostName, badge: b.badge, price: '₩${_formatWon(price)}', message: description, time: b.time, color: b.color)
+              : b,
+      ]);
+      changed = true;
+    }
+    return changed;
   }
 
   /// 내가(호스트로서) 제출한 견적 목록
