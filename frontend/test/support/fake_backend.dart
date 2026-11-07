@@ -188,6 +188,8 @@ class FakeBackend {
       case 'GET /notifications':
         return _ok([
           {'notificationId': 1, 'type': 'QUOTE_RECEIVED', 'message': '새 견적이 도착했습니다.', 'isRead': false, 'createdAt': _now, 'targetType': 'POST', 'targetId': 100},
+          // 서버의 AI 픽 알림은 이동 대상이 없다 (AiPickService.notifyHosts)
+          if (asHost) {'notificationId': 2, 'type': 'AI_PICK_REQUEST', 'message': "'청주 숲속 펜션' 서비스에 AI 픽 요청이 도착했어요.", 'isRead': false, 'createdAt': _now, 'targetType': null, 'targetId': null},
         ]);
       case 'GET /chatrooms':
         return _ok(!asHost || _quoteSent ? [_room] : <dynamic>[]);

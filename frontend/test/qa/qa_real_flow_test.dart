@@ -484,6 +484,26 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 서버의 AI 픽 알림에는 이동 대상이 없다 — 누르면 아무 일도 없던 막다른 길 대신 맞는 요청 보드로
+  testWidgets('사장님: AI 픽 알림을 누르면 내 서비스에 맞는 요청 보드로 간다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true);
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      expect(await tapIcon(tester, Icons.notifications_none_rounded) || await tapIcon(tester, Icons.notifications_rounded), isTrue);
+      await settle(tester);
+      await shot(tester, '07_host_notifs');
+      expect(await tapText(tester, '기다려요'), isTrue); // "손님이 ○○님을 기다려요!"
+      await settle(tester);
+      await shot(tester, '08_aipick_notif_to_board');
+      expect(find.text('전체 보기'), findsOneWidget); // 내 서비스에 맞는 요청 모아 보기
+      expect(find.text('20명 펜션 찾아요'), findsOneWidget);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('틀린 비밀번호는 서버 안내를 보여주고 로그인하지 않는다', (tester) async {
     setUpQaView(tester, folder: 'real_flow');
     final server = FakeBackend();

@@ -247,7 +247,7 @@ void _markAllRead() {
           widget.onUnreadChanged?.call(remaining);
         });
         ApiService.markNotifRead(notif.id); // 🔄 PATCH /notifications/:id/read
-        if (notif.targetId != null) widget.onOpenTarget?.call(notif);
+        if (notif.canOpen) widget.onOpenTarget?.call(notif);
       },
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
@@ -295,7 +295,7 @@ void _markAllRead() {
                 decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
               ),
             // 눌러서 이동할 곳이 있는 알림
-            if (notif.targetId != null)
+            if (notif.canOpen)
               const Padding(
                 padding: EdgeInsets.only(left: 4, top: 12),
                 child: Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),

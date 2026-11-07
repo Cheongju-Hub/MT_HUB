@@ -117,6 +117,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // true를 돌려주면 탭이 바뀐 것(채팅·마이) — 알림 목록은 닫아도 된다
   Future<bool> _openNotifTarget(NotifItem n) async {
     final id = n.targetId;
+    // AI 픽·관심 알림은 서버가 이동 대상을 주지 않는다(backend_todo). "매칭을 시작해보세요"를 눌렀는데
+    // 아무 일도 없으면 사장님이 할 일이 없으니, 내 서비스에 맞는 요청 보드로 보낸다
+    if (id == null && (n.kind == 'AI_PICK_REQUEST' || n.kind == 'HOST_INTEREST_RECEIVED')) {
+      _onTabTapped(1);
+      _searchPageKey.currentState?.updateCategory('전체', mode: 'posts', hostMatch: true);
+      return true;
+    }
     if (id == null) return false;
     try {
       switch (n.targetType) {
@@ -371,7 +378,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: n.body,
       onTap: () {
         ApiService.markNotifRead(n.id);
-        _openNotifTarget(n).then((moved) { if (!moved && n.targetId == null) _onTabTapped(0); }); // 이동 대상이 없으면 홈(종 아이콘)으로
+        _openNotifTarget(n).then((moved) { if (!moved && !n.canOpen) _onTabTapped(0); }); // 이동 대상이 없으면 홈(종 아이콘)으로
       },
     );
   }

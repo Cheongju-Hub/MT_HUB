@@ -42,6 +42,9 @@ class NotifItem {
   final String? targetId;
   const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead, this.kind = '', this.targetType, this.targetId});
 
+  /// 누르면 이동할 곳이 있는지 — AI 픽·관심 알림은 대상이 없어도 요청 보드로 보낸다(main_navigation)
+  bool get canOpen => targetId != null || kind == 'AI_PICK_REQUEST' || kind == 'HOST_INTEREST_RECEIVED';
+
   factory NotifItem.fromJson(Map<String, dynamic> j) => NotifItem(
     id: j['id'] as String,
     type: j['type'] as String,
