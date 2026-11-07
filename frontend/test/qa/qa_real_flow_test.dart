@@ -471,6 +471,26 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 사장님이기도 한 사람이 AI 픽을 쓰면 서버 결과에 자기 서비스가 섞여 온다 — 화면에서 뺀다
+  testWidgets('사장님이 AI 픽을 하면 자기 서비스는 결과에 없다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true); // 서버 매칭 결과는 이 사장님의 서비스(청주 숲속 펜션) 하나
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, 'AI픽');
+      await typeInto(tester, '청주에서 20명 펜션');
+      await settle(tester);
+      await tapText(tester, 'AI 매칭 시작하기');
+      await settle(tester, const Duration(seconds: 4));
+      await shot(tester, '14_aipick_own_excluded');
+      expect(server.requests, contains('POST /ai-pick/matches'));
+      expect(find.text('청주 숲속 펜션'), findsNothing);
+      expect(find.text('조건에 맞는 곳을 못 찾았어요'), findsOneWidget);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('AI 픽 매칭 → 사장님에게 알림 보내기', (tester) async {
     setUpQaView(tester, folder: 'real_flow_more');
     final server = FakeBackend();

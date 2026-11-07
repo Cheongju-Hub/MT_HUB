@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/user_session.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 
@@ -516,7 +517,10 @@ class _AiMatchPageState extends State<_AiMatchPage> {
         Future.delayed(const Duration(milliseconds: 1400)),
       ]);
       if (!mounted) return;
-      final list = (results[0] as List<AiMatchItem>?) ?? _localMatches(widget.text, widget.parsed);
+      // 사장님이기도 한 손님에게 자기 서비스를 매칭하지 않는다 (서버는 알림 보낼 때만 뺀다)
+      final me = UserSession.instance.userId;
+      final mine = {for (final s in kServices) if (me != null && s.hostId == me) s.id};
+      final list = ((results[0] as List<AiMatchItem>?) ?? _localMatches(widget.text, widget.parsed)).where((m) => !mine.contains(m.serviceId)).toList();
       setState(() {
         _matches = list;
         _selected
