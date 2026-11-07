@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/payment.dart';
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
