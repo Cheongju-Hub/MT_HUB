@@ -44,7 +44,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   int get _amount => widget.order.amount;
   bool get _allAgreed => _agreed.every((a) => a);
-  bool get _canPay => _method != null && _allAgreed && (_method != PayMethod.card || _cardCompany != null);
+  /// 실제 결제는 토스 결제창에서 카드사·할부를 고른다. Mock 모드에만 앱 안에 선택지가 있다
+  bool get _choosesCardInApp => ApiService.isMockMode;
+  bool get _canPay => _method != null && _allAgreed && (_method != PayMethod.card || !_choosesCardInApp || _cardCompany != null);
 
   @override
   void initState() {
@@ -257,7 +259,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           child: _method == PayMethod.card
-              ? _buildCardOptions()
+              ? (_choosesCardInApp ? _buildCardOptions() : _hint('결제창에서 카드사와 할부를 선택해요'))
               : _method == PayMethod.transfer
                   ? _hint('결제창에서 은행을 선택하고 본인 계좌로 이체해요')
                   : _method == PayMethod.mobile
@@ -450,7 +452,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     String? why;
     if (_method == null) {
       why = '결제 수단을 선택해주세요';
-    } else if (_method == PayMethod.card && _cardCompany == null) {
+    } else if (_method == PayMethod.card && _choosesCardInApp && _cardCompany == null) {
       why = '카드사를 선택해주세요';
     } else if (!_allAgreed) {
       why = '약관에 동의해주세요';

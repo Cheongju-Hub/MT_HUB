@@ -141,7 +141,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       backgroundColor: AppColors.bg,
       resizeToAvoidBottomInset: true,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(58),
+        preferredSize: Size.fromHeight(MediaQuery.textScalerOf(context).scale(58)), // 큰 글씨에서 잘리지 않게
         child: Container(
           decoration: const BoxDecoration(color: AppColors.surface, border: Border(bottom: BorderSide(color: AppColors.border))),
           child: SafeArea(

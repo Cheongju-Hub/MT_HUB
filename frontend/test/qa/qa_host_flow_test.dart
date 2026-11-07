@@ -33,6 +33,7 @@ Future<void> _openBoard(WidgetTester tester, String title) async {
 
 void main() {
   setUpAll(loadQaFonts);
+  tearDownAll(writeQaReport);
 
   testWidgets('호스트: 남의 요청에 견적을 보내면 다시 보낼 수 없고 보낸 견적에 남는다', (tester) async {
     setUpQaView(tester, folder: 'host_flow');

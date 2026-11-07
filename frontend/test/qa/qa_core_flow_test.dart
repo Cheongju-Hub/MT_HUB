@@ -40,6 +40,7 @@ void main() {
     await tapText(tester, '요청 수정');
     await shot(tester, '03_edit_sheet');
     await tester.enterText(find.byType(TextField).first, '25명 펜션 찾아요');
+    await settle(tester); // 포커스 이동 스크롤이 끝난 뒤 누른다
     await tapText(tester, '저장하기');
     await settle(tester);
     await shot(tester, '04_after_edit');

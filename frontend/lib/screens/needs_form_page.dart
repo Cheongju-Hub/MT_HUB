@@ -10,10 +10,12 @@ import '../services/api_service.dart';
 Future<String?> showCategoryPickerSheet(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -33,6 +35,7 @@ Future<String?> showCategoryPickerSheet(BuildContext context) {
             ...kCategories.map((c) => _CatPickRow(meta: c, onTap: () => Navigator.pop(ctx, c.name))),
           ],
         ),
+      ),
       ),
     ),
   );

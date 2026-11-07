@@ -755,7 +755,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                                 children: [
                                   Text(avg.toStringAsFixed(1), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1)),
                                   const SizedBox(height: 4),
-                                  Row(children: List.generate(5, (i) => Icon(i < avg.round() ? Icons.star_rounded : Icons.star_border_rounded, size: 14, color: AppColors.yellow))),
+                                  Row(children: List.generate(5, (i) => Icon(i < avg.floor() ? Icons.star_rounded : (i < avg ? Icons.star_half_rounded : Icons.star_border_rounded), size: 14, color: AppColors.yellow))),
                                   const SizedBox(height: 2),
                                   Text('${item.reviews.length}개', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
                                 ],

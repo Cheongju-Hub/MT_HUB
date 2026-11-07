@@ -954,20 +954,23 @@ class _YellowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    final fg = enabled ? _Ai.btnText : _Ai.sub; // 비활성은 흐린 노랑 대신 유리 배경으로 또렷하게 구분
     return GestureDetector(
       onTap: onTap,
       child: AnimatedOpacity(
         duration: const Duration(milliseconds: 150),
-        opacity: enabled ? 1 : 0.45,
+        opacity: 1,
         child: Container(
           width: double.infinity,
           height: 56,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: !enabled ? null : const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [_Ai.yellowTop, _Ai.yellowBottom],
             ),
+            color: enabled ? null : _Ai.glass,
+            border: enabled ? null : Border.all(color: _Ai.glassBorder),
             borderRadius: BorderRadius.circular(28),
             boxShadow: enabled
                 ? const [BoxShadow(color: Color(0x55F5A623), blurRadius: 18, offset: Offset(0, 6))]
@@ -977,18 +980,18 @@ class _YellowButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (leading != null) ...[
-                Icon(leading, size: 18, color: _Ai.btnText),
+                Icon(leading, size: 18, color: fg),
                 const SizedBox(width: 8),
               ],
               Flexible(
                 child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _Ai.btnText)),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: fg)),
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 8),
-                Icon(trailing, size: 18, color: _Ai.btnText),
+                Icon(trailing, size: 18, color: fg),
               ],
             ],
           ),

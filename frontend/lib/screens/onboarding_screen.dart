@@ -108,7 +108,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       width: _currentPage == i ? 24 : 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: _currentPage == i ? AppColors.primary : AppColors.border,
+                        color: _currentPage == i ? Colors.white : Colors.white.withAlpha(90),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       ), // AnimatedContainer
@@ -119,6 +119,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ElevatedButton(
                     onPressed: _goNext,
                     style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white, // 파란 배경에서 버튼이 또렷하게
+                      foregroundColor: AppColors.primary,
                       minimumSize: const Size.fromHeight(54),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
@@ -139,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           MaterialPageRoute(builder: (_) => const LoginScreen()),
                         );
                       },
-                      child: const Text('건너뛰기', style: TextStyle(color: AppColors.light, fontWeight: FontWeight.w600)),
+                      child: Text('건너뛰기', style: TextStyle(color: Colors.white.withAlpha(217), fontWeight: FontWeight.w600)),
                     ),
                 ],
               ),

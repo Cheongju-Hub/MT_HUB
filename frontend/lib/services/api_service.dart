@@ -1693,7 +1693,8 @@ class ApiService {
   static Future<PostEditData> fetchPostForEdit(String postId) async {
     if (isMockMode) {
       final p = _mockPosts.firstWhere((e) => e.id == postId, orElse: () => throw ApiException('요청글을 찾을 수 없어요'));
-      return PostEditData(title: p.title, content: p.detail, region: p.loc, headcount: _digits(p.count), budget: _digits(p.budget) * 10000);
+      final dates = RegExp(r'\d{4}\.\d{2}\.\d{2}').allMatches(p.schedule ?? '').map((m) => DateTime.parse(m.group(0)!.replaceAll('.', '-'))).toList();
+      return PostEditData(startDate: dates.firstOrNull, endDate: dates.lastOrNull, title: p.title, content: p.detail, region: p.loc, headcount: _digits(p.count), budget: _digits(p.budget) * 10000);
     }
     return postEditFromJson(await _request('GET', '/posts/$postId') as Map<String, dynamic>);
   }

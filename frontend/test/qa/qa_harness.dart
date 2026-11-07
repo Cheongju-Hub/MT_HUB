@@ -47,7 +47,13 @@ Future<void> loadQaFonts() async {
 }
 
 /// 화면 크기·글자 배율을 고정하고 오류 수집을 시작한다. 결과는 `build/qa/<folder>/` 로
+// 흐름 테스트를 다른 화면 조건으로: --dart-define=QA_DEVICE=small 또는 large_text
+const _deviceOverride = String.fromEnvironment('QA_DEVICE');
+
 void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder}) {
+  if (_deviceOverride == 'small') device = qaSmall;
+  if (_deviceOverride == 'large_text') device = qaLargeText;
+  if (folder != null && _deviceOverride.isNotEmpty) folder = '${folder}_$_deviceOverride';
   tester.view.physicalSize = device.size * 3;
   tester.view.devicePixelRatio = 3;
   tester.platformDispatcher.textScaleFactorTestValue = device.textScale;
@@ -131,7 +137,7 @@ Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bo
   }
   final target = last ? f.last : f.first;
   await tester.ensureVisible(target);
-  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
   await tester.tap(target, warnIfMissed: false);
   await settle(tester);
   return true;
