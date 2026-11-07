@@ -138,14 +138,14 @@ void main() {
     final server = FakeBackend(asHost: true);
     await http.runWithClient(() async {
       await _login(tester);
-      await tab(tester, '탐색');
-      await tapText(tester, '요청 보드');
+      // 사장님 홈: 맞는 새 요청과 확정 대기 예약을 먼저 보여준다
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '00_host_home');
+      expect(find.text('사장님 현황'), findsOneWidget);
+      await tapText(tester, '맞는 새 요청');
       await settle(tester);
       await shot(tester, '00_board_match');
-      // 호스트는 내 서비스에 맞는 요청을 바로 골라 볼 수 있다
-      expect(find.text('내 서비스에 맞는 요청 1건'), findsOneWidget);
-      await tapText(tester, '내 서비스에 맞는 요청 1건');
-      await settle(tester);
+      expect(find.text('전체 보기'), findsOneWidget); // 모아 보기가 켜진 채로 열린다
       await tapText(tester, '20명 펜션 찾아요');
       await settle(tester);
       await tapText(tester, '이 요청에 견적 보내기');
@@ -261,6 +261,16 @@ void main() {
       await settle(tester, const Duration(seconds: 3));
       await shot(tester, '06_closed');
       expect(server.requests, contains('PATCH /posts/101/close'));
+
+      // 끝난 내 요청은 같은 조건으로 다시 올릴 수 있다
+      if (find.textContaining('수정한 요청 제목').evaluate().isEmpty) await tapText(tester, '내 요청');
+      await tapText(tester, '수정한 요청 제목');
+      await settle(tester);
+      await tapText(tester, '같은 조건으로 다시 요청');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '07_request_again');
+      expect(find.text('20명'), findsWidgets); // 지난 요청의 인원이 채워진다
+      expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

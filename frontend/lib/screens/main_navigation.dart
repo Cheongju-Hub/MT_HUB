@@ -351,6 +351,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     super.initState();
     _notifSub = ApiService.incomingNotifs.stream.listen(_onIncomingNotif);
     NotificationService.instance.start();
+    requestAgain.addListener(_onRequestAgain);
+  }
+
+  void _onRequestAgain() {
+    final r = requestAgain.value;
+    if (r == null) return;
+    requestAgain.value = null;
+    _openNeeds(r.category, prefill: r.prefill);
   }
 
   void _onIncomingNotif(NotifItem n) {
@@ -373,6 +381,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   @override
   void dispose() {
     _notifSub?.cancel();
+    requestAgain.removeListener(_onRequestAgain);
     NotificationService.instance.stop();
     for (final c in _scrollControllers.values) {
       c.dispose();
@@ -402,6 +411,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _searchPageKey.currentState?.updateCategory('전체', query: q, mode: 'services');
       },
       onNavigateToChat: _navigateToChat,
+      onOpenHostRequests: () {
+        _onTabTapped(1);
+        _searchPageKey.currentState?.updateCategory('전체', mode: 'posts', hostMatch: true);
+      },
+      onOpenHostReservations: () => _openMySubPage('hostReservations'),
     ),
     SearchPage(
       key: _searchPageKey,

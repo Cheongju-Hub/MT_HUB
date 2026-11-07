@@ -27,6 +27,8 @@ class MainPage extends StatefulWidget {
   final Future<bool> Function(NotifItem n)? onOpenNotifTarget; // 알림 탭 → 관련 화면 (true: 탭 이동함)
   final ValueChanged<String>? onSearch; // 검색창 → 탐색 > 서비스 예약 검색 결과
   final void Function(String hostName, {String? postId})? onNavigateToChat;
+  final VoidCallback? onOpenHostRequests; // 사장님: 내 서비스에 맞는 요청 모아 보기
+  final VoidCallback? onOpenHostReservations; // 사장님: 받은 예약 요청
   const MainPage({
     super.key,
     required this.onRequestQuote,
@@ -37,6 +39,8 @@ class MainPage extends StatefulWidget {
     this.onOpenNotifTarget,
     this.onSearch,
     this.onNavigateToChat,
+    this.onOpenHostRequests,
+    this.onOpenHostReservations,
   });
 
   @override
@@ -97,6 +101,18 @@ class _MainPageState extends State<MainPage> {
   }
 
   // 홈 + 탐색·마이·알림이 쓰는 전역 데이터를 여기서 채운다
+  int _hostPending = 0; // 사장님이 확정해야 할 예약 수
+
+  Future<void> _loadHostSummary() async {
+    if (ApiService.myServiceCategories().isEmpty) return;
+    try {
+      final list = await ApiService.fetchHostReservations();
+      if (mounted) setState(() => _hostPending = list.where((r) => r['reservationStatus'] == 'PENDING').length);
+    } catch (_) {
+      // 실패해도 홈은 그대로 — 요청 수만 보여준다
+    }
+  }
+
   Future<void> _fetchHomeData() async {
     await ApiService.loadNotiPrefs();
     try {
@@ -122,6 +138,7 @@ class _MainPageState extends State<MainPage> {
           ..addAll(results[4] as List<NotifItem>);
       });
       postsRevision.value++;
+      _loadHostSummary();
     } catch (e) {
       // 화면은 이전 데이터로 계속 동작하되, 불러오지 못했다는 사실은 알린다
       if (!mounted) return;
@@ -358,6 +375,17 @@ class _MainPageState extends State<MainPage> {
                       ),
                     ),
                   ),
+                  // 서비스를 등록한 사장님에게는 할 일을 먼저 보여준다
+                  if (ApiService.myServiceCategories().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                      child: _HostDashboard(
+                        requests: kPosts.where((p) => matchesMyService(p, ApiService.myServiceCategories())).length,
+                        pending: _hostPending,
+                        onRequests: widget.onOpenHostRequests,
+                        onReservations: widget.onOpenHostReservations,
+                      ),
+                    ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
                     child: Text('무엇을 제안받을까요?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
@@ -1496,3 +1524,71 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
+
+/// 사장님 현황 — 내 서비스에 맞는 새 요청과 확정을 기다리는 예약
+class _HostDashboard extends StatelessWidget {
+  final int requests;
+  final int pending;
+  final VoidCallback? onRequests;
+  final VoidCallback? onReservations;
+  const _HostDashboard({required this.requests, required this.pending, this.onRequests, this.onReservations});
+
+  Widget _tile(String label, int count, String unit, VoidCallback? onTap) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('$count', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: count > 0 ? AppColors.primary : AppColors.dark)),
+                    const SizedBox(width: 2),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(unit, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.storefront_rounded, size: 18, color: AppColors.primary),
+              SizedBox(width: 6),
+              Text('사장님 현황', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _tile('맞는 새 요청', requests, '건', onRequests),
+              const SizedBox(width: 10),
+              _tile('확정 대기 예약', pending, '건', onReservations),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

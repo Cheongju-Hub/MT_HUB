@@ -12,6 +12,27 @@ import 'user_session.dart';
 /// 요청이 새로 생기거나 제안이 도착할 때 올려서, 화면들이 다시 그려지게 하는 신호
 final postsRevision = ValueNotifier<int>(0);
 
+/// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것
+bool matchesMyService(PostData p, Set<String> categories) {
+  final me = UserSession.instance.userId;
+  return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me);
+}
+
+/// 지난 요청과 같은 조건으로 새 요청서를 열어 달라는 신호 — 어느 화면에서든 보내면 내비게이션이 연다
+final requestAgain = ValueNotifier<({String category, Map<String, dynamic> prefill})?>(null);
+
+/// 지난 요청글 → 요청서에 미리 채울 값 (인원, 예산, 지역). 맞지 않는 값은 요청서가 무시한다
+Map<String, dynamic> prefillFromPost(PostData p) {
+  final people = int.tryParse(p.count.replaceAll(RegExp(r'[^\d]'), ''));
+  final budgetMan = parseWon(p.budget) ~/ 10000;
+  final perPerson = needSpec(p.cat).where((f) => f.key == 'budget').firstOrNull?.perPerson == true;
+  return {
+    'people': ?people,
+    if (budgetMan > 0) 'budget': perPerson && (people ?? 0) > 0 ? (budgetMan / people!).round() : budgetMan,
+    'region': p.loc,
+  };
+}
+
 class CatMeta {
   final String name;
   final String emoji;

@@ -109,7 +109,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   /// 외부(홈 검색창 등)에서 열 때 — mode: 'services'(기본) | 'posts'
-  void updateCategory(String category, {String query = '', String? mode}) {
+  void updateCategory(String category, {String query = '', String? mode, bool hostMatch = false}) {
     setState(() {
       _selectedPost = null;
       if (mode == 'posts') {
@@ -117,6 +117,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         _cat = category;
         _searchCtrl.text = query;
         _mineSel = false;
+        _matchOnly = hostMatch;
       } else {
         _mode = _Mode.services;
         _svcCat = category;
@@ -231,10 +232,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   /// 호스트가 아직 견적을 보내지 않은, 내 서비스와 같은 카테고리의 모집 중인 요청
-  bool _matchesMyService(PostData p, Set<String> categories) {
-    final me = UserSession.instance.userId;
-    return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me);
-  }
+  bool _matchesMyService(PostData p, Set<String> categories) => matchesMyService(p, categories);
 
   List<PostData> get _visible {
     final categories = ApiService.myServiceCategories();

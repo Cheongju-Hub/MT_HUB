@@ -28,6 +28,7 @@ class PostDetailPage extends StatefulWidget {
 }
 
 class _PostDetailPageState extends State<PostDetailPage> {
+  bool _byRating = false; // 제안 정렬: 최저가순(기본) / 평점순
   // ✅ ValueNotifier 구독 — 외부에서 찜 변경 시 자동 반영
   late VoidCallback _wishListener;
 
@@ -365,6 +366,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
                             child: Text('${post.bids.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.primary)),
                           ),
+                          const Spacer(),
+                          if (post.bids.length > 1)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _byRating = !_byRating),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
+                                  const SizedBox(width: 2),
+                                  Text(_byRating ? '평점순' : '최저가순', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -387,14 +401,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           ),
                         )
                       else
-                        // ✅ 최저가 순 정렬
+                        // 최저가순(기본) 또는 평점순 — 최저가 표시는 정렬과 관계없이 가장 싼 제안에 붙는다
                       ...(() {
-                        final sorted = [...post.bids]..sort((a, b) {
-                          final pa = int.tryParse(a.price.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
-                          final pb = int.tryParse(b.price.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
-                          return pa.compareTo(pb);
-                        });
-                        return sorted.asMap().entries.map((e) => _buildBidCard(e.key, e.value));
+                        final byPrice = [...post.bids]..sort((a, b) => parseWon(a.price).compareTo(parseWon(b.price)));
+                        final cheapest = byPrice.first.id;
+                        final sorted = _byRating
+                            ? ([...post.bids]..sort((a, b) {
+                                final r = _hostRating(b).compareTo(_hostRating(a));
+                                return r != 0 ? r : parseWon(a.price).compareTo(parseWon(b.price));
+                              }))
+                            : byPrice;
+                        return sorted.asMap().entries.map((e) => _buildBidCard(e.key, e.value, cheapest: e.value.id == cheapest));
                       })(),
 
                       const SizedBox(height: 100),
@@ -456,6 +473,21 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
                           child: Text('보낸 견적 ${_myBid(post)!.price} · 수정', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                        )
+                      : _isOwner && !post.isOpen
+                      // ── 끝난 내 요청: 같은 조건으로 새 요청서를 연다 (정기 모임) ──────
+                      ? OutlinedButton.icon(
+                          onPressed: () {
+                            widget.onBack();
+                            requestAgain.value = (category: post.cat, prefill: prefillFromPost(post));
+                          },
+                          icon: const Icon(Icons.replay_rounded, size: 18, color: AppColors.primary),
+                          label: const Text('같은 조건으로 다시 요청', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                            side: const BorderSide(color: AppColors.primary, width: 1.5),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
                         )
                       : !post.isOpen || (!_isOwner && (daysLeftOf(post) ?? 0) < 0)
                       // ── 마감됐거나 이미 견적을 보낸 글: 더 할 수 있는 일이 없다 ──────
@@ -633,8 +665,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  Widget _buildBidCard(int index, BidItem bid) {
-    final isTop = index == 0;
+  /// 제안한 사장님 서비스의 평점 — 리뷰가 없으면 0 (평점순에서 뒤로)
+  double _hostRating(BidItem bid) {
+    final service = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName).firstOrNull;
+    if (service == null || (int.tryParse(service.reviewCount) ?? 0) == 0) return 0;
+    return double.tryParse(service.score) ?? 0;
+  }
+
+  Widget _buildBidCard(int index, BidItem bid, {required bool cheapest}) {
+    final isTop = cheapest;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(

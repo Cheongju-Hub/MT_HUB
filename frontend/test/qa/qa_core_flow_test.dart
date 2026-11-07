@@ -49,6 +49,12 @@ void main() {
     if (find.text('25명 펜션 찾아요').evaluate().isEmpty) await tapText(tester, '내 요청');
     await tapText(tester, '25명 펜션 찾아요');
     await shot(tester, '05_post_edited');
+    // 제안이 여럿이면 평점순으로도 볼 수 있다
+    await tapText(tester, '최저가순');
+    await settle(tester);
+    expect(find.text('평점순'), findsOneWidget);
+    await tapText(tester, '평점순');
+    await settle(tester);
     await tapText(tester, '최저가 수락');
     await shot(tester, '06_accept_sheet');
     await tapText(tester, '제안 수락 ✓');
