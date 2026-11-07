@@ -47,13 +47,13 @@
 | `test/qa` (Mock) | 화면 흐름 전체와 스크린샷, 작은 화면·큰 글씨 (`QA_DEVICE`) |
 | `test/qa/qa_real_flow_test.dart` | 백엔드 응답 형식의 가짜 서버로 실서버 코드 경로 10개 시나리오 |
 | `test/api_failure_test.dart`, `test/chat_socket_reconnect_test.dart` | 서버 장애, 시간 초과, 소켓 재연결 |
-| `test/backend_e2e_test.dart` | 실제 서버 연동 27건 (11/8 실행) |
+| `test/backend_e2e_test.dart` | 실제 서버 연동 28건 (11/8 실행) |
 
 가짜 서버는 백엔드 코드를 보고 만든 것이라, 응답 형식을 잘못 이해했다면 함께 틀릴 수 있어요. 그래서 11/8 실제 서버 확인이 꼭 필요해요.
 
 ## 11/8 이후 확인할 것
 
-- 실제 서버 연동 전체 (`backend_e2e_test` 27건, 2계정 화면 확인)
+- 실제 서버 연동 전체 (`backend_e2e_test` 28건, 2계정 화면 확인)
 - 토스 결제창 (웹 팝업, 앱 WebView와 카드사 앱 호출)
 - 사진 업로드, 실시간 채팅, 소셜 로그인
 - 실제 안드로이드 폰 설치

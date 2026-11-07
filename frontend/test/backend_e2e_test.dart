@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/payment.dart';
+import 'package:space_hub/models/reverse_data.dart' show myRejectedQuotePosts;
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
 import 'package:space_hub/services/chat_socket_service.dart';
@@ -362,6 +363,20 @@ void main() {
       await asHost();
       final mine = await ApiService.fetchMyQuotes();
       expect(mine.firstWhere((q) => '${q['quoteId']}' == bid.id)['status'], 'REJECTED');
+      // 사장님 화면이 "견적 보내기" 대신 "보낸 견적이 거절됐어요"를 보이는 근거 (11/8, qa_backlog Q117)
+      await ApiService.fetchPosts();
+      expect(myRejectedQuotePosts, contains(post.id));
+    });
+
+    test('손님이 받는 제안 도착 알림 본문은 요청·제안 표현으로 바뀐다 (서버 문구가 앱 예상과 같은지)', () async {
+      await asGuest();
+      final post = await ApiService.createPost({'title': 'e2e 알림 문구', 'cat': '식당', 'region': '충북', 'headcount': '10', 'budget': '0', 'detail': ''});
+      await asHost();
+      await ApiService.createQuote(postId: post.id, price: 300000, description: '알림 문구 확인');
+      await asGuest();
+      final n = (await ApiService.fetchNotifications()).firstWhere((x) => x.kind == 'QUOTE_RECEIVED' && x.body.contains('e2e 알림 문구'));
+      // 서버 문구가 바뀌면 원문 그대로 보인다 — 그때는 guestFriendlyNotifBody의 패턴을 새 문구에 맞춘다
+      expect(n.body, contains('요청에 제안을 보냈어요'), reason: '서버 원문: ${n.body}');
     });
 
     test('호스트가 서비스를 수정하고, 옵션과 서비스를 삭제한다 (예약이 있는 서비스는 삭제되지 않는다)', () async {
