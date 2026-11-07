@@ -170,7 +170,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(widget.room.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                        Text(widget.room.hostType, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                        Text(widget.room.postTitle ?? widget.room.hostType, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),

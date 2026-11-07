@@ -257,6 +257,10 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                         decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(6)),
                         child: Text(room.hostType, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.mid)),
                       ),
+                      if (room.postTitle != null) ...[
+                        const SizedBox(width: 6),
+                        Expanded(child: Text(room.postTitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600))),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 5),
@@ -299,7 +303,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
           const SizedBox(height: 16),
           const Text('아직 채팅이 없어요', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
           const SizedBox(height: 6),
-          const Text('견적을 요청하면 호스트가 먼저 연락해요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          const Text('조건을 올리면 사장님이 먼저 연락해요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
           const SizedBox(height: 20),
           // ✅ 탐색탭으로 이동해서 서비스 찾기 안내
           Container(

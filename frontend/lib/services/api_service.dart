@@ -796,6 +796,8 @@ class ApiService {
         final price = _digits(bid.price);
         _mockReservations.insert(0, {
           'quoteId': quoteId,
+          'postId': post.id,
+          'hostName': bid.hostName,
           'reservationId': 'mock-res-${_mockReservations.length + 1}',
           'optionName': '${bid.hostName} · ${post.title}',
           'startDate': start,
@@ -809,6 +811,7 @@ class ApiService {
         _mockChatRooms.insert(0, ChatRoom(
           id: 'mock-room-$quoteId',
           postId: post.id,
+          postTitle: post.title,
           hostName: bid.hostName,
           hostType: '호스트',
           lastMessage: '제안을 수락하셨어요. 세부 일정을 조율해보세요!',
@@ -1476,6 +1479,7 @@ class ApiService {
     return ChatRoom(
       id: '${m['chatroomId']}',
       postId: m['postId'] == null ? null : '${m['postId']}',
+      postTitle: m['postTitle'] as String?,
       hostName: otherName,
       hostType: '${_catEmoji(category)} ${_catLabel(category)}',
       lastMessage: last != null ? last['content'] as String : '채팅방이 생성됐어요',

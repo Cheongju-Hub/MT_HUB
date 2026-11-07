@@ -247,6 +247,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'cat': '📋 예약',
             'color': AppColors.primary,
             'hostId': r['hostId'],
+            'hostName': r['hostName'],
+            'postId': r['postId'],
+            'quoteId': r['quoteId'],
           }));
         _reservationsLoading = false;
       });
@@ -1611,6 +1614,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(r['title'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    if (r['hostName'] != null && !(r['title'] as String).contains(r['hostName'] as String)) ...[
+                                      const SizedBox(height: 2),
+                                      Text(r['hostName'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                    ],
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
@@ -1677,12 +1684,23 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               // 결제해서 확정된 예약도 취소할 수 있다 (가능 여부는 환불 미리보기가 알려준다)
                               if (r['reservationStatus'] != 'CANCELLED') ...[
                                 const SizedBox(height: 10),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    // 제안으로 만든 예약은 채팅방이 있다 — 일정 조율로 바로 돌아간다
+                                    if (r['quoteId'] != null && r['hostName'] != null && widget.onNavigateToChat != null)
+                                      TextButton(
+                                        onPressed: () {
+                                          setState(() => _subPage = null);
+                                          widget.onNavigateToChat!(r['hostName'] as String, postId: r['postId'] == null ? null : '${r['postId']}');
+                                        },
+                                        child: const Text('사장님과 채팅', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
+                                      ),
+                                    TextButton(
                                     onPressed: () => _cancelReservation(r),
                                     child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
                                   ),
+                                  ],
                                 ),
                               ],
                             ], // Column children end

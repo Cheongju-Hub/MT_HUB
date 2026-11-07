@@ -373,6 +373,7 @@ class ChatRoom {
   final String? quoteId;    // ✅ 실제 견적 수락/거절 API 호출용
   final String? quoteStatus; // PENDING/ACCEPTED/REJECTED
   final String? postId; // 같은 호스트와 글마다 방이 따로 있어 글로 구분한다
+  final String? postTitle; // 어떤 요청의 대화인지 목록과 머리글에 보여준다
   final bool isGuest; // ✅ 현재 로그인한 내가 이 채팅방에서 게스트인지 (견적 수락/거절은 게스트만 가능)
 
   const ChatRoom({
@@ -386,6 +387,7 @@ class ChatRoom {
     required this.isOnline,
     this.isGuest = true,
     this.postId,
+    this.postTitle,
     this.quotePrice,
     this.quotePeriod,
     this.quotePeople,
@@ -432,6 +434,7 @@ class ChatRoom {
     quoteId: quoteId,
     quoteStatus: quoteStatus ?? this.quoteStatus,
     postId: postId,
+    postTitle: postTitle,
   );
 }
 

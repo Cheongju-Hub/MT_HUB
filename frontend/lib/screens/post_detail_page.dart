@@ -430,6 +430,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       child: Icon(_isWished ? Icons.bookmark : Icons.bookmark_border_rounded, color: _isWished ? AppColors.primary : AppColors.light, size: 22),
                     ),
                   ),
+                  // 견적을 보낸 호스트는 이 글의 채팅방으로 바로 간다
+                  if (!_isOwner && _myBid(post) != null && widget.onNavigateToChat != null) ...[
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: '채팅하기',
+                      onPressed: () => widget.onNavigateToChat?.call(post.authorName, postId: post.id),
+                      icon: const Icon(Icons.chat_bubble_outline_rounded, color: AppColors.primary),
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size(52, 52),
+                        backgroundColor: AppColors.primary3,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 10),
                   Expanded(
                     child: post.isOpen && !_isOwner && _myBid(post) != null

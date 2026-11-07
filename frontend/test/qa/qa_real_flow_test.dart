@@ -97,6 +97,9 @@ void main() {
       await tapText(tester, '예약 내역');
       await settle(tester);
       await shot(tester, '07_reservation');
+      // 어느 사장님과의 예약인지 보이고, 채팅으로 돌아갈 수 있다
+      expect(find.textContaining('청주 숲속펜션'), findsWidgets);
+      expect(find.text('사장님과 채팅'), findsOneWidget);
       await tapText(tester, '결제하기', contains: false);
       await settle(tester);
       await tapText(tester, '카카오페이');
@@ -167,8 +170,17 @@ void main() {
       expect(server.requests, contains('PATCH /quotes/200'));
       expect(find.textContaining('보낸 견적 ₩650,000'), findsOneWidget);
 
+      // 견적을 보낸 글에서 그 글의 채팅방으로 바로 간다
+      await tester.tap(find.byTooltip('채팅하기'));
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '03b_host_chat');
+      expect(find.text('20명 펜션 찾아요'), findsOneWidget);
+      expect(find.text('게스트'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await settle(tester);
+      await shot(tester, '03c_chat_list');
+      expect(find.text('20명 펜션 찾아요'), findsOneWidget); // 목록에서도 어떤 요청인지 보인다
+
       await tab(tester, '마이');
       await settle(tester);
       await tapText(tester, '내가 보낸 견적');
