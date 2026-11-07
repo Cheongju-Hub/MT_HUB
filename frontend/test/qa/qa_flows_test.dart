@@ -45,6 +45,22 @@ void main() {
     writeQaReport();
   });
 
+  // 펜션 말고 다른 카테고리 요청서도 화면으로 확인한다 (항목·단위·평균 시세가 카테고리마다 다르다)
+  // 같은 테스트 안에서 앱을 다시 띄우면 로그인·화면이 남으므로 카테고리마다 따로 돈다
+  for (final cat in const ['식당', '전세버스', '워크숍', '파티룸']) {
+    testWidgets('흐름: $cat 요청서', (tester) async {
+      setUpQaView(tester, folder: 'flow_request_$cat');
+      await startLoggedIn(tester);
+      await openRequestForm(tester, cat);
+      expect(find.text('사장님들께 제안 요청하기'), findsOneWidget, reason: '$cat 요청서가 열려야 한다');
+      expect(find.text(cat), findsWidgets);
+      await shot(tester, '01_top');
+      await scrollShot(tester, '02_mid');
+      await scrollShot(tester, '03_bottom', by: 1400);
+      writeQaReport();
+    });
+  }
+
   testWidgets('흐름: 카테고리 둘러보기', (tester) async {
     setUpQaView(tester, folder: 'flow_category');
     await startLoggedIn(tester);

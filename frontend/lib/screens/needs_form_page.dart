@@ -95,6 +95,16 @@ class NeedsFormPage extends StatefulWidget {
 
 class _NeedsFormPageState extends State<NeedsFormPage> {
   late final CatMeta _meta = catMeta(widget.category);
+
+  // "추가로 전할 말" 예시 — 전에는 모든 카테고리에 펜션 문구(늦은 체크아웃)가 나왔다
+  String get _noteHint => switch (widget.category) {
+        '식당' => '예) 알레르기 있는 사람이 2명 있어요',
+        '전세버스' => '예) 중간에 휴게소 한 번 들러 주세요',
+        '워크숍' => '예) 팀빌딩 게임 위주로 진행해 주세요',
+        '파티룸' => '예) 케이크 반입이 가능했으면 좋겠어요',
+        _ => '예) 늦은 체크아웃이면 좋아요',
+      };
+
   late final List<NeedField> _fields = needSpec(widget.category);
   final Map<String, dynamic> _v = {};
   final Map<String, TextEditingController> _tc = {};
@@ -691,7 +701,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                       maxLines: 3,
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.dark),
                       decoration: InputDecoration(
-                        hintText: '예) 늦은 체크아웃이면 좋아요',
+                        hintText: _noteHint, // 카테고리마다 다른 예시
                         hintStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.light),
                         filled: true,
                         fillColor: AppColors.surface,
