@@ -74,7 +74,7 @@ class _MainPageState extends State<MainPage> {
   int get _notifUnread => kNotifs.where((n) => !n.isRead && !mutedNotiTypes.contains(n.type)).length;
 
   // 검색창이 비어 있을 때 돌아가며 보여줄 검색 예시
-  static const _searchExamples = ['가평 독채 펜션', '45인승 전세버스', '바비큐 되는 곳', '청주 파티룸', '단체 회식'];
+  static const _searchExamples = kSearchExamples;
 
   void _onRevision() {
     if (mounted) setState(() {});

@@ -456,11 +456,11 @@ class _OfferCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Text('가평 숲속 독채 · 1박 40명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid)),
+          const Text('대청호 단체펜션 · 1박 30명', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid)),
           const SizedBox(height: 3),
           Row(
             children: [
-              const Text('₩1,200,000', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
+              const Text('₩960,000', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

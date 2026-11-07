@@ -261,3 +261,9 @@ final openChatRoomId = ValueNotifier<String?>(null);
 /// 끝난 요청의 상태 문구 — 제안을 수락해서 닫힌 글은 "수락함", 그냥 마감(직접 마감·기한 지남)은 "마감".
 /// 전에는 둘 다 "마감"이라 손님이 예약으로 이어진 요청인지 목록에서 알 수 없었다
 String closedLabel(PostData p) => p.isCompleted ? '완료' : p.bids.any((b) => b.status == 'ACCEPTED') ? '수락함' : '마감';
+
+// ── 검색 예시·인기 키워드 ─────────────────────────
+// 시연 데이터(demo_catalog, 충북·세종·대전)에 실제로 결과가 있는 말만 쓴다.
+// 전에는 "가평 독채 펜션"·"단체 회식"처럼 눌러도 0건인 예시가 있었다 (test/search_keywords_test.dart가 지킨다)
+const kSearchExamples = ['대청호 펜션', '45인승 전세버스', '바비큐 펜션', '청주 파티룸', '청주 한우'];
+const kPopularKeywords = ['청주', '바비큐', '대청호', '45인승', '빔프로젝터', '루프탑', '파티룸'];
