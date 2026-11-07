@@ -18,7 +18,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   static final _emailRegex = RegExp(r'^[\w-.]+@([\w-]+\.)+[\w-]{2,}$');
   static const _steps = 4;
   static const _terms = [
-    ('service', true, '서비스 이용약관', 'SPACE HUB는 이용자의 조건을 사업자에게 전달하고 제안을 중개하는 서비스예요. 예약과 결제, 취소·환불은 각 사업자의 정책을 따라요.'),
+    ('service', true, '서비스 이용약관', 'SPACE HUB는 이용자의 조건을 사업자에게 전달하고 제안을 중개하는 서비스예요. 취소·환불은 이용일까지 남은 날에 따른 공통 규정을 따라요(마이 > 서비스 이용약관).'),
     ('privacy', true, '개인정보 수집·이용', '회원 식별, 요청과 제안 중개, 예약·결제 처리, 알림 발송을 위해 이름·이메일·예약 정보를 수집해요. 탈퇴하면 법령에 따른 보관 기간 이후 지워요.'),
     ('marketing', false, '혜택·이벤트 알림 받기', '시즌 할인, 새 사장님 입점, 이벤트 소식을 알림으로 보내드려요. 언제든 마이 > 알림 설정에서 끌 수 있어요.'),
   ];
@@ -109,6 +109,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
     // ✅ ApiService.signUp이 가입 후 자동 로그인까지 처리해 UserSession에 JWT를 세팅함
     await UserSession.instance.persist();
+    // 가입 때 고른 혜택·이벤트 알림 동의를 알림 설정의 마케팅 알림에 반영한다 (전에는 저장되지 않았다)
+    final prefs = await ApiService.loadNotiPrefs();
+    await ApiService.saveNotiPrefs({...prefs, 'marketing': _agreed['marketing'] ?? false});
     if (!mounted) return;
     setState(() {
       _loading = false;

@@ -390,6 +390,7 @@ void main() {
       await settle(tester, const Duration(seconds: 3));
       await shot(tester, '03_welcome');
       expect(server.requests, containsAll(['POST /users/signup', 'POST /users/login']));
+      expect((await SharedPreferences.getInstance()).getBool('noti_marketing'), isTrue); // 전체 동의 → 혜택 알림 켜짐
       expect(UserSession.instance.token, 'access');
       expect(qaErrors, isEmpty);
       await tapText(tester, 'SPACE HUB 시작하기');
