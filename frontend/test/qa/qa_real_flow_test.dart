@@ -253,6 +253,14 @@ void main() {
       await tapText(tester, '펜션 찾아요');
       await settle(tester);
       await shot(tester, '03_detail');
+      // 제안이 아직 없으면 기다리는 동안 같은 카테고리 서비스를 바로 볼 수 있다
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -600), warnIfMissed: false);
+      await settle(tester);
+      await shot(tester, '03b_while_waiting');
+      expect(find.text('기다리는 동안 펜션 둘러보기'), findsOneWidget);
+      expect(find.text('청주 숲속 펜션'), findsWidgets);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000), warnIfMissed: false);
+      await settle(tester);
       await tapText(tester, '요청 수정');
       await settle(tester);
       await tester.enterText(find.byType(TextField).first, '수정한 요청 제목');

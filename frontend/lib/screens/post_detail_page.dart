@@ -389,7 +389,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
                               const SizedBox(height: 12),
                               const Text('아직 제안이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                               const SizedBox(height: 4),
-                              const Text('사장님들이 내 조건을 보고 있어요. 곧 가격이 도착해요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                              Text(_isOwner ? '사장님들이 요청 보드에서 내 조건을 보고 있어요' : '첫 제안을 보내보세요',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                              // 기다리기만 하지 않게 — 같은 카테고리 서비스를 바로 둘러보고 예약·찜할 수 있다
+                              if (_isOwner && post.isOpen) _buildWhileWaiting(post),
                             ],
                           ),
                         )
@@ -608,6 +612,65 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 제안을 기다리는 동안 — 같은 카테고리에서 평점 높은 서비스 3곳. 눌러서 바로 예약하거나 찜할 수 있다
+  Widget _buildWhileWaiting(PostData post) {
+    final me = UserSession.instance.userId;
+    final mine = ApiService.isMockMode ? ApiService.mockMyServiceIds : const <String>{};
+    final list = kServices
+        .where((s) => s.category == post.cat && !mine.contains(s.id) && (me == null || s.hostId != me))
+        .toList()
+      ..sort((a, b) => (double.tryParse(b.score) ?? 0).compareTo(double.tryParse(a.score) ?? 0));
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('기다리는 동안 ${post.cat} 둘러보기', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
+          const SizedBox(height: 4),
+          const Text('마음에 드는 곳은 바로 예약하거나 찜해 둘 수 있어요', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          for (final s in list.take(3))
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+                item: s,
+                onBack: () => Navigator.of(context).pop(),
+                onRequestQuote: () => Navigator.of(context).pop(),
+                onNavigateToChat: widget.onNavigateToChat,
+              ))),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${s.location} · ${(int.tryParse(s.reviewCount) ?? 0) == 0 ? '신규' : '★${s.score}'}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(s.price, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
