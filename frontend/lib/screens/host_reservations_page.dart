@@ -161,7 +161,11 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(r['optionName'] as String? ?? '', style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          // 견적 수락 예약(quoteId)은 서버가 요청 제목을 서비스·옵션 자리 둘 다에 준다 — 같은 제목이 두 줄 나오지 않게 어떻게 생긴 예약인지로
+          Text(
+            r['quoteId'] != null || r['serviceTitle'] == null ? '견적 수락으로 생긴 예약' : r['optionName'] as String? ?? '',
+            style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 10),
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 10),

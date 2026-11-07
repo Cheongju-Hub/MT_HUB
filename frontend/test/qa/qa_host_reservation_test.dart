@@ -33,6 +33,10 @@ void main() {
     // 견적 수락으로 확정됐지만 아직 결제 전인 예약은 '확정됨'이 아니라 '손님 결제 대기'
     await tester.scrollUntilVisible(find.text('손님 결제 대기'), 300);
     expect(find.text('손님 결제 대기'), findsOneWidget);
+    // 견적 수락 예약은 요청 제목이 두 줄 나오지 않고, 어떻게 생긴 예약인지 보인다 (서버가 제목을 서비스·옵션 둘 다에 줌)
+    expect(find.text('경영학과 MT 30명 펜션 찾아요'), findsOneWidget);
+    expect(find.text('견적 수락으로 생긴 예약'), findsOneWidget);
+    expect(find.text('청주 숲속 독채 펜션'), findsWidgets); // 데모 계정 본인 서비스의 예약
   });
 
   testWidgets('대기 예약을 거절하면 취소 상태가 된다', (tester) async {

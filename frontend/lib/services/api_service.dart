@@ -824,10 +824,13 @@ class ApiService {
   /// 호스트 화면 시연용 예약 — 확정 대기 2건, 결제까지 끝난 확정 1건, 견적 수락 후 손님 결제 대기 1건
   static final List<Map<String, dynamic>> _mockHostReservations = () {
     String day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
-    Map<String, dynamic> item(String id, String guest, String option, int after, int people, int price, String status, String payment) => {
+    // 데모 계정 본인 서비스(svc-1 청주 숲속 독채 펜션)의 옵션으로 — 전에는 없는 서비스·옵션 이름이라 "내 서비스"와 어긋났다.
+    // 견적 수락 예약은 실서버처럼 서비스 없이 요청 제목이 옵션 자리에 온다
+    Map<String, dynamic> item(String id, String guest, String option, int after, int people, int price, String status, String payment, {String? service = '청주 숲속 독채 펜션'}) => {
       'reservationId': id,
       'guestName': guest,
-      'serviceTitle': '청주 숲속 펜션',
+      'serviceTitle': service ?? option, // 실서버도 견적 수락 예약은 요청 제목을 둘 다에 준다
+      if (service == null) 'quoteId': 'demo-quote-$id',
       'optionName': option,
       'startDate': day(after),
       'endDate': day(after + 1),
@@ -837,10 +840,10 @@ class ApiService {
       'paymentStatus': payment,
     };
     return [
-      item('mock-host-res-1', '박서연', '단체동 1박', 10, 24, 680000, 'PENDING', 'PAID'),
-      item('mock-host-res-2', '이도윤', '독채 1박', 18, 12, 420000, 'PENDING', 'PENDING'),
-      item('mock-host-res-3', '최지우', '단체동 1박', 5, 30, 680000, 'CONFIRMED', 'PAID'),
-      item('mock-host-res-4', '정하늘', '본관 전체', 16, 30, 950000, 'CONFIRMED', 'PENDING'), // 손님이 견적을 수락했지만 아직 결제 전
+      item('mock-host-res-1', '박서연', '독채 전체 (복층)', 10, 18, 250000, 'PENDING', 'PAID'),
+      item('mock-host-res-2', '이도윤', '별채 (소규모)', 18, 8, 150000, 'PENDING', 'PENDING'),
+      item('mock-host-res-3', '최지우', '독채 전체 (복층)', 5, 20, 250000, 'CONFIRMED', 'PAID'),
+      item('mock-host-res-4', '정하늘', '경영학과 MT 30명 펜션 찾아요', 16, 30, 950000, 'CONFIRMED', 'PENDING', service: null), // 손님이 견적을 수락했지만 아직 결제 전
     ];
   }();
   static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};
