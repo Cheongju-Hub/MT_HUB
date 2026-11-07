@@ -22,7 +22,11 @@ Future<Map<String, dynamic>?> openOAuthPopup(String url) async {
     closeChecker?.cancel();
   }
 
+  // 로그인 결과는 백엔드 콜백 페이지가 보낸다 — 다른 사이트가 보낸 가짜 결과는 무시한다
+  final backendOrigin = Uri.parse(url).origin;
+
   messageSub = html.window.onMessage.listen((event) {
+    if (event.origin != backendOrigin) return;
     final raw = event.data;
     if (raw is! String) return;
     Map<String, dynamic> parsed;

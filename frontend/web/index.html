@@ -36,8 +36,38 @@
 
   <title>SPACE HUB</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    /* Flutter가 그리기 전까지 보이는 시작 화면 */
+    #app-splash {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+      background: #2B50FF; transition: opacity .25s ease;
+    }
+    #app-splash img { width: 88px; height: 88px; }
+    #app-splash p { margin: 0; color: #fff; font: 800 18px/1 system-ui, sans-serif; letter-spacing: .02em; }
+    #app-splash i {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff;
+      animation: app-spin .8s linear infinite;
+    }
+    @keyframes app-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #app-splash i { animation: none; } }
+  </style>
 </head>
 <body>
+  <div id="app-splash" role="status" aria-label="SPACE HUB 불러오는 중">
+    <img src="icons/Icon-192.png" alt="">
+    <p>SPACE HUB</p>
+    <i></i>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('app-splash');
+      if (!splash) return;
+      splash.style.opacity = '0';
+      setTimeout(function () { splash.remove(); }, 300);
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
