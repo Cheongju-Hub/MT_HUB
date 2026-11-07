@@ -648,7 +648,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   /// 제안한 사장님의 평판과 서비스 — 금액만으로 고르지 않게 한다
   Widget _buildHostInfo(BidItem bid) {
-    final service = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName).firstOrNull;
+    final service = _bidService(bid);
     if (service == null) return const SizedBox.shrink();
     final reviews = int.tryParse(service.reviewCount) ?? 0;
     return GestureDetector(
@@ -787,9 +787,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
+  /// 제안한 사장님의 서비스 — 이 요청과 같은 카테고리를 먼저 (펜션·버스를 둘 다 가진 사장님이면 펜션 요청엔 펜션)
+  ServiceItem? _bidService(BidItem bid) {
+    final hosts = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName);
+    return hosts.where((s) => s.category == _post.cat).firstOrNull ?? hosts.firstOrNull;
+  }
+
   /// 제안한 사장님 서비스의 평점 — 리뷰가 없으면 0 (평점순에서 뒤로)
   double _hostRating(BidItem bid) {
-    final service = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName).firstOrNull;
+    final service = _bidService(bid);
     if (service == null || (int.tryParse(service.reviewCount) ?? 0) == 0) return 0;
     return double.tryParse(service.score) ?? 0;
   }
