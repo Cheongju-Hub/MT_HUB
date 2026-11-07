@@ -13,7 +13,7 @@ PostData _post(String id, String title, {required String author, int? userId, St
   final day = '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
   return PostData(
     id: id, title: title, cat: '펜션', catEmoji: '🏡', loc: '충북 청주', count: '20명', budget: '100만원',
-    bidCount: 0, authorName: author, authorBadge: '일반', detail: '바비큐 가능한 곳', deadline: day,
+    bidCount: 0, authorName: author, authorBadge: '손님', detail: '바비큐 가능한 곳', deadline: day,
     schedule: '$day — $day', tags: const ['바비큐'], bids: [], status: status, userId: userId,
   );
 }

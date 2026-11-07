@@ -18,7 +18,7 @@ class _NotificationPageState extends State<NotificationPage> {
   List<bool> _readState = [];
   bool _loadFailed = false;
   String _filterType = '전체'; // ✅ 알림 필터 탭
-  static const _filters = ['전체', '견적', '채팅', '리뷰', '공지'];
+  static const _filters = ['전체', '제안·견적', '채팅', '리뷰', '공지'];
 
   @override
   void initState() {
@@ -82,7 +82,7 @@ void _markAllRead() {
         .map((e) => (e.key, e.value))
         .toList();
     if (_filterType == '전체') return indexed;
-    final typeMap = {'견적': 'quote', '채팅': 'chat', '리뷰': 'review', '공지': 'system'};
+    final typeMap = {'제안·견적': 'quote', '채팅': 'chat', '리뷰': 'review', '공지': 'system'};
     return indexed.where((e) => e.$2.type == typeMap[_filterType]).toList();
   }
 
@@ -162,15 +162,17 @@ void _markAllRead() {
                             ),
                           ),
                         ),
-                        child: Text(
+                        // 다섯 칸이 좁은 폰·큰 글씨에서도 한 줄로 보이게 넘치면 줄여서 맞춘다
+                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(
                           f,
+                          maxLines: 1,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
                             color: isSelected ? AppColors.primary : AppColors.light,
                           ),
-                        ),
+                        )),
                       ),
                     ),
                   );

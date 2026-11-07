@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:space_hub/main.dart';
+import 'package:space_hub/screens/search_page.dart';
 
 import 'qa_harness.dart';
 
@@ -30,8 +31,11 @@ Future<void> runTour(WidgetTester tester) async {
   await scrollToTop(tester);
   if (await tapIcon(tester, Icons.notifications_none_rounded) || await tapIcon(tester, Icons.notifications_rounded)) {
     await shot(tester, '08_notifications');
+    expect(find.text('제안·견적'), findsOneWidget);
     if (await tapText(tester, '새로운 제안이 도착했어요')) {
       await shot(tester, '09_notif_to_post');
+      // 제안 도착 알림은 데모 계정 본인의 요청으로 이동한다
+      expect(find.text('경영학과 MT 30명 펜션 찾아요'), findsWidgets);
       await back(tester);
     }
     if (await tapText(tester, '새 리뷰가 달렸어요')) {
@@ -69,6 +73,13 @@ Future<void> runTour(WidgetTester tester) async {
       await back(tester);
     }
   }
+
+  // 빈 예약 내역의 버튼이 탐색 탭으로 보낸다
+  await tab(tester, '마이');
+  await scrollToTop(tester);
+  expect(await tapText(tester, '예약 내역'), isTrue);
+  expect(await tapText(tester, '서비스 둘러보기 →'), isTrue);
+  expect(find.byType(SearchPage), findsOneWidget); // 가려진 탭(Offstage)은 찾지 않으므로 탐색 탭이 보일 때만 통과
 
   // 내 서비스 관리 → 서비스 제목 눌러 상세(호스트 보기)
   await tab(tester, '마이');

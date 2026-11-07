@@ -19,7 +19,7 @@ void main() {
     String day(DateTime d) => '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
     final post = PostData(
       id: 'post-mine', title: '20명 펜션 찾아요', cat: '펜션', catEmoji: '🏡', loc: '충북 청주', count: '20명', budget: '100만원',
-      bidCount: 2, authorName: UserSession.instance.name, authorBadge: '일반', detail: '바비큐 가능한 곳', deadline: day(start),
+      bidCount: 2, authorName: UserSession.instance.name, authorBadge: '손님', detail: '바비큐 가능한 곳', deadline: day(start),
       schedule: '${day(start)} — ${day(start)}', tags: const ['바비큐'],
       bids: [
         BidItem(id: 'b1', hostName: '청주 숲속펜션', badge: '사장님', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green),

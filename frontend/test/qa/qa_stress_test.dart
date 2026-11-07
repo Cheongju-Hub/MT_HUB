@@ -25,12 +25,12 @@ void main() {
     await startLoggedIn(tester);
     final me = PostData(
       id: 'stress-mine', title: _long, cat: '펜션', catEmoji: '🏡', loc: _long, count: '100000명', budget: '99999만원',
-      bidCount: 6, authorName: UserSession.instance.name, authorBadge: '일반', detail: _long * 8, deadline: '2099.12.31',
+      bidCount: 6, authorName: UserSession.instance.name, authorBadge: '손님', detail: _long * 8, deadline: '2099.12.31',
       schedule: '2099.12.31 — 2099.12.31', tags: const [_long, _word, '바비큐'], bids: _bids(), userId: UserSession.instance.userId,
     );
     final other = PostData(
       id: 'stress-other', title: _word, cat: '펜션', catEmoji: '🏡', loc: _word, count: '100000명', budget: '99999만원',
-      bidCount: 0, authorName: _word, authorBadge: '일반', detail: _word, deadline: '2099.12.31',
+      bidCount: 0, authorName: _word, authorBadge: '손님', detail: _word, deadline: '2099.12.31',
       schedule: '2099.12.31 — 2099.12.31', tags: const [_word], bids: [], userId: 9999,
     );
     for (final p in [other, me]) {

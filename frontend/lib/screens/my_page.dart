@@ -1588,6 +1588,22 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           const Text('예약 내역이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                           const SizedBox(height: 4),
                           const Text('첫 단체 모임을 계획해보세요!', style: TextStyle(fontSize: 12, color: AppColors.mid)),
+                          // 제안을 수락하거나 서비스를 바로 예약하면 여기에 생긴다 — 둘 다 탐색 탭에서 시작
+                          if (widget.onNavigateToSearch != null) ...[
+                            const SizedBox(height: 20),
+                            ElevatedButton(
+                              onPressed: () {
+                                setState(() => _subPage = null);
+                                widget.onNavigateToSearch?.call();
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                              ),
+                              child: const Text('서비스 둘러보기 →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                            ),
+                          ],
                         ],
                       ),
                     )

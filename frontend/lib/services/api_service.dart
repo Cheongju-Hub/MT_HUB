@@ -607,10 +607,11 @@ class ApiService {
   static Future<List<NotifItem>> fetchNotifications() async {
     if (isMockMode) {
       return const [
-        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 제안이 도착했어요!', body: '단체 숙소 요청에 제안이 도착했어요.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'post-1'),
+        // 시연 계정의 실제 데이터로 이동한다: 내 요청(demo-post-1), 내 서비스(svc-1), 다른 손님 요청(demo-post-2)
+        NotifItem(id: 'mock-notif-1', type: 'quote', title: '새로운 제안이 도착했어요!', body: '경영학과 MT 30명 펜션 찾아요에 제안이 도착했어요.', time: '20분 전', isRead: false, kind: 'QUOTE_RECEIVED', targetType: 'POST', targetId: 'demo-post-1'),
         NotifItem(id: 'mock-notif-3', type: 'review', title: '새 리뷰가 달렸어요!', body: '가평 숲속 독채 펜션에 새 리뷰가 등록됐어요.', time: '1시간 전', isRead: false, kind: 'REVIEW_RECEIVED', targetType: 'SERVICE', targetId: 'svc-1'),
-        NotifItem(id: 'mock-notif-4', type: 'quote', title: '예약이 취소됐어요', body: '예약 내역에서 환불 내용을 확인해 보세요.', time: '3시간 전', isRead: true, kind: 'RESERVATION_CANCELLED', targetType: 'RESERVATION', targetId: 'mock-res-1'),
-        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '원하는 서비스의 견적을 한 번에 비교해 보세요.', time: '어제', isRead: false),
+        NotifItem(id: 'mock-notif-4', type: 'quote', title: '키워드에 맞는 새 요청이 올라왔어요!', body: "'단체' 키워드: 회사 송년회 40명 한식 단체석", time: '3시간 전', isRead: true, kind: 'KEYWORD_POST_MATCHED', targetType: 'POST', targetId: 'demo-post-2'),
+        NotifItem(id: 'mock-notif-2', type: 'system', title: 'SPACE HUB에 오신 것을 환영해요', body: '조건을 올리고 사장님들의 제안을 한 번에 비교해 보세요.', time: '어제', isRead: false),
       ];
     }
     final list = await _request('GET', '/notifications') as List<dynamic>;

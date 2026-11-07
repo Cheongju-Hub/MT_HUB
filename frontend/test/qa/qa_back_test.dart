@@ -32,7 +32,7 @@ void main() {
     await startLoggedIn(tester);
     final post = PostData(
       id: 'post-back', title: '뒤로가기 확인 글', cat: '펜션', catEmoji: 'x', loc: '청주', count: '20명', budget: '100만원',
-      bidCount: 0, authorName: '이웃', authorBadge: '일반', detail: 'd', deadline: '2099.01.01', schedule: '2099.01.01 — 2099.01.01',
+      bidCount: 0, authorName: '이웃', authorBadge: '손님', detail: 'd', deadline: '2099.01.01', schedule: '2099.01.01 — 2099.01.01',
       tags: const [], bids: [], userId: 9999,
     );
     ApiService.mockPutPost(post);
