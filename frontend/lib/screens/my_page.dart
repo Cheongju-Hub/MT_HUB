@@ -252,7 +252,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'people': '${r['headcount']}명',
             'price': '₩${formatWon(r['price'] as int)}',
             'priceRaw': r['price'] as int,
-            'status': _reservationStatusLabel[r['reservationStatus'] as String] ?? '대기중',
+            // 수락으로 확정됐어도 결제 전이면 손님에게는 '결제 대기' — '확정'인데 결제하라고 하면 헷갈린다
+            'status': r['reservationStatus'] == 'CONFIRMED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING' ? '결제 대기' : _reservationStatusLabel[r['reservationStatus'] as String] ?? '대기중',
             'reservationStatus': r['reservationStatus'] as String,
             'paymentStatus': r['paymentStatus'] as String? ?? 'PENDING',
             'refundAmount': r['refundAmount'] as int?,
@@ -1693,14 +1694,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green3 : AppColors.primary3,
+                                  color: r['status'] == '결제 대기' ? AppColors.orangeBg : (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green3 : AppColors.primary3,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
                                   r['status']?.toString() ?? '대기중',
                                   style: TextStyle(
                                     fontSize: 11, fontWeight: FontWeight.w800,
-                                    color: (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green : AppColors.primary,
+                                    color: r['status'] == '결제 대기' ? AppColors.orange : (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green : AppColors.primary,
                                   ),
                                 ),
                               ),

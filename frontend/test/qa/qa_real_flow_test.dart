@@ -118,6 +118,7 @@ void main() {
       await settle(tester);
       await shot(tester, '08b_reservation_paid');
       expect(find.text('결제완료'), findsOneWidget);
+      expect(find.text('확정'), findsOneWidget); // 결제하면 확정
       // 결제한 예약 카드에서 바로 리뷰를 쓴다 (리뷰 관리 화면 경로는 Mock 흐름 테스트가 확인)
       expect(await tapText(tester, '리뷰 쓰기'), isTrue);
       await settle(tester);
@@ -555,6 +556,7 @@ void main() {
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '04c_to_reservations');
       expect(find.text('예약 내역'), findsWidgets);
+      expect(find.text('결제 대기'), findsOneWidget); // 수락했지만 결제 전 — '확정'으로 보이면 헷갈린다
       expect(find.text('결제하기'), findsOneWidget);
       expect(server.requests, contains('GET /reservations/me'));
       expect(qaErrors, isEmpty);
