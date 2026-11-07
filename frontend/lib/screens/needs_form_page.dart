@@ -677,6 +677,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
             Expanded(
               child: ListView(
                 // 요청서는 길지 않다 — 화면 밖 칸도 만들어 두어야 빠진 칸으로 스크롤할 수 있다
+                // ignore: deprecated_member_use — 새 scrollCacheExtent는 3.41 이후에만 있어 팀원의 이전 Flutter에서도 빌드되게 둔다
                 cacheExtent: 4000,
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 children: [
