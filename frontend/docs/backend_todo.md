@@ -238,6 +238,10 @@ DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
 | `GET /reservations/me` | `paymentStatus` (`PENDING`/`PAID`) | 결제 버튼, 결제완료 표시, 홈 진행 표시 |
 | `GET /services` | `options[].capacity`, `options[].price` | 홈 "내 요청에 맞는 곳"의 인원 수용·예산 판단 |
 
+## 목록 응답에 개수 추가 요청 (성능)
+
+`GET /posts`는 글마다 `/quotes`, `GET /services`는 서비스마다 `/reviews/service`를 따로 불러요. 글·서비스가 N개면 요청이 N+1번 나가요. `PostResponse`에 제안 수, `ServiceResponse`에 리뷰 수·서비스별 평균 평점이 있으면 목록은 요청 한 번으로 끝낼 수 있어요.
+
 ## 회원 탈퇴 API 없음
 
 서버에 탈퇴 API(`DELETE /users/me` 등)가 없어요. 앱의 탈퇴 버튼이 서버 호출 없이 로그인 정보만 지우고 있어서 버튼을 뺐어요. 넣기로 하면 API 추가 후 화면을 다시 연결해요.

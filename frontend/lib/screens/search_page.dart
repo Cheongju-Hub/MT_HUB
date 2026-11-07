@@ -1232,7 +1232,7 @@ class _RequestCard extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: AppColors.light),
           const SizedBox(width: 3),
-          Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid)),
+          Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid))),
         ],
       );
 }

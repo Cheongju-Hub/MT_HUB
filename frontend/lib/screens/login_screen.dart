@@ -429,7 +429,6 @@ class _EmailLoginSheet extends StatefulWidget {
   State<_EmailLoginSheet> createState() => _EmailLoginSheetState();
 }
 
-enum _SheetMode { login, reset, resetSent }
 
 class _EmailLoginSheetState extends State<_EmailLoginSheet> {
   static final _emailRegex = RegExp(r'^[\w-.]+@([\w-]+\.)+[\w-]{2,}$');
@@ -437,7 +436,6 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
   final _pwFocus = FocusNode();
-  _SheetMode _mode = _SheetMode.login;
   bool _pwVisible = false;
   bool _loading = false;
   String? _error;
@@ -479,24 +477,6 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
     }
   }
 
-  Future<void> _sendReset() async {
-    if (!_emailValid) {
-      setState(() => _error = '이메일 형식을 확인해주세요');
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    // 🔄 비밀번호 재설정 API가 생기면 여기서 호출 (예: POST /users/password-reset)
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _mode = _SheetMode.resetSent;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -517,11 +497,7 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
                 const SizedBox(height: 22),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
-                  child: switch (_mode) {
-                    _SheetMode.login => _buildLogin(),
-                    _SheetMode.reset => _buildReset(),
-                    _SheetMode.resetSent => _buildResetSent(),
-                  },
+                  child: _buildLogin(),
                 ),
               ],
             ),
@@ -611,56 +587,4 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
     );
   }
 
-  Widget _buildReset() {
-    return Column(
-      key: const ValueKey('reset'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _title('비밀번호 재설정', '가입한 이메일로 재설정 링크를 보내드려요'),
-        AuthField(
-          controller: _emailCtrl,
-          hint: '이메일',
-          icon: Icons.mail_outline_rounded,
-          autofocus: true,
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.send,
-          onChanged: (_) => setState(() => _error = null),
-          onSubmitted: (_) => _sendReset(),
-          status: _error != null ? FieldStatus.error : (_emailValid ? FieldStatus.ok : FieldStatus.idle),
-          helper: _error,
-        ),
-        const SizedBox(height: 16),
-        AuthButton(label: '재설정 링크 보내기', loading: _loading, onTap: _emailCtrl.text.isNotEmpty ? _sendReset : null),
-        Center(
-          child: TextButton(
-            onPressed: () => setState(() => _mode = _SheetMode.login),
-            child: const Text('로그인으로 돌아가기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResetSent() {
-    return Column(
-      key: const ValueKey('sent'),
-      children: [
-        const SizedBox(height: 8),
-        Container(
-          width: 64,
-          height: 64,
-          decoration: const BoxDecoration(color: AppColors.primary3, shape: BoxShape.circle),
-          alignment: Alignment.center,
-          child: const Text('📮', style: TextStyle(fontSize: 30)),
-        ),
-        const SizedBox(height: 16),
-        const Text('메일을 보냈어요', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.dark)),
-        const SizedBox(height: 6),
-        Text('${_emailCtrl.text.trim()}\n메일함에서 링크를 눌러 새 비밀번호를 만들어주세요',
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid, height: 1.5)),
-        const SizedBox(height: 22),
-        AuthButton(label: '로그인으로 돌아가기', onTap: () => setState(() => _mode = _SheetMode.login)),
-      ],
-    );
-  }
 }

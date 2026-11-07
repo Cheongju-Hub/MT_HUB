@@ -510,8 +510,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
         Container(width: 30, height: 30, decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)), child: Icon(icon, size: 15, color: AppColors.primary)),
         const SizedBox(width: 10),
         Text(label, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-        const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(value, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
       ],
     );
   }
@@ -589,7 +589,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   child: Center(child: Text(isTop ? '🏆' : '${index + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
                 ),
                 const SizedBox(width: 8),
-                Text(bid.hostName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                Flexible(child: Text(bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -604,6 +604,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     child: const Text('최저가', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
                   ),
                 ],
+                const SizedBox(width: 8),
                 const Spacer(),
                 Text(bid.time, style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
               ],
@@ -888,12 +889,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
               children: [
                 Container(width: 44, height: 44, decoration: BoxDecoration(color: bid.color.withAlpha(38), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.receipt_long_rounded, color: bid.color, size: 22)),
                 const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(bid.hostName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                    Text(bid.badge, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(bid.hostName, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                      Text(bid.badge, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -958,7 +961,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-        Text(value, style: TextStyle(fontSize: highlight ? 16 : 13, fontWeight: FontWeight.w900, color: highlight ? AppColors.primary : AppColors.dark)),
+        const SizedBox(width: 12),
+        Flexible(child: Text(value, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: highlight ? 16 : 13, fontWeight: FontWeight.w900, color: highlight ? AppColors.primary : AppColors.dark))),
       ],
     );
   }

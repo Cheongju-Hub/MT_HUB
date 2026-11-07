@@ -164,7 +164,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(widget.room.hostName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                        Text(widget.room.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                         Text(widget.room.hostType, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                       ],
                     ),
@@ -180,7 +180,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           // 견적 알림 배너 — 견적 데이터 있는 방만 표시
           if (widget.room.quotePrice != null)
           GestureDetector(
-            onTap: () => _showQuoteDetail(),
+            onTap: () => _opensReservations ? widget.onOpenReservations!() : _showQuoteDetail(),
             child: Container(
             margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -195,7 +195,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 const SizedBox(width: 8),
                 Expanded(child: Text(
                   switch (_quoteStatus) {
-                    'ACCEPTED' => widget.room.isGuest ? '견적을 수락했어요. 예약 내역에서 결제해주세요' : '게스트가 견적을 수락했어요 ✓',
+                    'ACCEPTED' => widget.room.isGuest ? '견적을 수락했어요 ✓' : '게스트가 견적을 수락했어요 ✓',
                     'REJECTED' => widget.room.isGuest ? '거절한 견적이에요' : '게스트가 견적을 거절했어요',
                     _ => widget.room.isGuest ? '견적서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
@@ -204,7 +204,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(8)),
-                  child: const Text('확인', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                  child: Text(_opensReservations ? '예약 내역' : '확인', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -410,6 +410,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   bool _quoteBusy = false; // 수락·거절을 두 번 눌러도 한 번만 처리
+
+  /// 수락한 게스트는 결제·취소가 있는 예약 내역으로 바로 간다
+  bool get _opensReservations => _quoteStatus == 'ACCEPTED' && widget.room.isGuest && widget.onOpenReservations != null;
 
   Future<void> _acceptQuote() async {
     if (widget.room.quoteId == null || _quoteBusy) return;

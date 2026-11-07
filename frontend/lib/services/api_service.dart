@@ -864,16 +864,18 @@ class ApiService {
 
   // ── 사용자 ────────────────────────────────────
   static Future<Map<String, String>> fetchMe() async {
-    if (isMockMode) return {'name': UserSession.instance.name, 'email': UserSession.instance.email};
+    if (isMockMode) return {'name': UserSession.instance.name, 'email': UserSession.instance.email, 'phone': UserSession.instance.phone};
     final data = await _request('GET', '/users/me') as Map<String, dynamic>;
-    return {'name': data['name'] as String, 'email': data['email'] as String};
+    return {'name': data['name'] as String, 'email': data['email'] as String, 'phone': data['phone'] as String? ?? ''};
   }
 
   /// 백엔드는 name/phone만 지원 (email/birth는 개념 자체가 없음 — 로컬 표시용으로만 유지)
   static Future<bool> updateProfile({required String name, String? phone}) async {
     if (isMockMode) return true;
     try {
-      await _request('PATCH', '/users/me', body: {'name': name, 'phone': phone});
+      // 서버는 보낸 값으로 전화번호를 덮어쓴다 — 앱이 번호를 모르면 먼저 받아 지워지지 않게 한다
+      final keep = phone == null || phone.isEmpty ? (await fetchMe())['phone'] : phone;
+      await _request('PATCH', '/users/me', body: {'name': name, 'phone': keep});
       return true;
     } catch (_) {
       return false;

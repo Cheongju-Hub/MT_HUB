@@ -158,6 +158,21 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     _fetchReservations();
     _fetchReviews();
     _fetchMyPosts();
+    _syncProfile();
+  }
+
+  /// 전화번호 등은 로그인 응답에 없어 서버에서 받아 둔다
+  Future<void> _syncProfile() async {
+    try {
+      final me = await ApiService.fetchMe();
+      if (!mounted) return;
+      setState(() {
+        UserSession.instance.name = me['name'] ?? UserSession.instance.name;
+        UserSession.instance.phone = me['phone'] ?? '';
+      });
+    } catch (_) {
+      // 실패하면 다음 진입 때 다시 받는다 — 저장할 때도 다시 확인한다
+    }
   }
 
   Future<void> _fetchMyPosts() async {
@@ -337,12 +352,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   bool get wantKeepAlive => true; // ✅ 탭 전환 시 상태 유지
 
     // Future<void> _fetchMyData() async {
-    // 🔄 백엔드 연동 시:
-    // final quotes = await ApiService.fetchMyQuotes();
-    // final reservations = await ApiService.fetchMyReservations();
-    // final reviews = await ApiService.fetchMyReviews();
-    // setState(() { _quotes = quotes; _reservations = reservations; _reviews = reviews; });
-    // }
 
   @override
   void didUpdateWidget(MyPage old) {
@@ -353,6 +362,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       _fetchReservations();
       _fetchMyPosts();
       _fetchReviews();
+      _syncProfile();
     }
     // ✅ initialSubPage 변화 감지 → _subPage 즉시 반영 + quotes면 최근 견적 PostDetailPage push
     if (widget.initialSubPage != null && widget.initialSubPage != old.initialSubPage) {

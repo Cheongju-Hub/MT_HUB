@@ -26,8 +26,8 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-  String _searchCategory = '전체';
-  String _searchQuery = '';
+  final String _searchCategory = '전체';
+  final String _searchQuery = '';
   // ✅ 채팅 unread — ChatPage가 실제 채팅방 조회 후 onUnreadChanged로 갱신
   int _chatUnread = 0;
   String? _chatInitialHost; // ✅ 서비스 상세 → 채팅방 자동 오픈용
@@ -272,14 +272,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       'bids': '0',
       'budget': q['budget'] ?? '-',
     });
-    if (ApiService.isMockMode) kNotifs.insert(0, NotifItem(
-      id: 'notif_new_$stamp',
-      type: 'quote',
-      title: '요청이 올라갔어요!',
-      body: '${post.title} — 사장님들께 알림을 보냈어요. 제안이 오면 알려드릴게요.',
-      time: '방금',
-      isRead: false,
-    ));
+    if (ApiService.isMockMode) {
+      kNotifs.insert(0, NotifItem(
+        id: 'notif_new_$stamp',
+        type: 'quote',
+        title: '요청이 올라갔어요!',
+        body: '${post.title} — 사장님들께 알림을 보냈어요. 제안이 오면 알려드릴게요.',
+        time: '방금',
+        isRead: false,
+      ));
+    }
     postsRevision.value++;
     _onTabTapped(1);
     _searchPageKey.currentState?.showMine();

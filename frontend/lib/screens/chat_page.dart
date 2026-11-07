@@ -239,7 +239,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(room.hostName, style: TextStyle(fontSize: 14, fontWeight: (_unreadCounts[room.id] ?? 0) > 0 ? FontWeight.w900 : FontWeight.w700, color: AppColors.dark)),
+                      Expanded(child: Text(room.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: (_unreadCounts[room.id] ?? 0) > 0 ? FontWeight.w900 : FontWeight.w700, color: AppColors.dark))),
                       Text(room.time, style: TextStyle(fontSize: 11, color: (_unreadCounts[room.id] ?? 0) > 0 ? AppColors.primary : AppColors.light, fontWeight: FontWeight.w600)),
                     ],
                   ),

@@ -225,8 +225,10 @@ class _MainPageState extends State<MainPage> {
   }
 
   Widget _serviceList(List<_SvcMatch> items, {required double height}) {
+    // 사진(120) 아래 글자 영역만 시스템 글씨 크기에 맞춰 늘린다
+    final textArea = MediaQuery.textScalerOf(context).scale(height - 120);
     return SizedBox(
-      height: height,
+      height: 120 + textArea,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -675,8 +677,7 @@ class _TaskCard extends StatelessWidget {
                 children: [
                   const Text('최저 제안', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
                   const SizedBox(width: 6),
-                  Text(won(low), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3)),
-                  const Spacer(),
+                  Expanded(child: Text(won(low), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3))),
                   if (saved > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -933,10 +934,11 @@ class _ServiceCard extends StatelessWidget {
                 // 내 요청 기준으로 맞는 이유
                 if (match.fitsPeople != null || match.inBudget != null) ...[
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 4,
                     children: [
                       if (match.fitsPeople != null) _reason(match.fitsPeople! ? '${match.headcount}명 가능' : '${match.headcount}명 어려움', match.fitsPeople!),
-                      if (match.fitsPeople != null && match.inBudget != null) const SizedBox(width: 5),
                       if (match.inBudget != null) _reason(match.inBudget! ? '예산 안' : '예산 초과', match.inBudget!),
                     ],
                   ),

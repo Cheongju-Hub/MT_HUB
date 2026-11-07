@@ -29,6 +29,11 @@ void main() {
     expect(find.text('작성 중인 내용이 있어요'), findsNothing);
 
     await _openPensionForm(tester);
+    // 작은 화면에서는 목록을 내려야 항목이 만들어진다
+    for (var i = 0; i < 8 && find.text('풀빌라').hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200), warnIfMissed: false);
+      await settle(tester);
+    }
     await tapText(tester, '풀빌라');
     await settle(tester);
     await tester.binding.handlePopRoute();

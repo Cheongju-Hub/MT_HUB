@@ -14,10 +14,10 @@ class UserSession {
   UserSession._();
   static final UserSession instance = UserSession._();
 
-  String name  = '김민준';
-  String email = 'minzun@gmail.com';
-  String phone = '010-1234-5678';
-  String birth = '1999.03.15';
+  String name  = '';
+  String email = '';
+  String phone = '';
+  String birth = '';
   String? token; // 짧게 쓰는 액세스 토큰(JWT, 기본 30분)
   String? refreshToken; // 액세스 토큰이 만료되면 새로 받는 데 쓰는 토큰 (쓸 때마다 새 값으로 교체됨)
   DateTime? accessExpiresAt; // 액세스 토큰 만료 시각 — 만료 직전에 미리 갱신하는 데 쓴다
