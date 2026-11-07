@@ -736,6 +736,28 @@ class ApiService {
   static final List<Map<String, dynamic>> _mockReservations = [];
   static final List<ChatRoom> _mockChatRooms = [];
   static final List<Map<String, dynamic>> _mockSentQuotes = [];
+
+  /// 호스트 화면 시연용 예약 — 대기 2건, 결제까지 끝난 확정 1건
+  static final List<Map<String, dynamic>> _mockHostReservations = () {
+    String day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
+    Map<String, dynamic> item(String id, String guest, String option, int after, int people, int price, String status, String payment) => {
+      'reservationId': id,
+      'guestName': guest,
+      'serviceTitle': '청주 숲속 펜션',
+      'optionName': option,
+      'startDate': day(after),
+      'endDate': day(after + 1),
+      'headcount': people,
+      'price': price,
+      'reservationStatus': status,
+      'paymentStatus': payment,
+    };
+    return [
+      item('mock-host-res-1', '박서연', '단체동 1박', 10, 24, 680000, 'PENDING', 'PAID'),
+      item('mock-host-res-2', '이도윤', '독채 1박', 18, 12, 420000, 'PENDING', 'PENDING'),
+      item('mock-host-res-3', '최지우', '단체동 1박', 5, 30, 680000, 'CONFIRMED', 'PAID'),
+    ];
+  }();
   static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};
   static void mockPutMessages(String roomId, List<Map<String, dynamic>> messages) => _mockMessages[roomId] = List.of(messages);
 
@@ -1578,7 +1600,7 @@ class ApiService {
   /// 취소하면 얼마를 돌려받는지 미리 본다
   static Future<RefundPreview> fetchRefundPreview(String reservationId) async {
     if (isMockMode) {
-      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId, orElse: () => throw ApiException('예약을 찾을 수 없어요'));
+      final r = [..._mockReservations, ..._mockHostReservations].firstWhere((e) => e['reservationId'] == reservationId, orElse: () => throw ApiException('예약을 찾을 수 없어요'));
       if (r['reservationStatus'] == 'CANCELLED') return const RefundPreview(cancellable: false, reason: '이미 취소된 예약이에요.');
       final now = DateTime.now();
       final days = DateTime.parse(r['startDate'] as String).difference(DateTime(now.year, now.month, now.day)).inDays;
@@ -1606,7 +1628,7 @@ class ApiService {
     if (isMockMode) {
       final preview = await fetchRefundPreview(reservationId);
       if (!preview.cancellable) throw ApiException(preview.reason ?? '취소할 수 없는 예약이에요.');
-      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId);
+      final r = [..._mockReservations, ..._mockHostReservations].firstWhere((e) => e['reservationId'] == reservationId);
       r['reservationStatus'] = 'CANCELLED';
       if (preview.paid && preview.refundAmount > 0) {
         r['refundAmount'] = preview.refundAmount;
@@ -1621,13 +1643,16 @@ class ApiService {
 
   /// 내(호스트)가 받은 예약 요청 목록
   static Future<List<Map<String, dynamic>>> fetchHostReservations() async {
-    if (isMockMode) return [];
+    if (isMockMode) return _mockHostReservations.map((r) => Map<String, dynamic>.from(r)).toList();
     final list = await _request('GET', '/reservations/host/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
 
   static Future<bool> confirmReservation(String reservationId) async {
-    if (isMockMode) return true;
+    if (isMockMode) {
+      _mockHostReservations.firstWhere((r) => r['reservationId'] == reservationId)['reservationStatus'] = 'CONFIRMED';
+      return true;
+    }
     try {
       await _request('PATCH', '/reservations/$reservationId/confirm');
       return true;
@@ -1644,7 +1669,7 @@ class ApiService {
     required String content,
   }) async {
     if (isMockMode) {
-      final r = _mockReservations.firstWhere((e) => e['reservationId'] == reservationId, orElse: () => const {});
+      final r = [..._mockReservations, ..._mockHostReservations].firstWhere((e) => e['reservationId'] == reservationId, orElse: () => const {});
       _mockReviews.insert(0, {'reservationId': reservationId, 'hostName': r['optionName'] ?? '예약', 'rating': rating, 'content': content, 'createdAt': DateTime.now().toIso8601String()});
       return true;
     }

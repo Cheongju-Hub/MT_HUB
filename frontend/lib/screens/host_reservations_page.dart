@@ -108,7 +108,7 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
                             const SizedBox(height: 18),
                           ],
                           if (others.isNotEmpty) ...[
-                            const Text('지난 예약', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                            const Text('처리한 예약', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
                             const SizedBox(height: 10),
                             ...others.map((r) => _buildCard(r, actionable: false)),
                           ],
