@@ -145,7 +145,7 @@ class ApiService {
       id: 'post-1', title: '단체 숙소 및 바비큐 제안 요청',
       cat: '펜션', catEmoji: '🏡', loc: '강원도 강릉', count: '35명',
       budget: '150만원', bidCount: 2, authorName: '김민준', authorBadge: '손님',
-      detail: '11월 초 1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
+      detail: '1박 2일 단체 모임입니다. 단체 숙소와 바비큐 이용이 가능한 곳을 찾습니다.',
       deadline: _demoDay(5), schedule: '${_demoDay(5)} — ${_demoDay(6)}',
       tags: const ['단체', '바비큐', '숙박'], status: 'RECRUITING',
       bids: [

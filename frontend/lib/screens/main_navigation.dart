@@ -80,7 +80,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!exists) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('채팅은 사장님이 견적을 보내야 열려요. 견적이 도착하면 자동으로 채팅방이 생겨요!'),
+        content: Text('채팅은 사장님이 제안을 보내면 열려요. 제안이 도착하면 자동으로 채팅방이 생겨요!'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: Duration(seconds: 3),
@@ -266,11 +266,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     kMyQuotes.insert(0, {
       'postId': post.id,
       'title': post.title,
-      'cat': '${meta.emoji} $catName',
+      'cat': catName,
       'date': today,
       'status': '모집중',
       'bids': '0',
-      'budget': q['budget'] ?? '-',
+      'budget': post.budget, // 서버에서 받은 내 요청 목록과 같은 '100만원' 형식
     });
     if (ApiService.isMockMode) {
       kNotifs.insert(0, NotifItem(

@@ -695,7 +695,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                                 children: [
                                   Icon(Icons.info_outline_rounded, size: 13, color: AppColors.blue),
                                   SizedBox(width: 6),
-                                  Expanded(child: Text('실제 최종 금액은 견적 요청 후 사장님과 조율할 수 있어요', style: TextStyle(fontSize: 11, color: AppColors.blue, fontWeight: FontWeight.w600))),
+                                  Expanded(child: Text('조건을 올려 사장님 제안을 받으면 금액을 조율할 수 있어요', style: TextStyle(fontSize: 11, color: AppColors.blue, fontWeight: FontWeight.w600))),
                                 ],
                               ),
                             ),

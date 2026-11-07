@@ -197,7 +197,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           ..addAll(posts.map((p) => {
             'postId': p.id,
             'title': p.title,
-            'cat': '${p.catEmoji} ${p.cat}',
+            'cat': p.cat,
             'date': p.deadline,
             'status': p.isOpen ? '모집중' : p.isCompleted ? '완료' : '마감',
             'bids': '${p.bidCount}',
@@ -255,7 +255,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'reservationStatus': r['reservationStatus'] as String,
             'paymentStatus': r['paymentStatus'] as String? ?? 'PENDING',
             'refundAmount': r['refundAmount'] as int?,
-            'cat': '📋 예약',
+            'cat': '예약',
             'color': AppColors.primary,
             'hostId': r['hostId'],
             'hostName': r['hostName'],
@@ -1035,7 +1035,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8)),
-                              child: Text('💰 ${q['budget']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                              child: Text('예산 ${q['budget']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
                             ),
                             const SizedBox(width: 8),
                             Container(

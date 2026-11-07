@@ -689,7 +689,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 Container(
                   width: 26, height: 26,
                   decoration: BoxDecoration(color: isTop ? bid.color : AppColors.border, borderRadius: BorderRadius.circular(8)),
-                  child: Center(child: Text(isTop ? '🏆' : '${index + 1}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
+                  // 이모지 글꼴이 없는 웹에서도 보이게 1위는 아이콘으로, 나머지 순위는 연회색 위라 진한 글자로
+                  child: Center(child: isTop
+                      ? const Icon(Icons.emoji_events_rounded, color: Colors.white, size: 16)
+                      : Text('${index + 1}', style: const TextStyle(color: AppColors.mid, fontSize: 11, fontWeight: FontWeight.w900))),
                 ),
                 const SizedBox(width: 8),
                 Flexible(child: Text(bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
@@ -914,7 +917,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
               child: Column(
                 children: [
-                  _buildAcceptRow('견적 금액', bid.price, highlight: true),
+                  _buildAcceptRow('제안 금액', bid.price, highlight: true),
                   const Divider(height: 16, color: AppColors.border),
                   _buildAcceptRow('사장님', bid.hostName),
                   const Divider(height: 16, color: AppColors.border),

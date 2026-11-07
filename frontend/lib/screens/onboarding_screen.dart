@@ -141,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
                     child: Text(
-                      _currentPage == _pages.length - 1 ? '시작하기 🚀' : '다음',
+                      _currentPage == _pages.length - 1 ? '시작하기' : '다음',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                     ),
                   ),

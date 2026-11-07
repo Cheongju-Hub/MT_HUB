@@ -724,7 +724,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                       children: [
                         const Text('평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
                         const SizedBox(width: 8),
-                        Text(won(stats.avg), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        // 평균이라 원 단위까지 보이면 어색하다 — 천 원 단위로 반올림
+                        Text('약 ${won((stats.avg / 1000).round() * 1000)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
                         const SizedBox(width: 6),
                         Flexible(child: Text(stats.unitLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light))),
                       ],
