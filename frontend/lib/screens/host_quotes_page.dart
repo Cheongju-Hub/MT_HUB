@@ -132,8 +132,14 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
 
   Widget _buildCard(Map<String, dynamic> q) {
     final status = q['status'] as String? ?? 'PENDING';
-    final statusColor = _kStatusColor[status] ?? AppColors.mid;
     final post = _postOf(q);
+    // 손님이 다른 제안을 수락하거나 요청을 마감해도 서버는 이 견적을 PENDING으로 둔다 —
+    // "답변 대기"로 두면 오지 않을 답을 기다리게 되니, 글 상태로 실제 결과를 보여 준다
+    final closedForMe = status == 'PENDING' && post != null && !post.isOpen;
+    final statusLabel = closedForMe
+        ? (post.bids.any((b) => b.status == 'ACCEPTED') ? '다른 제안 선택됨' : '요청 마감')
+        : _kStatusLabel[status] ?? status;
+    final statusColor = closedForMe ? AppColors.light : _kStatusColor[status] ?? AppColors.mid;
     // 요청의 일정·인원·지역 — 어떤 모임에 보낸 견적인지 한눈에
     final summary = post == null ? '' : [post.schedule, post.count, post.loc].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
     return GestureDetector(
@@ -154,7 +160,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: statusColor.withAlpha(31), borderRadius: BorderRadius.circular(20)),
-                child: Text(_kStatusLabel[status] ?? status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor)),
+                child: Text(statusLabel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor)),
               ),
             ],
           ),
@@ -172,7 +178,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               // 게스트가 답하기 전까지 고칠 수 있다
-              if (status == 'PENDING')
+              if (status == 'PENDING' && !closedForMe)
                 TextButton(
                   onPressed: () async {
                     final saved = await showQuoteSheet(context, postId: q['postId']?.toString(), quoteId: '${q['quoteId']}', price: q['price'] as int?, description: q['description'] as String?);

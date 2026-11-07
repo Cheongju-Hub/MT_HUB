@@ -624,6 +624,26 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 손님이 마감한 요청에 보낸 견적 — 서버는 PENDING으로 두지만 "답변 대기"로 보이면 오지 않을 답을 기다린다
+  testWidgets('사장님: 마감된 요청에 보낸 견적은 "답변 대기"가 아니라 "요청 마감"', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true)..markPostClosedWithHostQuotePending();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      await tab(tester, '마이');
+      await settle(tester);
+      await tapText(tester, '내가 보낸 견적');
+      await settle(tester);
+      await shot(tester, '15_sent_quote_closed_post');
+      expect(find.text('요청 마감'), findsOneWidget);
+      expect(find.text('답변 대기'), findsNothing);
+      expect(find.text('수정'), findsNothing); // 마감된 요청의 견적은 고칠 일이 없다
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 견적 수락 알림 → 마감된 요청 상세. 수락됐다는 사실과 다음 할 일(받은 예약)이 보여야 한다
   testWidgets('사장님: 견적 수락 알림 → 수락됐어요 → 받은 예약', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');

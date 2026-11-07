@@ -300,6 +300,13 @@ DELETE /api/services/{serviceId}/options/{optionId}/images/{imageId}
 - 사장님이 **자기 서비스를 예약** (`ReservationService` 예약 생성): 서비스 주인과 예약자가 같으면 거절
 - 손님이 **자기 요청글에 견적** (`QuoteService.createQuote`): 글 작성자와 견적 사장님이 같으면 거절
 
+## 마감된 요청의 남은 견적 (11/8 · 선택)
+
+손님이 한 제안을 수락하거나(`QuoteService.acceptQuote` → `post.close()`) 요청을 마감해도, 나머지 사장님들의 견적은 `PENDING`으로 남고 알림도 없어요.
+
+- 프론트는 글이 마감됐으면 사장님의 "내가 보낸 견적"에 "다른 제안 선택됨" 또는 "요청 마감"으로 보이게 해 두었어요(qa_backlog Q151). 하지만 사장님은 앱을 열어 보기 전에는 알 수 없어요.
+- 권장: 수락·마감 때 남은 PENDING 견적을 정리(예: `CLOSED` 상태 추가 또는 REJECTED)하고, 그 사장님들에게 "다른 제안이 선택됐어요" 알림을 보내기. 상태를 새로 만들면 프론트 `_kStatusLabel`에 한 줄 추가가 필요해요.
+
 ## 연동 테스트 방법
 
 ```powershell

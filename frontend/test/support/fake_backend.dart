@@ -38,6 +38,12 @@ class FakeBackend {
     _post['status'] = 'CLOSED';
   }
 
+  /// 사장님이 견적을 보냈는데 손님이 답 없이 요청을 마감한 상태로 시작한다 (서버는 견적을 PENDING으로 둔다)
+  void markPostClosedWithHostQuotePending() {
+    _quoteSent = true;
+    _post['status'] = 'CLOSED';
+  }
+
   /// 사장님이 보낸 견적을 손님이 거절한 상태로 시작한다 (글은 아직 모집 중)
   void markHostQuoteRejected() {
     _quoteSent = true;
