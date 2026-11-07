@@ -15,6 +15,13 @@ class FakeBackend {
 
   final requests = <String>[];
   final List<String> failPaths = [];
+
+  /// true면 액세스·리프레시 토큰이 모두 거부된다 (세션 만료)
+  bool expired = false;
+
+  /// 등록된 요청글 — 앱이 서버 ID로 다룰 수 있어야 한다
+  Map<String, dynamic>? createdPost;
+  Map<String, dynamic>? _paying;
   bool _quoteSent = false;
   String _hostReservationStatus = 'PENDING';
 
@@ -60,15 +67,50 @@ class FakeBackend {
     requests.add(key);
     if (failPaths.contains(path)) return _error(500, '서버 오류가 발생했습니다.');
     final body = req.body.isEmpty ? const <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
+    if (expired && path != '/users/login') return _error(401, '인증이 필요합니다.');
 
     switch (key) {
       case 'POST /users/login':
         if (body['password'] != 'password123') return _error(401, '이메일 또는 비밀번호가 올바르지 않습니다.');
         return _ok({'userId': asHost ? hostId : guestId, 'email': body['email'], 'name': asHost ? '청주 숲속펜션' : '게스트', 'token': 'access', 'refreshToken': 'refresh', 'expiresIn': 1800});
+      case 'POST /auth/refresh':
+        return _ok({'token': 'access2', 'refreshToken': 'refresh2', 'expiresIn': 1800});
       case 'GET /posts':
-        return _ok([_post]);
+        return _ok([?createdPost, _post]);
       case 'GET /posts/me':
-        return _ok([_post]);
+        return _ok([?createdPost, _post]);
+      case 'POST /posts':
+        createdPost = {
+          ...body, 'postId': 101, 'userId': guestId, 'userName': '게스트', 'status': 'RECRUITING', 'createdAt': _now,
+        };
+        return _ok(createdPost);
+      case 'GET /posts/101':
+        return _ok(createdPost);
+      case 'PATCH /posts/101':
+        createdPost!.addAll(body);
+        return _ok(createdPost);
+      case 'PATCH /posts/101/close':
+        createdPost!['status'] = 'CLOSED';
+        return _ok(createdPost);
+      case 'GET /services/10/options/11':
+        return _ok({..._option, 'priceUnit': '1박', 'bookedPeriods': <dynamic>[], 'otherOptions': <dynamic>[]});
+      case 'POST /reservations':
+        final r = {
+          'reservationId': 402, 'guestId': guestId, 'guestName': '게스트', 'optionId': body['optionId'], 'quoteId': null, 'postId': null,
+          'optionName': _option['name'], 'serviceTitle': _service['title'], 'price': _option['price'], 'hostId': hostId, 'hostName': '청주 숲속펜션',
+          'startDate': body['startDate'], 'endDate': body['endDate'], 'headcount': body['headcount'], 'reservationStatus': 'PENDING', 'paymentStatus': 'PENDING',
+          'cancelReason': null, 'cancelledBy': null, 'refundAmount': null, 'refundedAt': null,
+        };
+        _reservations.add(r);
+        return _ok(r);
+      case 'GET /reservations/402/refund-preview':
+        return _ok({'cancellable': true, 'reason': null, 'paid': true, 'paidAmount': 500000, 'refundPercent': 100, 'refundAmount': 500000, 'daysBeforeStart': 10, 'cancelledByHost': false});
+      case 'PATCH /reservations/402/cancel':
+        _reservations.last
+          ..['reservationStatus'] = 'CANCELLED'
+          ..['paymentStatus'] = 'REFUNDED'
+          ..['refundAmount'] = 500000;
+        return _ok(_reservations.last);
       case 'GET /posts/100':
         return _ok(_post);
       case 'GET /quotes':
@@ -137,10 +179,12 @@ class FakeBackend {
       case 'GET /post-drafts/me':
         return _ok(null);
       case 'POST /payments/prepare':
-        return _ok({'paymentId': 'order_1', 'amount': _quote['price'], 'orderName': '20명 펜션 찾아요', 'pgProvider': null, 'clientKey': null, 'customerKey': null});
+        _paying = _reservations.firstWhere((r) => '${r['reservationId']}' == '${body['reservationId']}');
+        return _ok({'paymentId': 'order_1', 'amount': _paying!['price'], 'orderName': _paying!['optionName'], 'pgProvider': null, 'clientKey': null, 'customerKey': null});
       case 'POST /payments/confirm':
-        _reservations.first['paymentStatus'] = 'PAID';
-        return _ok({'paymentId': 'order_1', 'reservationId': 400, 'method': 'KAKAOPAY', 'methodDetail': null, 'amount': _quote['price'], 'approvedAt': _now});
+        _paying!['paymentStatus'] = 'PAID';
+        _paying!['reservationStatus'] = 'CONFIRMED';
+        return _ok({'paymentId': 'order_1', 'reservationId': _paying!['reservationId'], 'method': 'KAKAOPAY', 'methodDetail': null, 'amount': _paying!['price'], 'approvedAt': _now});
       case 'GET /reviews/me':
         return _ok(_reviews);
       case 'POST /reviews':

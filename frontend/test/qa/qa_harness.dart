@@ -66,6 +66,11 @@ void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder
   final original = FlutterError.onError;
   addTearDown(() => FlutterError.onError = original); // 안 돌려놓으면 테스트 프레임워크가 실패로 처리한다
   FlutterError.onError = (details) {
+    // 테스트 자체의 실패(expect 등)는 프레임워크에 넘겨야 이유가 보이고 다음 테스트로 넘어간다
+    if (details.library == 'Flutter test framework') {
+      original?.call(details);
+      return;
+    }
     final text = details.exceptionAsString();
     final msg = text.split('\n').first;
     // 테스트 환경에서는 네트워크 이미지가 항상 실패하므로 제외

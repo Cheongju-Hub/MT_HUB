@@ -91,13 +91,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
       await _refreshPosts();
     } catch (_) {}
     if (!mounted) return;
+    setState(() {}); // 화면에 남아 고친 내용을 바로 보여준다
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
       content: Text('요청을 수정했어요'),
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.successGreen,
       duration: Duration(seconds: 2),
     ));
-    widget.onBack(); // 이 화면은 받은 글 기준이라, 목록으로 돌아가 최신 내용을 보게 한다
   }
 
   void _confirmClosePost() {

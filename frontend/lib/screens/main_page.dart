@@ -919,10 +919,14 @@ class _ServiceCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFB800)),
-                    const SizedBox(width: 2),
-                    Text(item.score, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                    Text(' ($reviews)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.mid)),
+                    if (reviews == 0)
+                      const Text('신규', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary))
+                    else ...[
+                      const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFB800)),
+                      const SizedBox(width: 2),
+                      Text(item.score, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                      Text(' ($reviews)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.mid)),
+                    ],
                     Flexible(
                       child: Text(' · ${item.hostName}', maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.mid)),

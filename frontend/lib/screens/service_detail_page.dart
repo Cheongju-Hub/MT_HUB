@@ -509,12 +509,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       // ── 타이틀 + 태그 ──────────────
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: item.tagColor, borderRadius: BorderRadius.circular(8)),
-                            child: Text(item.tag, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-                          ),
-                          const SizedBox(width: 8),
+                          if (item.tag.isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: item.tagColor, borderRadius: BorderRadius.circular(8)),
+                              child: Text(item.tag, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: AppColors.border)),
@@ -531,10 +533,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           const SizedBox(width: 3),
                           Text(item.location, style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
                           const SizedBox(width: 12),
-                          const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
-                          const SizedBox(width: 3),
-                          Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                          Text(' (${item.reviewCount}개 리뷰)', style: const TextStyle(fontSize: 12, color: AppColors.light)),
+                          if (item.reviews.isEmpty)
+                            const Text('아직 리뷰가 없어요', style: TextStyle(fontSize: 12, color: AppColors.light))
+                          else ...[
+                            const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
+                            const SizedBox(width: 3),
+                            Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                            Text(' (${item.reviewCount}개 리뷰)', style: const TextStyle(fontSize: 12, color: AppColors.light)),
+                          ],
                         ],
                       ),
 

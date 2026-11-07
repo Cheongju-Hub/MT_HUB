@@ -173,6 +173,128 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  testWidgets('요청글 등록 → 수정 → 마감이 서버 ID로 동작한다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_post');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tapText(tester, '펜션', contains: false);
+      await settle(tester);
+      await tapText(tester, '날짜를 선택해주세요');
+      await settle(tester);
+      await tester.tap(find.byTooltip('다음 달'));
+      await settle(tester);
+      await tapText(tester, '15', contains: false, last: true);
+      await tapText(tester, '확인', contains: false, last: true);
+      await settle(tester);
+      await shot(tester, '01_form');
+      await tapText(tester, '사장님들께 제안 요청하기', last: true);
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '02_created');
+      expect(server.createdPost, isNotNull);
+      expect(server.createdPost!['category'], 'PENSION');
+      expect(kPosts.first.id, '101');
+
+      if (find.textContaining('20명 펜션 찾아요').evaluate().isEmpty) await tapText(tester, '내 요청');
+      await tapText(tester, '펜션 찾아요');
+      await settle(tester);
+      await shot(tester, '03_detail');
+      await tapText(tester, '요청 수정');
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, '수정한 요청 제목');
+      await settle(tester);
+      await tapText(tester, '저장하기');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '04_edited');
+      expect(server.requests, contains('PATCH /posts/101'));
+      expect(server.createdPost!['title'], '수정한 요청 제목');
+
+      await tapText(tester, '요청 마감하기');
+      await settle(tester);
+      await shot(tester, '05_close_dialog');
+      await tapText(tester, '마감하기', contains: false, last: true);
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '06_closed');
+      expect(server.requests, contains('PATCH /posts/101/close'));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('즉시 예약 → 결제 → 취소하면 환불로 남는다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_booking');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '탐색');
+      await settle(tester);
+      await tapText(tester, '청주 숲속 펜션');
+      await settle(tester);
+      await shot(tester, '01_service');
+      await tapText(tester, '예약하기', contains: false);
+      await settle(tester);
+      await tapText(tester, '날짜를 선택해주세요');
+      await settle(tester);
+      await tapText(tester, '20', contains: false, last: true);
+      await tapText(tester, '21', contains: false, last: true);
+      await tapText(tester, '저장');
+      await settle(tester);
+      await shot(tester, '02_dates');
+      await tapText(tester, '예약하고 결제하기');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '03_checkout');
+      expect(server.requests, contains('POST /reservations'));
+      await tapText(tester, '카카오페이');
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
+      await settle(tester);
+      await tapText(tester, '주문 내용을 확인했으며');
+      await tapText(tester, '결제', last: true);
+      await settle(tester, const Duration(seconds: 4));
+      await shot(tester, '04_paid');
+      expect(server.requests, contains('POST /payments/confirm'));
+      await tapText(tester, '확인', contains: false, last: true);
+      await settle(tester);
+      await shot(tester, '04b_after_receipt');
+      await tester.binding.handlePopRoute(); // 결제 뒤에는 서비스 상세로 돌아온다
+      await settle(tester);
+
+      await tab(tester, '마이');
+      await settle(tester);
+      await tapText(tester, '예약 내역');
+      await settle(tester);
+      await shot(tester, '05_reservation');
+      await tapText(tester, '예약 취소');
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '06_refund_preview');
+      expect(find.textContaining('500,000'), findsWidgets);
+      await tapText(tester, '취소하기', last: true);
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '07_cancelled');
+      expect(server.requests, contains('PATCH /reservations/402/cancel'));
+      expect(find.text('취소됨'), findsOneWidget);
+      expect(find.textContaining('환불 ₩500,000'), findsOneWidget);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('세션이 만료되면 로그인 화면으로 돌아간다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      ApiService.onSessionExpired = goToLoginAfterExpiry;
+      await _login(tester);
+      expect(find.text('이메일로 로그인'), findsNothing);
+      server.expired = true;
+      await tab(tester, '마이');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '13_session_expired');
+      expect(find.text('이메일로 로그인'), findsOneWidget);
+      expect(UserSession.instance.token, isNull);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('틀린 비밀번호는 서버 안내를 보여주고 로그인하지 않는다', (tester) async {
     setUpQaView(tester, folder: 'real_flow');
     final server = FakeBackend();

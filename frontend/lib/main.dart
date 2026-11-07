@@ -16,22 +16,25 @@ void main() async {
   UserSession.instance.restore(prefs);
 
   // ✅ 토큰 만료(401) 감지 시 어디서든 로그인 화면으로 강제 이동
-  ApiService.onSessionExpired = () {
-    final nav = rootNavigatorKey.currentState;
-    if (nav == null) return;
-    nav.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
-    ScaffoldMessenger.of(nav.context).showSnackBar(const SnackBar(
-      content: Text('로그인 세션이 만료됐어요. 다시 로그인해주세요.'),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: AppColors.orange,
-      duration: Duration(seconds: 3),
-    ));
-  };
+  ApiService.onSessionExpired = goToLoginAfterExpiry;
 
   runApp(const SpaceHubApp());
+}
+
+/// 세션이 만료되면 어디에 있든 로그인 화면으로 보내고 이유를 알려 준다
+void goToLoginAfterExpiry() {
+  final nav = rootNavigatorKey.currentState;
+  if (nav == null) return;
+  nav.pushAndRemoveUntil(
+    MaterialPageRoute(builder: (_) => const LoginScreen()),
+    (route) => false,
+  );
+  ScaffoldMessenger.of(nav.context).showSnackBar(const SnackBar(
+    content: Text('로그인 세션이 만료됐어요. 다시 로그인해주세요.'),
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: AppColors.orange,
+    duration: Duration(seconds: 3),
+  ));
 }
 
 bool _hasSeenOnboarding = false;
