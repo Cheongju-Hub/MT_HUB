@@ -388,8 +388,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!kNotifs.any((e) => e.id == n.id)) {
       setState(() => kNotifs.insert(0, n));
     }
-    // 제안 도착·수락·거절·새 요청은 화면의 데이터도 바뀐 것 — 배너만 띄우면 홈의 "제안 N개"가 그대로 남는다
-    const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED'};
+    // 제안 도착·수락·거절·새 요청·예약 결제·취소는 화면의 데이터도 바뀐 것 — 배너만 띄우면 홈의 "제안 N개"·"확정 대기 예약"이 그대로 남는다
+    const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED', 'RESERVATION_CONFIRMED', 'RESERVATION_CANCELLED'};
     if (dataChanging.contains(n.kind)) {
       _searchPageKey.currentState?.refreshOnVisit(force: true);
       if (n.kind == 'QUOTE_RECEIVED') _chatPageKey.currentState?.refreshRooms(); // 제안과 함께 생긴 채팅방

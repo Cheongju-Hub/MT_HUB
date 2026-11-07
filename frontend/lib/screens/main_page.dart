@@ -78,6 +78,7 @@ class _MainPageState extends State<MainPage> {
   void _onRevision() {
     if (mounted) setState(() {});
     _loadReservations(); // 제안 수락 → 예약 생성 등을 바로 반영
+    _loadHostSummary(); // 사장님 현황(확정 대기 예약)도 함께
   }
 
   void _onScroll() {
