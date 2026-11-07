@@ -388,6 +388,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!kNotifs.any((e) => e.id == n.id)) {
       setState(() => kNotifs.insert(0, n));
     }
+    // 제안 도착·수락·거절·새 요청은 화면의 데이터도 바뀐 것 — 배너만 띄우면 홈의 "제안 N개"가 그대로 남는다
+    const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED'};
+    if (dataChanging.contains(n.kind)) {
+      _searchPageKey.currentState?.refreshOnVisit(force: true);
+      if (n.kind == 'QUOTE_RECEIVED') _chatPageKey.currentState?.refreshRooms(); // 제안과 함께 생긴 채팅방
+    }
     if (mutedNotiTypes.contains(n.type)) return;
     // 지금 보고 있는 채팅방의 메시지는 화면에 이미 나오므로 배너를 띄우지 않는다
     if (n.kind == 'MESSAGE_RECEIVED' && _currentIndex == 3 && n.targetId != null && n.targetId == openChatRoomId.value) return;

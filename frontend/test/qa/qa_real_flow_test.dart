@@ -548,6 +548,34 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 실시간 알림(새 요청)이 오면 배너만이 아니라 보고 있는 홈의 숫자도 바뀐다
+  testWidgets('사장님: 키워드 새 요청 알림이 오면 홈의 맞는 새 요청 수가 바로 늘어난다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true);
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('1'), findsWidgets); // 맞는 새 요청 1건
+      server.createdPost = {
+        'postId': 101, 'userId': FakeBackend.guestId, 'userName': '손님', 'title': '30명 워크숍 펜션 급구', 'content': '세미나실 필요',
+        'region': '충북 청주', 'startDate': DateTime.now().add(const Duration(days: 20)).toIso8601String().substring(0, 10),
+        'endDate': DateTime.now().add(const Duration(days: 21)).toIso8601String().substring(0, 10),
+        'headcount': 30, 'budget': 1500000, 'category': 'PENSION', 'status': 'RECRUITING', 'createdAt': DateTime.now().toIso8601String().substring(0, 19),
+      };
+      ApiService.incomingNotifs.add(ApiService.notifFromServer({
+        'notificationId': 950, 'type': 'KEYWORD_POST_MATCHED', 'message': "'펜션' 키워드에 맞는 새 요청이 올라왔어요", 'isRead': false,
+        'createdAt': DateTime.now().toIso8601String().substring(0, 19), 'targetType': 'POST', 'targetId': 101,
+      }));
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '13_home_after_keyword_notif');
+      final tile = find.ancestor(of: find.text('맞는 새 요청'), matching: find.byType(Column)).first;
+      expect(find.descendant(of: tile, matching: find.text('2')), findsOneWidget);
+      await settle(tester, const Duration(seconds: 6));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 거절된 견적은 목록에서 빠지지만, 사장님에게 "견적 보내기"가 다시 나오면 안 된다(서버가 두 번째 견적을 거절)
   testWidgets('사장님: 거절된 견적의 요청은 다시 견적 보내기가 아니라 거절됐다고 보인다', (tester) async {
     setUpQaView(tester, folder: 'real_flow_host');

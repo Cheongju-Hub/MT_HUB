@@ -143,9 +143,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
 
   /// 홈·탐색 탭에 들어올 때 요청글을 조용히 다시 받는다 (30초에 한 번까지 — 글마다 견적 조회가 따라붙는다).
   /// 처음 받은 목록만 쓰면 앱을 켜 둔 사장님에게 새 손님 요청이 보이지 않았다
-  Future<void> refreshOnVisit() async {
+  Future<void> refreshOnVisit({bool force = false}) async {
     final now = DateTime.now();
-    if (_lastVisitRefresh != null && now.difference(_lastVisitRefresh!) < const Duration(seconds: 30)) return;
+    if (!force && _lastVisitRefresh != null && now.difference(_lastVisitRefresh!) < const Duration(seconds: 30)) return;
     _lastVisitRefresh = now;
     try {
       final posts = await ApiService.fetchPosts();
