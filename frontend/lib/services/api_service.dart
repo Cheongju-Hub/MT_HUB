@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFor, catMeta;
+import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta;
 import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
@@ -52,6 +52,12 @@ class ApiService {
   static final Set<String> _mockWishedPosts = <String>{};
   static Map<String, dynamic>? _mockPostDraft;
 
+  /// Mock 데모 계정이 사장님으로 가진 서비스 — 처음 두 개 (호스트 화면도 둘러볼 수 있게)
+  static Iterable<ServiceItem> get _mockMyServices => _mockServices.take(2);
+
+  /// Mock 데모 계정 본인의 서비스 ID — AI 픽 등에서 나에게 알림을 보내지 않게
+  static Set<String> get mockMyServiceIds => _mockMyServices.map((s) => s.id).toSet();
+
   static final List<ServiceItem> _mockServices = [
     ServiceItem(
       id: 'svc-1', title: '가평 숲속 독채 펜션', location: '경기 가평',
@@ -79,7 +85,7 @@ class ApiService {
     ),
     ServiceItem(
       id: 'svc-2', title: '충청권 단체 전세버스', location: '충북 청주',
-      price: '₩350,000~', score: '4.8', reviewCount: '64',
+      price: '₩350,000~', score: '0.0', reviewCount: '0',
       tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
       hostName: '청주관광버스', hostBadge: '인증 사장님',
@@ -87,54 +93,6 @@ class ApiService {
       highlights: const ['45인승', '보험 가입', '일정 협의 가능'],
       reviews: const [], options: const [
         ServiceOptionData(id: 'opt-2', name: '45인승 왕복', price: 350000, capacity: 45),
-      ],
-    ),
-    ServiceItem(
-      id: 'svc-3', title: '워크숍 음향·빔프로젝터', location: '충북 청주',
-      price: '₩80,000~', score: '4.7', reviewCount: '32',
-      tag: '실속', tagColor: AppColors.orange, cardColor: AppColors.orangeBg,
-      icon: Icons.speaker_rounded, category: '워크숍', chips: const ['음향', '프로젝터', '마이크'],
-      hostName: '올인원 렌탈', hostBadge: '인증 사장님',
-      description: '워크숍과 세미나에 필요한 장비를 대여합니다.',
-      highlights: const ['장비 설치 지원', '마이크 포함', '당일 대여 가능'],
-      reviews: const [], options: const [
-        ServiceOptionData(id: 'opt-3', name: '기본 장비 세트', price: 80000, capacity: 100),
-      ],
-    ),
-    ServiceItem(
-      id: 'svc-4', title: '단체 바비큐 케이터링', location: '충북 제천',
-      price: '₩18,000~', score: '4.8', reviewCount: '51',
-      tag: '모임 추천', tagColor: AppColors.green, cardColor: AppColors.green3,
-      icon: Icons.outdoor_grill_rounded, category: '식당', chips: const ['단체식', '현장 배송', '바비큐'],
-      hostName: '맛있는 모임', hostBadge: '인증 사장님',
-      description: '단체 인원에 맞춰 식사와 바비큐를 준비합니다.',
-      highlights: const ['인원별 견적', '현장 배송', '메뉴 협의'],
-      reviews: const [], options: const [
-        ServiceOptionData(id: 'opt-4', name: '1인 식사', price: 18000, capacity: 100),
-      ],
-    ),
-    ServiceItem(
-      id: 'svc-5', title: '단체 파티룸 대관', location: '전국 협의',
-      price: '₩200,000~', score: '4.9', reviewCount: '27',
-      tag: '프로그램', tagColor: AppColors.pink, cardColor: AppColors.primary3,
-      icon: Icons.celebration_rounded, category: '파티룸', chips: const ['단체 대관', '음향', '프로젝터'],
-      hostName: '플레이타임', hostBadge: '인증 사장님',
-      description: '단체 모임과 행사를 위한 파티룸입니다.',
-      highlights: const ['단체 이용 가능', '음향 시설', '시간 협의'],
-      reviews: const [], options: const [
-        ServiceOptionData(id: 'opt-5', name: '파티룸 3시간 대관', price: 200000, capacity: 100),
-      ],
-    ),
-    ServiceItem(
-      id: 'svc-6', title: '청주 감성 파티룸', location: '충북 청주',
-      price: '₩150,000~', score: '4.6', reviewCount: '19',
-      tag: '기록', tagColor: AppColors.blue, cardColor: AppColors.blue3,
-      icon: Icons.photo_camera_rounded, category: '파티룸', chips: const ['스냅', '단체 사진', '원본 제공'],
-      hostName: '오늘의 기록', hostBadge: '인증 사장님',
-      description: '친구·학과 모임을 위한 감성적인 공간입니다.',
-      highlights: const ['감성 인테리어', '단체 이용', '예약 시간 협의'],
-      reviews: const [], options: const [
-        ServiceOptionData(id: 'opt-6', name: '파티룸 2시간 대관', price: 150000, capacity: 100),
       ],
     ),
     ..._demoServiceItems(),
@@ -931,7 +889,7 @@ class ApiService {
 
   /// 내가 호스트로 운영하는 서비스의 카테고리 — 맞는 요청을 골라 보여주는 데 쓴다
   static Set<String> myServiceCategories() {
-    if (isMockMode) return _mockServices.take(2).map((s) => s.category).toSet();
+    if (isMockMode) return _mockMyServices.map((s) => s.category).toSet();
     final me = UserSession.instance.userId;
     if (me == null) return const {};
     return kServices.where((s) => s.hostId == me).map((s) => s.category).toSet();
@@ -1124,7 +1082,7 @@ class ApiService {
   }
 
   static Future<List<ServiceItem>> fetchMyServices() async {
-    if (isMockMode) return _mockServices.take(2).toList(); // 데모 계정은 호스트 화면도 둘러볼 수 있게 서비스 2개를 가진 것으로
+    if (isMockMode) return _mockMyServices.toList(); // 데모 계정은 호스트 화면도 둘러볼 수 있게 서비스 2개를 가진 것으로
     final list = await _request('GET', '/services/me') as List<dynamic>;
     return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
   }
@@ -1830,7 +1788,7 @@ class ApiService {
   /// 호스트인 내가 받은 리뷰 전체 — (리뷰, 서비스 이름). 견적 수락 예약의 리뷰는 서비스 이름이 없다
   static Future<List<(ReviewItem, String?)>> fetchReceivedReviews() async {
     if (isMockMode) {
-      return [for (final s in _mockServices.take(2)) for (final r in s.reviews) (r, s.title)];
+      return [for (final s in _mockMyServices) for (final r in s.reviews) (r, s.title)];
     }
     final list = await _request('GET', '/reviews/host/${UserSession.instance.userId}') as List<dynamic>;
     return list.map((r) {
@@ -1841,7 +1799,7 @@ class ApiService {
 
   /// 카테고리 평균 시세 — 집계할 옵션이 없으면 null
   static Future<PriceStats?> fetchPriceStats(String categoryLabel) async {
-    if (isMockMode) return statsFor(categoryLabel);
+    if (isMockMode) return statsFromServices(categoryLabel, _mockServices);
     final m = await _request('GET', '/stats/prices?category=${_categoryToBackend[categoryLabel] ?? 'PARTY_ROOM'}') as Map<String, dynamic>;
     if ((m['count'] as num? ?? 0) == 0 || m['avg'] == null) return null;
     return PriceStats(m['min'] as int, m['max'] as int, m['avg'] as int, m['unitLabel'] as String? ?? '');

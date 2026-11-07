@@ -305,19 +305,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   // 🔄 Mock 모드 전용 — 실제 서버가 붙으면 호스트가 보내는 견적이 이 역할을 한다
   void _simulateBids(PostData post) {
-    const hosts = <String, List<String>>{
-      '펜션': ['대청호 숲속 독채', '미동산 스테이', '속리산 풀빌라'],
-      '식당': ['가경동 숯불 단체룸', '문의 장작구이', '율량동 한상'],
-      '전세버스': ['청주관광', '청원관광', '충북고속'],
-      '워크숍': ['플레이그라운드', '세미나룸 청주', '대청호 체험'],
-      '파티룸': ['율량 무드', '성안길 루프탑', '가경 노래방룸'],
-    };
+    // 데모 카탈로그에서 같은 카테고리 사장님 3명 — 제안 카드에 평점과 "서비스 보기"가 함께 나온다
+    final names = <String>{
+      for (final s in kServices)
+        if (s.id.startsWith('demo-svc-') && s.category == post.cat) s.hostName,
+    }.take(3).toList();
+    if (names.isEmpty) return;
     const factors = [0.92, 0.84, 0.97];
     const delays = [4, 9, 16];
-    final names = hosts[post.cat] ?? hosts['펜션']!;
     final budget = parseWon(post.budget);
     final base = budget > 0 ? budget : 500000;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < names.length; i++) {
       Timer(Duration(seconds: delays[i]), () {
         if (!mounted) return;
         final price = ((base * factors[i]) / 1000).round() * 1000;
@@ -326,7 +324,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           hostName: names[i],
           badge: '사장님',
           price: won(price),
-          message: '조건 확인했어요. 인원·일정 기준으로 맞춘 견적이에요.',
+          message: '조건 확인했어요. 인원·일정에 맞춘 금액이에요.',
           time: '방금',
           color: catMeta(post.cat).color,
         ));

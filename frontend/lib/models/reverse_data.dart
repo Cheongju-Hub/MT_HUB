@@ -153,95 +153,8 @@ const kNeedSpecs = <String, List<NeedField>>{
 List<NeedField> needSpec(String cat) => kNeedSpecs[cat] ?? kNeedSpecs['펜션']!;
 
 // ────────────────────────────────────────────────
-// 시세 목록
+// 시세 (요청서의 평균 시세 안내)
 // ────────────────────────────────────────────────
-class Listing {
-  final String id;
-  final String cat;
-  final String name;
-  final String area;
-  final double km; // 청주 시내 기준 거리
-  final int price; // 원
-  final String unitLabel;
-  final double rating;
-  final int reviews;
-  final int popularity; // 높을수록 인기
-  final int daysAgo; // 등록 후 경과일 (작을수록 최신)
-  final List<String> chips;
-  const Listing(this.id, this.cat, this.name, this.area, this.km, this.price, this.unitLabel,
-      this.rating, this.reviews, this.popularity, this.daysAgo, this.chips);
-}
-
-const kListings = <Listing>[
-  // 펜션
-  Listing('p1', '펜션', '대청호 숲속 독채', '청주 문의면', 14, 320000, '1박 · 단체 기준', 4.9, 214, 98, 30, ['독채', '바비큐', '최대 20명']),
-  Listing('p2', '펜션', '미동산 스테이', '청주 상당구', 9, 260000, '1박 · 단체 기준', 4.7, 98, 71, 5, ['마당', '취사', '최대 15명']),
-  Listing('p3', '펜션', '속리산 풀빌라', '보은', 52, 540000, '1박 · 단체 기준', 4.8, 77, 88, 12, ['풀빌라', '수영장', '최대 30명']),
-  Listing('p4', '펜션', '의림지 단체펜션', '제천', 98, 480000, '1박 · 단체 기준', 4.6, 131, 64, 60, ['여러 동', '노래방', '최대 40명']),
-  Listing('p5', '펜션', '가평 강변 독채', '경기 가평', 135, 690000, '1박 · 단체 기준', 4.9, 305, 95, 3, ['독채', '바비큐', '수영장']),
-  Listing('p6', '펜션', '산막이 황토펜션', '괴산', 41, 190000, '1박 · 단체 기준', 4.5, 58, 40, 1, ['황토방', '바비큐', '최대 12명']),
-  // 식당
-  Listing('r1', '식당', '가경동 숯불 단체룸', '청주 흥덕구', 3, 18000, '1인 기준', 4.7, 322, 93, 8, ['단독 룸', '고기', '주차']),
-  Listing('r2', '식당', '율량동 한상 뷔페', '청주 청원구', 5, 15900, '1인 기준', 4.5, 540, 99, 90, ['뷔페', '단체석', '주차']),
-  Listing('r3', '식당', '성안길 코스 다이닝 룸', '청주 상당구', 2, 45000, '1인 기준', 4.8, 88, 55, 4, ['단독 룸', '코스', '주류']),
-  Listing('r4', '식당', '오창 도시락 케이터링', '청주 오창', 12, 11000, '1인 기준', 4.6, 143, 70, 15, ['도시락', '배달', '최소 20인']),
-  Listing('r5', '식당', '산남동 횟집 단체 코스', '청주 서원구', 4, 38000, '1인 기준', 4.4, 61, 38, 30, ['회', '단체석', '주류']),
-  Listing('r6', '식당', '문의 장작구이 바비큐', '청주 문의면', 15, 28000, '1인 기준', 4.9, 207, 85, 2, ['바비큐', '야외', '주류']),
-  // 전세버스
-  Listing('b1', '전세버스', '청주관광 45인승', '청주', 3, 450000, '1대 · 당일 왕복', 4.8, 164, 96, 20, ['45인승', '기사 포함', '마이크']),
-  Listing('b2', '전세버스', '충북고속 리무진 28인', '청주', 5, 580000, '1대 · 당일 왕복', 4.9, 92, 74, 6, ['28인승', '리무진', 'TV']),
-  Listing('b3', '전세버스', '오송 중형 25인승', '청주 오송', 11, 360000, '1대 · 당일 왕복', 4.6, 71, 52, 40, ['25인승', '기사 포함']),
-  Listing('b4', '전세버스', '청원관광 노래방 버스', '청주 청원구', 8, 490000, '1대 · 당일 왕복', 4.7, 133, 82, 10, ['45인승', '노래방', '마이크']),
-  Listing('b5', '전세버스', '대전 우등 45인승', '대전', 38, 520000, '1대 · 당일 왕복', 4.5, 55, 45, 2, ['45인승', '우등', '짐칸']),
-  Listing('b6', '전세버스', '증평 25인승', '증평', 28, 330000, '1대 · 당일 왕복', 4.4, 33, 30, 75, ['25인승', '기사 포함']),
-  // 워크숍
-  Listing('w1', '워크숍', '플레이그라운드 팀빌딩', '청주', 6, 600000, '1회 · 40명 기준', 4.8, 112, 91, 14, ['레크', '진행자', '장비 포함']),
-  Listing('w2', '워크숍', '세미나룸 대관+음향', '청주 흥덕구', 4, 450000, '1일 · 40명 기준', 4.6, 87, 66, 9, ['빔프로젝터', '음향', '다과']),
-  Listing('w3', '워크숍', '괴산 MT형 워크숍', '괴산', 41, 1800000, '1박 · 40명 기준', 4.7, 45, 58, 25, ['1박', '장소 포함', '식사']),
-  Listing('w4', '워크숍', '체육대회 풀 진행', '청주 오송', 10, 900000, '1회 · 40명 기준', 4.5, 63, 49, 3, ['체육대회', '진행자', '상품']),
-  Listing('w5', '워크숍', '리더십 특강 (외부강사)', '청주', 3, 700000, '2시간 · 40명 기준', 4.9, 74, 80, 50, ['강연', '질의응답']),
-  Listing('w6', '워크숍', '대청호 숲 체험', '청주 문의면', 16, 750000, '반나절 · 40명 기준', 4.8, 52, 61, 1, ['야외', '체험', '간식']),
-  // 파티룸
-  Listing('t1', '파티룸', '율량 감성 파티룸 무드', '청주 청원구', 5, 120000, '4시간 · 12명 기준', 4.8, 188, 94, 12, ['빔프로젝터', '보드게임', '데코']),
-  Listing('t2', '파티룸', '성안길 루프탑 룸', '청주 상당구', 2, 180000, '4시간 · 12명 기준', 4.9, 142, 90, 4, ['루프탑', '주류 반입', '음향']),
-  Listing('t3', '파티룸', '가경 노래방 파티룸', '청주 흥덕구', 3, 95000, '4시간 · 12명 기준', 4.5, 230, 77, 45, ['노래방', '주방']),
-  Listing('t4', '파티룸', '복대 보드게임룸', '청주 흥덕구', 4, 80000, '4시간 · 12명 기준', 4.6, 101, 60, 20, ['보드게임', '빔프로젝터']),
-  Listing('t5', '파티룸', '오창 대형 파티룸 30인', '청주 오창', 12, 250000, '4시간 · 30명 기준', 4.7, 59, 48, 7, ['30인', '주방', '음향']),
-  Listing('t6', '파티룸', '산남 가족 모임룸', '청주 서원구', 4, 140000, '4시간 · 12명 기준', 4.8, 76, 55, 2, ['가족', '주방', '유아 친화']),
-];
-
-const kSortOptions = ['인기순', '최신순', '높은가격순', '낮은가격순', '가까운순'];
-
-/// 등록된 실제 서비스를 카테고리 목록 형식으로 — 샘플 시세(kListings)는 Mock 전용
-Listing listingFromService(ServiceItem s) {
-  final low = s.options.isEmpty ? 0 : s.options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
-  final unit = priceUnitOf(s.category);
-  return Listing(s.id, s.category, s.title, s.location, 0, low, unit.isEmpty ? '' : '$unit 기준',
-      double.tryParse(s.score) ?? 0, int.tryParse(s.reviewCount) ?? 0, int.tryParse(s.reviewCount) ?? 0, 0, s.chips);
-}
-
-/// source를 주면 그 목록을, 없으면 샘플 시세를 정렬한다
-List<Listing> listingsFor(String cat, String sort, {List<Listing>? source}) {
-  final list = (source ?? kListings).where((l) => l.cat == cat).toList();
-  switch (sort) {
-    case '최신순':
-      list.sort((a, b) => a.daysAgo.compareTo(b.daysAgo));
-      break;
-    case '높은가격순':
-      list.sort((a, b) => b.price.compareTo(a.price));
-      break;
-    case '낮은가격순':
-      list.sort((a, b) => a.price.compareTo(b.price));
-      break;
-    case '가까운순':
-      list.sort((a, b) => a.km.compareTo(b.km));
-      break;
-    default:
-      list.sort((a, b) => b.popularity.compareTo(a.popularity));
-  }
-  return list;
-}
-
 class PriceStats {
   final int min;
   final int max;
@@ -250,19 +163,22 @@ class PriceStats {
   const PriceStats(this.min, this.max, this.avg, this.unitLabel);
 }
 
-PriceStats statsFor(String cat) {
-  final list = kListings.where((l) => l.cat == cat).toList();
-  if (list.isEmpty) return const PriceStats(0, 0, 0, '');
-  var mn = list.first.price;
-  var mx = list.first.price;
-  var sum = 0;
-  for (final l in list) {
-    if (l.price < mn) mn = l.price;
-    if (l.price > mx) mx = l.price;
-    sum += l.price;
-  }
-  return PriceStats(mn, mx, (sum / list.length).round(), list.first.unitLabel);
+/// Mock 시세 — 서버 /stats/prices와 같은 방식: 그 카테고리 모든 옵션 가격의 최소·평균·최대, 옵션이 없으면 null
+PriceStats? statsFromServices(String cat, List<ServiceItem> services) {
+  final prices = [for (final s in services.where((s) => s.category == cat)) for (final o in s.options) o.price];
+  if (prices.isEmpty) return null;
+  final sum = prices.fold<int>(0, (a, b) => a + b);
+  return PriceStats(prices.reduce((a, b) => a < b ? a : b), prices.reduce((a, b) => a > b ? a : b), (sum / prices.length).round(), statsLabelOf(cat));
 }
+
+/// 서버 PriceBasis.statsLabel과 같은 문구
+String statsLabelOf(String cat) => switch (cat) {
+  '펜션' => '1박 · 객실 기준',
+  '전세버스' => '1일 · 차량 1대 기준',
+  '식당' => '1인 기준',
+  '워크숍' || '파티룸' => '1일 대관 기준',
+  _ => '',
+};
 
 // ────────────────────────────────────────────────
 // 포맷 / 파싱 헬퍼

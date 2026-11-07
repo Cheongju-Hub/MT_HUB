@@ -392,7 +392,7 @@ String _man(int won) {
   return '$s만원';
 }
 
-/// Mock 모드 전용 로컬 매칭 — 시세 목록 + 등록된 서비스에서 조건과 잘 맞는 순서로 고른다.
+/// Mock 모드 전용 로컬 매칭 — 등록된 서비스(데모 카탈로그)에서 조건과 잘 맞는 순서로 고른다.
 /// 실제 모드에서는 ApiService.fetchAiMatches (POST /ai-pick/matches) 결과를 쓴다.
 List<AiMatchItem> _localMatches(String text, _Parsed parsed) {
   final t = text.toLowerCase();
@@ -409,23 +409,17 @@ List<AiMatchItem> _localMatches(String text, _Parsed parsed) {
     return s;
   }
 
-  for (final l in kListings) {
-    if (parsed.cat != null && l.cat != parsed.cat) continue;
-    final unit = l.unitLabel.split(' · ').first.replaceAll(' 기준', '');
-    out.add(AiMatchItem(
-      serviceId: l.id, category: l.cat, title: l.name, region: l.area,
-      priceLabel: '$unit ${_man(l.price)}~', rating: l.rating, reviewCount: l.reviews,
-      score: fit(l.cat, [...l.chips, l.area], l.rating, l.reviews),
-    ));
-  }
+  final mine = ApiService.mockMyServiceIds;
   for (final s in kServices) {
     if (parsed.cat != null && s.category != parsed.cat) continue;
+    if (mine.contains(s.id)) continue; // 내 서비스에 나 자신이 알림을 보내지 않게
     final won = int.tryParse(s.price.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
     final rating = double.tryParse(s.score) ?? 0;
     final reviews = int.tryParse(s.reviewCount) ?? 0;
+    final unit = priceUnitOf(s.category); // 서버 결과와 같은 "1박 15만원~" 표기
     out.add(AiMatchItem(
       serviceId: s.id, category: s.category, title: s.title, region: s.location,
-      priceLabel: won > 0 ? '${_man(won)}~' : '가격 문의', rating: rating, reviewCount: reviews,
+      priceLabel: won > 0 ? '${unit.isEmpty ? '' : '$unit '}${_man(won)}~' : '가격 문의', rating: rating, reviewCount: reviews,
       score: fit(s.category, [...s.chips, s.location], rating, reviews),
     ));
   }
@@ -838,7 +832,8 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _Ai.text)),
                   const SizedBox(height: 4),
-                  Text('${m.region} · ${m.priceLabel} · ★${m.rating.toStringAsFixed(1)}(${m.reviewCount})',
+                  // 리뷰 없는 서비스는 다른 화면처럼 ★0.0(0) 대신 "신규"
+                  Text('${m.region} · ${m.priceLabel} · ${m.reviewCount == 0 ? '신규' : '★${m.rating.toStringAsFixed(1)}(${m.reviewCount})'}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.sub, height: 1.4)),
