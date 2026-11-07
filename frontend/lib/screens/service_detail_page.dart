@@ -31,6 +31,12 @@ class ServiceDetailPage extends StatefulWidget {
 }
 
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
+  /// 내 서비스면 어디서 열든 사장님 보기(찜·예약 버튼 없음) — 서버가 자기 서비스 예약을 막지 않아서 화면에서 막는다
+  bool get _ownerView {
+    final me = UserSession.instance.userId;
+    return widget.isOwnerView || (me != null && widget.item.hostId == me);
+  }
+
   bool _isBooked = false; // ✅ 예약 완료 상태
   late VoidCallback _wishListener;
   String _reviewSort = '최신순'; // ✅ 리뷰 정렬 방식
@@ -94,7 +100,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   /// 옵션 상세로 이동 — "이 옵션으로 예약하기"를 누르고 돌아오면 그 옵션으로 예약 시트를 연다
   Future<void> _openOption(ServiceOptionData option) async {
     final chosen = await Navigator.of(context).push<ServiceOptionData>(SlideRoute(
-      page: OptionDetailPage(service: widget.item, option: option, isOwnerView: widget.isOwnerView),
+      page: OptionDetailPage(service: widget.item, option: option, isOwnerView: _ownerView),
     ));
     if (chosen != null && mounted) _showBookingSheet(preselected: chosen);
   }
@@ -457,7 +463,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                               Row(
                                 children: [
                                   // 내 서비스를 볼 때는 찜하지 않는다 (아래 찜·예약 버튼도 숨김)
-                                  if (!widget.isOwnerView) IconButton(
+                                  if (!_ownerView) IconButton(
                                     tooltip: _isWished ? '찜 해제' : '찜하기',
                                     icon: Container(
                                       width: 36, height: 36,
@@ -937,7 +943,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
           ),
 
           // ── 하단 고정 버튼 ────────────────────────
-          if (!widget.isOwnerView) Positioned(
+          if (!_ownerView) Positioned(
             bottom: 0, left: 0, right: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),

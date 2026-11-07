@@ -70,11 +70,24 @@ void main() {
     writeQaReport();
   });
 
+  // 서버가 자기 서비스 예약을 막지 않으므로, 탐색에서 내 서비스를 열면 예약·찜 버튼이 없어야 한다
+  testWidgets('흐름: 탐색에서 내 서비스를 열면 사장님 보기', (tester) async {
+    setUpQaView(tester, folder: 'flow_own_service');
+    await startLoggedIn(tester); // 데모 계정은 가평 숲속 독채 펜션의 사장님
+    await tab(tester, '탐색');
+    expect(await tapText(tester, '가평 숲속 독채 펜션'), isTrue);
+    await shot(tester, '01_own_service');
+    expect(find.text('예약하기'), findsNothing);
+    expect(find.byTooltip('찜하기'), findsNothing);
+    expect(find.byTooltip('찜 해제'), findsNothing);
+    writeQaReport();
+  });
+
   testWidgets('흐름: 서비스 바로 예약 → 결제', (tester) async {
     setUpQaView(tester, folder: 'flow_booking');
     await startLoggedIn(tester);
     await tab(tester, '탐색');
-    await tapText(tester, '가평 숲속 독채 펜션');
+    await tapText(tester, '대청호 호수뷰 단체펜션');
     await shot(tester, '01_service_detail');
     if (await tapText(tester, '예약하기', contains: false)) {
       await shot(tester, '02_booking_sheet');

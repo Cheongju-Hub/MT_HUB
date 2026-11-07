@@ -13,13 +13,13 @@ void main() {
   testWidgets('옵션 상세 → 이 옵션으로 예약', (tester) async {
     setUpQaView(tester, folder: 'feature_option');
     await startLoggedIn(tester);
-    await tab(tester, '탐색');
-    await tapText(tester, '가평 숲속 독채 펜션');
+    await tab(tester, '탐색'); // 데모 계정 본인의 서비스(가평)는 사장님 보기로 열리므로 다른 사장님 서비스로
+    await tapText(tester, '대청호 호수뷰 단체펜션');
     await shot(tester, '01_service_detail');
     await scrollShot(tester, '02_service_options', by: 380);
-    await tapText(tester, '별채 (소규모)');
+    await tapText(tester, '별관 단독');
     await shot(tester, '03_option_detail');
-    await tapText(tester, '독채 전체 (복층)'); // 다른 옵션으로 전환
+    await tapText(tester, '본관 전체'); // 다른 옵션으로 전환
     await shot(tester, '04_option_switched');
     await tapText(tester, '이 옵션으로 예약하기');
     await shot(tester, '05_booking_sheet_preselected');
@@ -79,7 +79,7 @@ void main() {
     setUpQaView(tester, folder: 'feature_reviews');
     await startLoggedIn(tester);
     await tab(tester, '탐색');
-    await tapText(tester, '가평 숲속 독채 펜션');
+    await tapText(tester, '대청호 호수뷰 단체펜션');
     await scrollShot(tester, '01_reviews', by: 1250);
     await tapText(tester, '별점 낮은순');
     await shot(tester, '02_reviews_low_first');
