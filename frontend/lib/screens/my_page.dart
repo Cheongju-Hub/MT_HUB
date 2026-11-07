@@ -116,7 +116,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
 class MyPage extends StatefulWidget {
   final Map<String, String>? newQuote;
   final VoidCallback? onNavigateToSearch; // ✅ 찜 빈 상태 → 탐색탭
-  final void Function(String hostName)? onNavigateToChat; // ✅ 찜 상세 → 채팅 바로 이동
+  final void Function(String hostName, {String? postId})? onNavigateToChat; // ✅ 찜 상세 → 채팅 바로 이동
   final String? initialSubPage; // ✅ 외부에서 서브페이지 지정 (예: 'quotes')
   final int? refreshTrigger; // ✅ 값이 바뀔 때마다 예약/견적/리뷰 재조회 (마이 탭 재진입 시)
   const MyPage({super.key, this.newQuote, this.onNavigateToSearch, this.onNavigateToChat, this.initialSubPage, this.refreshTrigger});
@@ -125,7 +125,22 @@ class MyPage extends StatefulWidget {
   State<MyPage> createState() => _MyPageState();
 }
 
-class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
+class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin implements TabBackHandler {
+  @override
+  bool handleTabBack() {
+    if (_selectedQuotePost != null) {
+      setState(() { _selectedQuotePost = null; _subPage = 'quotes'; });
+      return true;
+    }
+    if (_selectedWishItem != null) {
+      setState(() { _selectedWishItem = null; _subPage = 'wishlist'; });
+      return true;
+    }
+    if (_subPage == null) return false;
+    setState(() => _subPage = null);
+    return true;
+  }
+
   String? _subPage;
   PostData? _selectedQuotePost; // ✅ 견적 등록 후 바로 PostDetailPage 렌더링
 
@@ -195,7 +210,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
 
   Future<void> _fetchReservations() async {
     if (!mounted) return;
-    setState(() { _reservationsLoading = true; _reservationsFailed = false; });
+    // 당겨서 새로고침할 때는 목록을 유지한 채 바꾼다
+    setState(() { _reservationsLoading = _reservations.isEmpty; _reservationsFailed = false; });
     try {
       final list = await ApiService.fetchMyReservations();
       if (!mounted) return;
@@ -918,8 +934,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                 ? (_quotesFailed
                     ? ErrorView(message: '내 요청을 불러오지 못했어요', onRetry: _fetchMyPosts)
                     : const Center(child: Text('아직 올린 요청이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark))))
-                : ListView.builder(
-                physics: const BouncingScrollPhysics(),
+                : RefreshIndicator(onRefresh: _fetchMyPosts, child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.all(18),
                 itemCount: quotes.length,
                 itemBuilder: (ctx, i) {
@@ -1052,7 +1068,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                   ), // Container (Dismissible child)
                   ); // Dismissible
                 },
-              ),
+              )),
             ),
           ],
         ),
@@ -1194,8 +1210,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
             Expanded(
               child: _reviewsFailed && reviews.isEmpty
                 ? ErrorView(message: '리뷰를 불러오지 못했어요', onRetry: _fetchReviews)
-                : ListView(
-                physics: const BouncingScrollPhysics(),
+                : RefreshIndicator(onRefresh: _fetchReviews, child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.all(18),
                 children: [
                   // ── 리뷰 대기 섹션 — 눈에 잘 띄게 상단에 ──
@@ -1334,7 +1350,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                       );
                     }),
                 ],
-              ),
+              )),
             ),
           ],
         ),
@@ -1505,8 +1521,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                         ],
                       ),
                     )
-                  : ListView.builder(
-                      physics: const BouncingScrollPhysics(),
+                  : RefreshIndicator(onRefresh: _fetchReservations, child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                       padding: const EdgeInsets.all(18),
                       itemCount: reservations.length,
                       itemBuilder: (ctx, i) {
@@ -1617,7 +1633,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin {
                           ), // Column end
                         );
                       },
-                    ),
+                    )),
             ),
           ],
         ),

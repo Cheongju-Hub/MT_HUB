@@ -14,7 +14,7 @@ class ServiceDetailPage extends StatefulWidget {
   final ServiceItem item;
   final VoidCallback onBack;
   final VoidCallback onRequestQuote;
-  final void Function(String hostName)? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
+  final void Function(String hostName, {String? postId})? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
   final bool isOwnerView; // ✅ 호스트가 서비스관리에서 내 서비스를 볼 때 — 찜/예약 버튼 숨김
 
   const ServiceDetailPage({
@@ -381,7 +381,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     final item = widget.item;
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) { if (!didPop) widget.onBack(); },
+      onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
       body: Stack(

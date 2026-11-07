@@ -10,7 +10,7 @@ class PostDetailPage extends StatefulWidget {
   final PostData post;
   final VoidCallback onBack;
   final VoidCallback onNavigateToQuote;
-  final void Function(String hostName)? onNavigateToChat; // ✅ 호스트 채팅 이동
+  final void Function(String hostName, {String? postId})? onNavigateToChat; // ✅ 호스트 채팅 이동
 
   const PostDetailPage({
     super.key,
@@ -156,7 +156,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final post = _post;
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) { if (!didPop) widget.onBack(); },
+      onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
       body: Stack(
@@ -648,7 +648,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         OutlinedButton(
                           onPressed: () {
                             widget.onBack();
-                            widget.onNavigateToChat?.call(bid.hostName);
+                            widget.onNavigateToChat?.call(bid.hostName, postId: widget.post.id);
                           },
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -963,11 +963,16 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
+  bool _accepting = false; // 수락 버튼을 두 번 눌러도 한 번만 처리
+
   Future<void> _confirmBidAccept(BidItem bid) async {
+    if (_accepting) return;
+    _accepting = true;
     // ✅ 견적 수락 — 백엔드가 자동으로 채팅방 생성 + 게시글 마감 처리
     try {
       await ApiService.acceptQuote(bid.id);
     } catch (e) {
+      _accepting = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
@@ -1019,7 +1024,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   onPressed: () {
                     Navigator.pop(ctx);
                     widget.onBack();
-                    widget.onNavigateToChat?.call(bid.hostName);
+                    widget.onNavigateToChat?.call(bid.hostName, postId: widget.post.id);
                   },
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 0),
                   child: const Text('채팅하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),

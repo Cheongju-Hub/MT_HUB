@@ -11,13 +11,21 @@ class ChatPage extends StatefulWidget {
   final void Function(int count)? onUnreadChanged;
   final String? initialHostName;
   final VoidCallback? onOpenReservations; // 견적 수락 후 결제하러 예약 내역으로
-  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.onOpenReservations});
+  final String? initialPostId; // 같은 호스트의 방이 여럿이면 이 글의 방을 연다
+  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.initialPostId, this.onOpenReservations});
 
   @override
   State<ChatPage> createState() => ChatPageState();
 }
 
-class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
+class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin implements TabBackHandler {
+  @override
+  bool handleTabBack() {
+    if (_openRoom == null) return false;
+    setState(() => _openRoom = null);
+    return true;
+  }
+
   ChatRoom? _openRoom;
   bool _isLoading = true;
   bool _loadFailed = false;
@@ -28,7 +36,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
   @override
   void initState() {
     super.initState();
-    _fetchChatRooms(openHostName: widget.initialHostName);
+    _fetchChatRooms(openHostName: widget.initialHostName, openPostId: widget.initialPostId);
     _socket.connect().then((ok) {
       if (ok && mounted) _socket.subscribe('/user/queue/messages', _onLiveMessage);
     });
@@ -62,7 +70,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
     super.dispose();
   }
 
-  Future<void> _fetchChatRooms({String? openHostName}) async {
+  Future<void> _fetchChatRooms({String? openHostName, String? openPostId}) async {
     if (!mounted) return;
     setState(() { _isLoading = true; _loadFailed = false; });
     try {
@@ -83,7 +91,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
     }
     // ✅ 초기 호스트명이 있으면 해당 채팅방 자동 오픈 (실제 채팅방만 — 없으면 열지 않음)
     if (openHostName != null) {
-      final match = kChatRooms.where((r) => r.hostName.contains(openHostName)).firstOrNull;
+      final match = kChatRooms.where((r) => r.hostName == openHostName && (openPostId == null || r.postId == openPostId)).firstOrNull;
       if (match != null && mounted) _openChatRoom(match);
     }
   }
@@ -112,7 +120,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
     // (견적 수락 직후일 수 있어 백엔드에 새로 생긴 채팅방을 다시 불러온다)
     if (widget.initialHostName != null && widget.initialHostName != oldWidget.initialHostName) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _fetchChatRooms(openHostName: widget.initialHostName);
+        if (mounted) _fetchChatRooms(openHostName: widget.initialHostName, openPostId: widget.initialPostId);
       });
     }
   }
@@ -173,12 +181,12 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin {
             Expanded(
               child: kChatRooms.isEmpty
                   ? (_loadFailed ? ErrorView(message: '채팅 목록을 불러오지 못했어요', onRetry: _fetchChatRooms) : _buildEmptyChat())
-                  : ListView.separated(
-                      physics: const BouncingScrollPhysics(),
+                  : RefreshIndicator(onRefresh: _fetchChatRooms, child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                       itemCount: kChatRooms.length,
                       separatorBuilder: (_, _) => Container(height: 1, color: AppColors.border, margin: const EdgeInsets.only(left: 80)),
                       itemBuilder: (ctx, i) => _buildRoomTile(kChatRooms[i]),
-                    ),
+                    )),
             ),
           ],
         ),

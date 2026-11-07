@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../widgets/common.dart';
@@ -100,6 +101,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   final _noteCtrl = TextEditingController();
   bool _showValidation = false;
   bool _submitting = false;
+  String _baseline = ''; // 처음 값 — 달라졌을 때만 나갈 때 임시저장을 묻는다
+  bool _resumedDraft = false; // 임시저장을 이어 쓴 글이면 등록 후 지운다
   PriceStats? _stats; // 서버 시세 (Mock은 샘플) — 없으면 표시하지 않는다
 
   static const _toggleTag = {'bbq': '바비큐', 'room': '단독 룸', 'alcohol': '주류 가능'};
@@ -131,13 +134,20 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
       }
     }
     final pre = widget.prefill;
-    if (pre != null) {
+    if (pre != null) _apply(pre);
+    _baseline = _draftJson();
+    if (pre == null) _offerDraft();
+  }
+
+  void _apply(Map<String, dynamic> pre) {
+    {
       for (final f in _fields) {
         if (!pre.containsKey(f.key)) continue;
         final val = pre[f.key];
         switch (f.type) {
           case NeedType.date:
             if (val is DateTime) _v[f.key] = val;
+            if (val is String) _v[f.key] = DateTime.tryParse(val);
             break;
           case NeedType.text:
             if (val is String) _tc[f.key]!.text = val;
@@ -159,6 +169,98 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         }
       }
     }
+  }
+
+  // ── 임시저장 ─ 서버에는 글 하나만 저장되고, 항목별 값은 내용(content)에 JSON으로 넣는다
+  Map<String, dynamic> _draftValues() => {
+    for (final f in _fields)
+      f.key: switch (f.type) {
+        NeedType.date => (_v[f.key] as DateTime?)?.toIso8601String(),
+        NeedType.text => _tc[f.key]!.text,
+        _ => _v[f.key],
+      },
+    '_note': _noteCtrl.text,
+  };
+
+  String _draftJson() => jsonEncode(_draftValues());
+
+  Future<void> _offerDraft() async {
+    final draft = await ApiService.fetchDraft();
+    if (!mounted || draft == null || draft['category'] != ApiService.categoryCode(widget.category)) return;
+    Object? values;
+    try {
+      values = jsonDecode(draft['content'] as String? ?? '');
+    } catch (_) {
+      return;
+    }
+    if (values is! Map<String, dynamic>) return;
+    final resume = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('작성하던 요청이 있어요', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: const Text('임시저장한 내용을 이어서 작성할까요?', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('새로 작성', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('이어서 작성', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900))),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (resume == true) {
+      final saved = values;
+      setState(() {
+        _apply(saved);
+        _noteCtrl.text = saved['_note'] as String? ?? '';
+        _resumedDraft = true;
+      });
+      _baseline = _draftJson();
+    } else if (resume == false) {
+      ApiService.deleteDraft().catchError((_) {});
+    }
+  }
+
+  Future<bool> _saveDraft() {
+    final date = _v['date'] as DateTime?;
+    final iso = date?.toIso8601String().split('T').first;
+    return ApiService.saveDraft({
+      'title': '$_people명 ${widget.category} 찾아요',
+      'content': _draftJson(),
+      'region': _v['region'] is String ? _v['region'] as String : '',
+      'startDate': ?iso,
+      'endDate': ?iso,
+      'headcount': _people,
+      'budget': _budgetTotalMan * 10000,
+      'category': ?ApiService.categoryCode(widget.category),
+    });
+  }
+
+  /// 나가기 — 고친 내용이 있으면 임시저장할지 묻는다. 바깥을 누르면 계속 작성
+  Future<void> _leave() async {
+    if (_submitting) return;
+    final navigator = Navigator.of(context);
+    if (_draftJson() == _baseline) {
+      navigator.pop();
+      return;
+    }
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('작성 중인 내용이 있어요', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        content: const Text('임시저장하면 다음에 이어서 쓸 수 있어요.', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('저장 안 함', style: TextStyle(color: AppColors.mid, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('임시저장', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900))),
+        ],
+      ),
+    );
+    if (save == null || !mounted) return;
+    if (save && !await _saveDraft()) {
+      if (mounted) _warn('임시저장하지 못했어요. 다시 시도해주세요');
+      return;
+    }
+    if (mounted) navigator.pop();
   }
 
   @override
@@ -316,6 +418,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
       ));
       return;
     }
+    if (_resumedDraft) ApiService.deleteDraft().catchError((_) {});
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     widget.onSuccess({
@@ -526,7 +629,10 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   @override
   Widget build(BuildContext context) {
     final stats = _stats;
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(); },
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Column(
@@ -541,7 +647,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                       padding: EdgeInsets.zero,
                       alignment: Alignment.centerLeft,
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.dark),
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: _leave,
                     ),
                   ),
                   Row(
@@ -628,6 +734,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

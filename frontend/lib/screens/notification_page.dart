@@ -216,12 +216,12 @@ void _markAllRead() {
                     ),
                   );
                 }
-                return ListView.builder(
-                  physics: const BouncingScrollPhysics(),
+                return RefreshIndicator(onRefresh: _fetchNotifications, child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   itemCount: filtered.length,
                   itemBuilder: (ctx, i) => _buildNotifTile(filtered[i].$1),
-                );
+                ));
               }),
             ),
           ],

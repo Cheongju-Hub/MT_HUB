@@ -26,7 +26,7 @@ class MainPage extends StatefulWidget {
   final VoidCallback? onOpenReservations; // 마이 > 예약 내역 (결제하기)
   final Future<bool> Function(NotifItem n)? onOpenNotifTarget; // 알림 탭 → 관련 화면 (true: 탭 이동함)
   final ValueChanged<String>? onSearch; // 검색창 → 탐색 > 서비스 예약 검색 결과
-  final void Function(String hostName)? onNavigateToChat;
+  final void Function(String hostName, {String? postId})? onNavigateToChat;
   const MainPage({
     super.key,
     required this.onRequestQuote,
@@ -297,9 +297,9 @@ class _MainPageState extends State<MainPage> {
           setState(() => _selectedPost = null);
           widget.onRequestQuote(cat);
         },
-        onNavigateToChat: (hostName) {
+        onNavigateToChat: (hostName, {postId}) {
           setState(() => _selectedPost = null);
-          widget.onNavigateToChat?.call(hostName);
+          widget.onNavigateToChat?.call(hostName, postId: postId);
         },
       );
     }

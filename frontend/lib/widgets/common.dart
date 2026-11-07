@@ -47,6 +47,11 @@ String withObjectParticle(String word) {
   return '$word${hangul && (code - 0xAC00) % 28 == 0 ? '를' : '을'}';
 }
 
+/// 탭 안에 하위 화면이 열려 있으면 뒤로가기를 먼저 처리한다. 처리했으면 true
+abstract class TabBackHandler {
+  bool handleTabBack();
+}
+
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;

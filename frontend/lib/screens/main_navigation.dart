@@ -31,6 +31,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // ✅ 채팅 unread — ChatPage가 실제 채팅방 조회 후 onUnreadChanged로 갱신
   int _chatUnread = 0;
   String? _chatInitialHost; // ✅ 서비스 상세 → 채팅방 자동 오픈용
+  String? _chatInitialPost; // 요청글에서 들어오면 그 글의 채팅방을 연다
   int _myPageRefreshTick = 0; // ✅ 마이 탭 진입 시마다 증가 → 예약/견적 등을 최신 상태로 재조회
 
   // ✅ 탭별 ScrollController — 더블탭 시 스크롤 top
@@ -63,8 +64,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   // ✅ 채팅 탭 이동 — 실제 채팅방은 호스트가 게시글에 견적을 제출하는 순간 백엔드가 자동 생성하므로
   // 여기서 로컬로 채팅방을 만들지 않는다. 없으면 안내만 하고 이동하지 않음.
-  Future<void> _navigateToChat(String hostName) async {
-    var exists = kChatRooms.any((r) => r.hostName == hostName);
+  Future<void> _navigateToChat(String hostName, {String? postId}) async {
+    bool isTarget(ChatRoom r) => r.hostName == hostName && (postId == null || r.postId == postId);
+    var exists = kChatRooms.any(isTarget);
     if (!exists) {
       // ✅ 캐시가 오래됐을 수 있음 (예: 방금 견적이 도착해 채팅방이 막 생성된 직후) — 한 번 더 확인
       try {
@@ -72,7 +74,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         kChatRooms
           ..clear()
           ..addAll(rooms);
-        exists = kChatRooms.any((r) => r.hostName == hostName);
+        exists = kChatRooms.any(isTarget);
       } catch (_) {}
     }
     if (!exists) {
@@ -87,10 +89,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
     setState(() {
       _chatInitialHost = hostName;
+      _chatInitialPost = postId;
       _currentIndex = 3;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _chatInitialHost = null);
+      if (mounted) setState(() { _chatInitialHost = null; _chatInitialPost = null; });
     });
   }
 
@@ -130,7 +133,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         case 'CHAT_ROOM':
           final room = await _findOrRefresh(kChatRooms, (r) => r.id == id, ApiService.fetchChatRooms);
           if (room == null) return _notFound('채팅방');
-          await _navigateToChat(room.hostName);
+          await _navigateToChat(room.hostName, postId: room.postId);
           return true;
         case 'RESERVATION':
           // 확정 알림은 호스트에게만 간다. 취소 알림은 게스트·호스트 둘 다 받을 수 있어 내 예약에 있는지로 구분
@@ -189,9 +192,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           Navigator.of(context).pop();
           _openNeeds(post.cat);
         },
-        onNavigateToChat: (hostName) {
+        onNavigateToChat: (hostName, {postId}) {
           Navigator.of(context).pop();
-          _navigateToChat(hostName);
+          _navigateToChat(hostName, postId: postId);
         },
       ),
     ));
@@ -208,9 +211,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           Navigator.of(context).pop();
           _openNeeds(service.category);
         },
-        onNavigateToChat: (hostName) {
+        onNavigateToChat: (hostName, {postId}) {
           Navigator.of(context).pop();
-          _navigateToChat(hostName);
+          _navigateToChat(hostName, postId: postId);
         },
       ),
     ));
@@ -410,6 +413,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       key: _chatPageKey,
       onUnreadChanged: (count) => setState(() => _chatUnread = count),
       initialHostName: _chatInitialHost,
+      initialPostId: _chatInitialPost,
       onOpenReservations: () => _openMySubPage('reservations'),
     ),
     MyPage(key: _myPageKey, newQuote: _pendingNewQuote, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick),
@@ -421,6 +425,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
+        // 탭 안에 열린 하위 화면이 있으면 그 화면만 닫는다
+        final tabKeys = <GlobalKey>[_mainPageKey, _searchPageKey, _aiPickPageKey, _chatPageKey, _myPageKey];
+        final tab = tabKeys[_currentIndex].currentState;
+        if (tab is TabBackHandler && (tab as TabBackHandler).handleTabBack()) return;
         // ✅ 홈 탭 아니면 홈으로 이동
         if (_currentIndex != 0) {
           setState(() => _currentIndex = 0);

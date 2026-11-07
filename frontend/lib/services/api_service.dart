@@ -737,6 +737,7 @@ class ApiService {
   static final List<ChatRoom> _mockChatRooms = [];
   static final List<Map<String, dynamic>> _mockSentQuotes = [];
   static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};
+  static void mockPutMessages(String roomId, List<Map<String, dynamic>> messages) => _mockMessages[roomId] = List.of(messages);
 
   static int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
 
@@ -764,6 +765,7 @@ class ApiService {
         });
         _mockChatRooms.insert(0, ChatRoom(
           id: 'mock-room-$quoteId',
+          postId: post.id,
           hostName: bid.hostName,
           hostType: '호스트',
           lastMessage: '제안을 수락하셨어요. 세부 일정을 조율해보세요!',
@@ -821,6 +823,9 @@ class ApiService {
     final list = await _request('GET', '/quotes/me') as List<dynamic>;
     return list.cast<Map<String, dynamic>>();
   }
+
+  /// 화면의 카테고리 이름 → 서버 코드
+  static String? categoryCode(String label) => _categoryToBackend[label];
 
   // ── 게시글 임시저장 ─────────────────────────────
   static Future<Map<String, dynamic>?> fetchDraft() async {
@@ -1390,6 +1395,7 @@ class ApiService {
 
     return ChatRoom(
       id: '${m['chatroomId']}',
+      postId: m['postId'] == null ? null : '${m['postId']}',
       hostName: otherName,
       hostType: '${_catEmoji(category)} ${_catLabel(category)}',
       lastMessage: last != null ? last['content'] as String : '채팅방이 생성됐어요',
@@ -1417,6 +1423,7 @@ class ApiService {
         'isMe': myId != null && myId == (mm['senderId'] as int),
         'text': mm['content'] as String,
         'time': _formatTimeOfDay(mm['createdAt'] as String),
+        'date': (mm['createdAt'] as String).substring(0, 10),
       };
     }).toList();
   }

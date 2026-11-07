@@ -136,7 +136,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, _) { if (!didPop) widget.onBack(); },
+      onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
       resizeToAvoidBottomInset: true,
@@ -224,11 +224,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               itemCount: _messages.length,
               itemBuilder: (ctx, i) {
-                // ✅ 첫 메시지에 날짜 구분선 표시
-                // 🔄 실제: msg['date'] 필드 비교로 날짜 변경 시 노출
+                // 날짜가 바뀌는 메시지 앞에 구분선을 넣는다 — 방금 보낸 메시지는 date가 없고 오늘이다
+                final day = _messages[i]['date'] as String? ?? _todayIso();
+                final prev = i == 0 ? null : _messages[i - 1]['date'] as String? ?? _todayIso();
                 return Column(
                   children: [
-                    if (i == 0) _buildDateDivider('오늘'),
+                    if (day != prev) _buildDateDivider(_dateLabel(day)),
                     _buildBubble(_messages[i]),
                   ],
                 );
@@ -408,11 +409,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
+  bool _quoteBusy = false; // 수락·거절을 두 번 눌러도 한 번만 처리
+
   Future<void> _acceptQuote() async {
-    if (widget.room.quoteId == null) return;
+    if (widget.room.quoteId == null || _quoteBusy) return;
+    _quoteBusy = true;
     try {
       await ApiService.acceptQuote(widget.room.quoteId!);
     } catch (e) {
+      _quoteBusy = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ApiService.errorMessage(e, fallback: '견적 수락에 실패했어요')),
@@ -433,10 +438,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   Future<void> _rejectQuote() async {
-    if (widget.room.quoteId == null) return;
+    if (widget.room.quoteId == null || _quoteBusy) return;
+    _quoteBusy = true;
     try {
       await ApiService.rejectQuote(widget.room.quoteId!);
     } catch (e) {
+      _quoteBusy = false;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ApiService.errorMessage(e, fallback: '견적 거절에 실패했어요')),
@@ -495,6 +502,18 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
         ],
       ),
     );
+  }
+
+  String _todayIso() => DateTime.now().toIso8601String().substring(0, 10);
+
+  String _dateLabel(String iso) {
+    final d = DateTime.tryParse(iso);
+    if (d == null) return iso;
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+    if (days == 0) return '오늘';
+    if (days == 1) return '어제';
+    return d.year == now.year ? '${d.month}월 ${d.day}일' : '${d.year}년 ${d.month}월 ${d.day}일';
   }
 
   Widget _buildDateDivider(String label) => Padding(

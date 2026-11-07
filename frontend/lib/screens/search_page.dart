@@ -17,7 +17,7 @@ import 'service_detail_page.dart';
 // ════════════════════════════════════════════════
 class SearchPage extends StatefulWidget {
   final VoidCallback onNavigateToQuote;
-  final void Function(String hostName)? onNavigateToChat;
+  final void Function(String hostName, {String? postId})? onNavigateToChat;
   final String initialCategory;
   final String initialQuery;
   const SearchPage({
@@ -41,7 +41,14 @@ String _norm(String s) => s
     .replaceAll(RegExp(r'바베큐|바베규|바비규|bbq'), '바비큐')
     .replaceAll('워크샵', '워크숍');
 
-class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMixin {
+class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMixin implements TabBackHandler {
+  @override
+  bool handleTabBack() {
+    if (_selectedPost == null) return false;
+    setState(() => _selectedPost = null);
+    return true;
+  }
+
   _Mode _mode = _Mode.services;
 
   // 서비스 예약
@@ -126,6 +133,26 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       _searchCtrl.clear();
       _selectedPost = null;
     });
+  }
+
+  /// 당겨서 새로고침 — 요청글·서비스를 다시 받아 모든 화면에 반영
+  Future<void> _refreshAll() async {
+    try {
+      final posts = await ApiService.fetchPosts();
+      final services = await ApiService.fetchServices();
+      kPosts..clear()..addAll(posts);
+      kServices..clear()..addAll(services);
+      postsRevision.value++;
+      if (mounted) setState(() => _servicesFailed = false);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(ApiService.errorMessage(e, fallback: '새로고침하지 못했어요')),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+        duration: const Duration(seconds: 2),
+      ));
+    }
   }
 
   // ── 서비스 검색 ────────────────────────────────
@@ -217,9 +244,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           setState(() => _selectedPost = null);
           widget.onNavigateToQuote();
         },
-        onNavigateToChat: (hostName) {
+        onNavigateToChat: (hostName, {postId}) {
           setState(() => _selectedPost = null);
-          widget.onNavigateToChat?.call(hostName);
+          widget.onNavigateToChat?.call(hostName, postId: postId);
         },
       );
     }
@@ -229,8 +256,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       behavior: HitTestBehavior.translucent,
       child: Container(
         color: AppColors.surface,
-        child: ListView(
-          physics: const BouncingScrollPhysics(),
+        child: RefreshIndicator(onRefresh: _refreshAll, child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.only(bottom: 32),
           children: [
@@ -251,7 +278,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
