@@ -386,6 +386,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() => kNotifs.insert(0, n));
     }
     if (mutedNotiTypes.contains(n.type)) return;
+    // 지금 보고 있는 채팅방의 메시지는 화면에 이미 나오므로 배너를 띄우지 않는다
+    if (n.kind == 'MESSAGE_RECEIVED' && _currentIndex == 3 && n.targetId != null && n.targetId == openChatRoomId.value) return;
     showNotifBanner(
       context,
       title: n.title,

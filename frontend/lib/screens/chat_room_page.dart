@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart' show openChatRoomId;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
@@ -34,6 +35,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   @override
   void initState() {
     super.initState();
+    openChatRoomId.value = widget.room.id;
     _fetchMessages();
     if (_quoteStatus == 'ACCEPTED' && widget.room.isGuest) _loadPaymentStatus();
     _socket.onReconnected = () => _fetchMessages(silent: true); // 끊긴 사이 온 메시지를 채운다
@@ -170,6 +172,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 
   @override
   void dispose() {
+    if (openChatRoomId.value == widget.room.id) openChatRoomId.value = null;
     _lifecycle.dispose();
     _socket.dispose();
     _controller.dispose();

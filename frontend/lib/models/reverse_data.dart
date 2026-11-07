@@ -254,3 +254,6 @@ String scheduleLabel(String? schedule) {
   final dates = s.split(' — ');
   return dates.length == 2 && dates[0] == dates[1] ? dates[0] : s;
 }
+
+/// 지금 화면에 열려 있는 채팅방 ID — 그 방의 새 메시지 알림은 배너로 다시 띄우지 않는다 (ChatRoomPage가 채운다)
+final openChatRoomId = ValueNotifier<String?>(null);

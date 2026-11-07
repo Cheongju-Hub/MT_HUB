@@ -494,6 +494,34 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  // 보고 있는 채팅방의 메시지는 이미 화면에 나오므로 배너를 띄우지 않는다. 다른 탭에 있으면 띄운다
+  testWidgets('보고 있는 채팅방의 메시지 알림은 배너를 띄우지 않는다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_more');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      await _login(tester);
+      await tab(tester, '채팅');
+      await settle(tester);
+      expect(await tapText(tester, '청주 숲속펜션'), isTrue);
+      await settle(tester);
+      Map<String, dynamic> msg(int id) => {
+            'notificationId': id, 'type': 'MESSAGE_RECEIVED', 'message': '청주 숲속펜션님이 메시지를 보냈습니다: 안녕하세요',
+            'isRead': false, 'createdAt': DateTime.now().toIso8601String().substring(0, 19), 'targetType': 'CHAT_ROOM', 'targetId': 300,
+          };
+      ApiService.incomingNotifs.add(ApiService.notifFromServer(msg(901)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('새 메시지가 도착했어요'), findsNothing);
+      await settle(tester, const Duration(seconds: 6)); // 배너 타이머가 있었다면 끝나게
+      await tab(tester, '홈');
+      ApiService.incomingNotifs.add(ApiService.notifFromServer(msg(902)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('새 메시지가 도착했어요'), findsOneWidget); // 다른 탭이면 알려 준다
+      await settle(tester, const Duration(seconds: 6));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   // 서버의 AI 픽 알림에는 이동 대상이 없다 — 누르면 아무 일도 없던 막다른 길 대신 맞는 요청 보드로
   // 거절된 견적은 목록에서 빠지지만, 사장님에게 "견적 보내기"가 다시 나오면 안 된다(서버가 두 번째 견적을 거절)
   testWidgets('사장님: 거절된 견적의 요청은 다시 견적 보내기가 아니라 거절됐다고 보인다', (tester) async {
