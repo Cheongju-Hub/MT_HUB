@@ -86,6 +86,18 @@ void main() {
     expect(old.targetId, isNull);
   });
 
+  // QuoteService.createQuote의 문구 그대로 — 손님에게는 요청·제안 표현으로 보여준다
+  test('제안 도착 알림 본문은 손님 표현으로, 모르는 모양은 원문 그대로', () {
+    final n = ApiService.notifFromServer({
+      'notificationId': 7, 'type': 'QUOTE_RECEIVED', 'isRead': false, 'createdAt': '2026-11-08T10:00:00', 'targetType': 'POST', 'targetId': 3,
+      'message': "대청호스테이님이 '경영학과 MT 30명 펜션 찾아요' 게시글에 견적을 보냈습니다. 채팅으로 조건을 조율해보세요.",
+    });
+    expect(n.body, "대청호스테이님이 '경영학과 MT 30명 펜션 찾아요' 요청에 제안을 보냈어요. 채팅으로 조건을 조율해보세요");
+    expect(ApiService.guestFriendlyNotifBody('QUOTE_RECEIVED', '새 견적이 도착했습니다.'), '새 견적이 도착했습니다.');
+    // 사장님에게 가는 알림은 그대로 둔다
+    expect(ApiService.guestFriendlyNotifBody('QUOTE_ACCEPTED', "'글' 게시글에 제출한 견적이 수락되었습니다."), "'글' 게시글에 제출한 견적이 수락되었습니다.");
+  });
+
   test('환불 미리보기: 결제함·미결제·취소 불가', () {
     final paid = ApiService.refundPreviewFromJson({'reservationId': 1, 'cancellable': true, 'reason': null, 'paid': true, 'paidAmount': 100000, 'refundPercent': 70, 'refundAmount': 70000, 'daysBeforeStart': 5, 'cancelledByHost': false});
     expect(paid.refundAmount, 70000);

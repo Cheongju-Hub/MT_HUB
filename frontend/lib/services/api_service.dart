@@ -591,6 +591,17 @@ class ApiService {
     return list.map((n) => notifFromServer(n as Map<String, dynamic>)).toList();
   }
 
+  /// 손님에게 가는 서버 알림 중 사장님 말투인 것을 손님 화면 표현(요청·제안)으로 바꾼다.
+  /// 서버 "○○님이 '제목' 게시글에 견적을 보냈습니다. …" → "○○님이 '제목' 요청에 제안을 보냈어요. …"
+  /// 모양이 다르면(서버 문구가 바뀌면) 원문 그대로
+  static String guestFriendlyNotifBody(String type, String message) {
+    if (type != 'QUOTE_RECEIVED') return message;
+    final m = RegExp(r"^(.+?)님이 '(.+)' 게시글에 견적을 보냈습니다\.?\s*(.*)$").firstMatch(message);
+    if (m == null) return message;
+    final rest = m.group(3)!.replaceAll('조율해보세요.', '조율해보세요');
+    return "${m.group(1)}님이 '${m.group(2)}' 요청에 제안을 보냈어요.${rest.isEmpty ? '' : ' $rest'}";
+  }
+
   /// 백엔드 알림 JSON 한 건 → NotifItem (REST 목록 / 소켓 실시간 수신 공용)
   static NotifItem notifFromServer(Map<String, dynamic> m) {
     final type = m['type'] as String? ?? '';
@@ -598,7 +609,7 @@ class ApiService {
       id: '${m['notificationId']}',
       type: _notifTypeFor(type),
       title: _notifTitleFor(type),
-      body: m['message'] as String? ?? '',
+      body: guestFriendlyNotifBody(type, m['message'] as String? ?? ''),
       time: _relativeTime(m['createdAt'] as String? ?? ''),
       isRead: m['isRead'] as bool? ?? false,
       kind: type,
