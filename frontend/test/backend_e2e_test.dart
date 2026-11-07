@@ -129,15 +129,44 @@ void main() {
       expect(await ApiService.fetchDraft(), isNull);
     });
 
+    test('요청서 임시저장의 항목별 값이 내용 칸에 그대로 보관된다', () async {
+      await asGuest();
+      const content = '{"date":"2026-12-01T00:00:00.000","people":20,"room":"풀빌라","_note":"늦은 체크아웃"}';
+      expect(await ApiService.saveDraft({
+        'title': '20명 펜션 찾아요', 'content': content, 'region': '충북', 'startDate': '2026-12-01', 'endDate': '2026-12-01',
+        'headcount': 20, 'budget': 1000000, 'category': 'PENSION',
+      }), isTrue);
+      expect((await ApiService.fetchDraft())?['content'], content);
+      await ApiService.deleteDraft();
+    });
+
+    test('요청글을 수정하면 목록에도 반영된다', () async {
+      await asGuest();
+      final before = await ApiService.fetchPostForEdit(postId);
+      await ApiService.updatePost(postId, PostEditData(
+        title: '${before.title} 수정', content: before.content, region: before.region, startDate: before.startDate,
+        endDate: before.endDate, headcount: before.headcount, budget: before.budget, category: before.category,
+      ));
+      expect((await ApiService.fetchPosts()).firstWhere((p) => p.id == postId).title, '${before.title} 수정');
+    });
+
     test('호스트가 견적을 보내고 게스트가 수락하면 채팅방과 예약이 만들어진다', () async {
       await asHost();
-      await ApiService.createQuote(postId: postId, price: 800000, description: 'e2e 제안');
-      expect((await ApiService.fetchMyQuotes()).map((q) => '${q['postId']}'), contains(postId));
+      await ApiService.createQuote(postId: postId, price: 900000, description: 'e2e 제안');
+      final mine = (await ApiService.fetchMyQuotes()).firstWhere((q) => '${q['postId']}' == postId);
+
+      // 수락 전이면 금액을 고칠 수 있고, 같은 글에 두 번 보내면 서버가 이유를 알려준다
+      await ApiService.updateQuote(quoteId: '${mine['quoteId']}', price: 800000, description: 'e2e 제안');
+      await expectLater(
+        ApiService.createQuote(postId: postId, price: 1, description: '중복'),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', contains('이미'))),
+      );
 
       await asGuest();
       final post = (await ApiService.fetchPosts()).firstWhere((p) => p.id == postId);
       expect(post.bids, hasLength(1));
       expect(post.bids.first.price, contains('800,000'));
+      expect(post.bids.first.hostId, isNotNull); // 호스트가 자기 견적을 알아보는 값
       quoteId = post.bids.first.id;
 
       await ApiService.acceptQuote(quoteId);
@@ -512,6 +541,9 @@ void main() {
       await asGuest();
       expect(await ApiService.updateProfile(name: '게스트2', phone: '010-0000-0000'), isTrue);
       expect((await ApiService.fetchMe())['name'], '게스트2');
+      // 앱이 번호를 모르는 상태로 이름만 저장해도 서버의 번호가 지워지면 안 된다
+      expect(await ApiService.updateProfile(name: '게스트3', phone: ''), isTrue);
+      expect((await ApiService.fetchMe())['phone'], '010-0000-0000');
       await ApiService.updateNotificationsEnabled(false);
       expect(await ApiService.fetchNotificationsEnabled(), isFalse);
       await ApiService.updateNotificationsEnabled(true);

@@ -236,7 +236,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           ..addAll(list.map((r) => {
             'reservationId': '${r['reservationId']}',
             'title': r['optionName'] as String,
-            'date': '${(r['startDate'] as String).replaceAll('-', '.')} — ${(r['endDate'] as String).replaceAll('-', '.')}',
+            'date': reservationPeriod(r['startDate'] as String?, r['endDate'] as String?),
             'people': '${r['headcount']}명',
             'price': '₩${formatWon(r['price'] as int)}',
             'priceRaw': r['price'] as int,

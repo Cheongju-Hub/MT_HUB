@@ -164,7 +164,7 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
           const SizedBox(height: 10),
           _buildRow('예약자', r['guestName'] as String? ?? '알 수 없음'),
           const SizedBox(height: 6),
-          _buildRow('일정', '${(r['startDate'] as String? ?? '').replaceAll('-', '.')} — ${(r['endDate'] as String? ?? '').replaceAll('-', '.')}'),
+          _buildRow('일정', reservationPeriod(r['startDate'] as String?, r['endDate'] as String?)),
           const SizedBox(height: 6),
           _buildRow('인원', '${r['headcount']}명'),
           const SizedBox(height: 6),

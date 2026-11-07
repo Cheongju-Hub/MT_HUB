@@ -14,6 +14,12 @@ class RefundPreview {
   const RefundPreview({required this.cancellable, this.reason, this.paid = false, this.paidAmount = 0, this.refundPercent = 0, this.refundAmount = 0, this.daysBeforeStart, this.cancelledByHost = false});
 }
 
+/// 예약 일정 표시 — 날짜 없는 요청글을 수락한 예약은 서버에서 날짜가 비어 온다
+String reservationPeriod(String? start, String? end) {
+  if (start == null || end == null) return '일정 협의';
+  return '${start.replaceAll('-', '.')} — ${end.replaceAll('-', '.')}';
+}
+
 /// 결제 상태 표시 문구. 환불 금액이 0이면 PAID로 남고 예약만 취소된다
 String paymentStatusLabel(String? status) => switch (status) {
   'PAID' => '결제완료',
