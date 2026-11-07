@@ -51,7 +51,7 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=small --timeout 60s
 
 # 서버 실패·시간 초과 처리
-flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart --timeout 30s
+flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 30s
 
 # 실제 서버 연동 (BACKEND_CONNECTION_CHECKLIST.md 참고)
 flutter test test/backend_e2e_test.dart --dart-define=E2E=true

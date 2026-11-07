@@ -27,6 +27,6 @@ jobs:
       - name: 연동 형식 + 화면 흐름 (Mock)
         run: flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
       - name: 서버 실패 처리 (실서버 모드)
-        run: flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart --timeout 30s
+        run: flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 60s
       - name: 웹 빌드 확인
         run: flutter build web --release

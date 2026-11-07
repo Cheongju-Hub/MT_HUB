@@ -287,7 +287,19 @@ class ApiService {
   static Duration _timeoutFor(String path) =>
       path.startsWith('/ai-pick') || path.startsWith('/payments') ? const Duration(seconds: 45) : const Duration(seconds: 15);
 
-  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body, bool retried = false}) async {
+  /// 진행 중인 조회 — 여러 화면이 동시에 같은 목록을 부르면 서버에는 한 번만 보낸다
+  static final Map<String, Future<dynamic>> _inFlight = {};
+
+  static Future<dynamic> _request(String method, String path, {Map<String, dynamic>? body, bool retried = false}) {
+    if (method != 'GET') return _send(method, path, body: body, retried: retried);
+    final key = '${UserSession.instance.token}|$path'; // 계정이 바뀌면 공유하지 않는다
+    // 콜백은 값을 돌려주면 안 된다 — remove가 돌려준 이 Future를 기다리게 되어 끝나지 않는다
+    return _inFlight[key] ??= _send(method, path, retried: retried).whenComplete(() {
+      _inFlight.remove(key);
+    });
+  }
+
+  static Future<dynamic> _send(String method, String path, {Map<String, dynamic>? body, bool retried = false}) async {
     final exempt = _isAuthExempt(path);
     if (!exempt) await _ensureFreshToken();
     final uri = Uri.parse('$_base$path');
@@ -314,7 +326,7 @@ class ApiService {
       if (!retried && UserSession.instance.refreshToken != null) {
         final result = await _refreshSession();
         if (result == _RefreshResult.ok) {
-          return _request(method, path, body: body, retried: true);
+          return _send(method, path, body: body, retried: true);
         }
         if (result == _RefreshResult.failed) {
           throw ApiException('로그인 상태를 확인하지 못했어요. 네트워크 상태를 확인해주세요.');

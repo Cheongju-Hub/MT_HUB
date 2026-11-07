@@ -18,6 +18,20 @@ void main() {
     }, () => client);
   }, skip: skip);
 
+  test('동시에 부른 같은 조회는 서버에 한 번만 보낸다', () async {
+    var calls = 0;
+    final client = MockClient((_) async {
+      calls++;
+      return http.Response('{"success":true,"data":[]}', 200);
+    });
+    await http.runWithClient(() async {
+      await Future.wait([ApiService.fetchPosts(), ApiService.fetchPosts(), ApiService.fetchPosts()]);
+      expect(calls, 1);
+      await ApiService.fetchPosts(); // 끝난 뒤의 조회는 새로 보낸다
+      expect(calls, 2);
+    }, () => client);
+  }, skip: skip);
+
   test('응답이 오지 않으면 15초 뒤 포기한다', () {
     final client = MockClient((_) => Completer<http.Response>().future);
     fakeAsync((clock) {

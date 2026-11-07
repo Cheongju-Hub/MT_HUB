@@ -1,0 +1,156 @@
+// 실제 백엔드 DTO와 같은 형식으로 응답하는 메모리 서버 — 앱의 실서버 경로를 화면까지 검증한다
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+class FakeBackend {
+  static const guestId = 1;
+  static const hostId = 2;
+
+  FakeBackend({this.asHost = false});
+
+  /// true면 호스트 계정으로 로그인하고, 아직 견적이 없는 글에서 시작한다
+  final bool asHost;
+
+  final requests = <String>[];
+  final List<String> failPaths = [];
+  bool _quoteSent = false;
+  String _hostReservationStatus = 'PENDING';
+
+  String get _now => DateTime.now().toIso8601String().substring(0, 19);
+  String _day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
+
+  final _option = <String, dynamic>{
+    'optionId': 11, 'name': '단체동 1박', 'description': '바비큐장 포함', 'price': 500000, 'capacity': 30,
+    'baseCapacity': 20, 'amenities': ['바비큐'], 'imageUrl': null, 'images': <dynamic>[],
+  };
+  late final _service = <String, dynamic>{
+    'serviceId': 10, 'hostId': hostId, 'hostName': '청주 숲속펜션', 'title': '청주 숲속 펜션', 'description': '단체 전문',
+    'region': '충북 청주', 'category': 'PENSION', 'imageUrl': null, 'images': <dynamic>[], 'options': [_option], 'averageRating': 4.5,
+  };
+  late final _post = <String, dynamic>{
+    'postId': 100, 'userId': guestId, 'userName': '게스트', 'title': '20명 펜션 찾아요', 'content': '바비큐 가능한 곳',
+    'region': '충북 청주', 'startDate': _day(14), 'endDate': _day(15), 'headcount': 20, 'budget': 1000000,
+    'category': 'PENSION', 'status': 'RECRUITING', 'createdAt': _now,
+  };
+  late final _quote = <String, dynamic>{
+    'quoteId': 200, 'postId': 100, 'postTitle': '20명 펜션 찾아요', 'hostId': hostId, 'hostName': '청주 숲속펜션',
+    'price': 800000, 'description': '바비큐장 포함이에요', 'status': 'PENDING', 'createdAt': _now, 'updatedAt': _now,
+  };
+  late final _room = <String, dynamic>{
+    'chatroomId': 300, 'postId': 100, 'postTitle': '20명 펜션 찾아요', 'quoteId': 200, 'guestId': guestId, 'guestName': '게스트',
+    'hostId': hostId, 'hostName': '청주 숲속펜션', 'createdAt': _now,
+  };
+  final _messages = <Map<String, dynamic>>[];
+  final _reservations = <Map<String, dynamic>>[];
+  final _reviews = <Map<String, dynamic>>[];
+
+  http.Response _ok(Object? data) => http.Response.bytes(utf8.encode(jsonEncode({'success': true, 'data': data})), 200, headers: {'content-type': 'application/json'});
+  http.Response _error(int code, String message) => http.Response.bytes(utf8.encode(jsonEncode({'success': false, 'message': message})), code, headers: {'content-type': 'application/json'});
+
+  Map<String, dynamic> _message(int sender, String text) => {
+    'messageId': _messages.length + 1, 'chatroomId': 300, 'senderId': sender, 'senderName': sender == guestId ? '게스트' : '청주 숲속펜션',
+    'content': text, 'isRead': false, 'createdAt': _now,
+  };
+
+  MockClient get client => MockClient((req) async {
+    final path = req.url.path.replaceFirst('/api', '');
+    final key = '${req.method} $path';
+    requests.add(key);
+    if (failPaths.contains(path)) return _error(500, '서버 오류가 발생했습니다.');
+    final body = req.body.isEmpty ? const <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
+
+    switch (key) {
+      case 'POST /users/login':
+        if (body['password'] != 'password123') return _error(401, '이메일 또는 비밀번호가 올바르지 않습니다.');
+        return _ok({'userId': asHost ? hostId : guestId, 'email': body['email'], 'name': asHost ? '청주 숲속펜션' : '게스트', 'token': 'access', 'refreshToken': 'refresh', 'expiresIn': 1800});
+      case 'GET /posts':
+        return _ok([_post]);
+      case 'GET /posts/me':
+        return _ok([_post]);
+      case 'GET /posts/100':
+        return _ok(_post);
+      case 'GET /quotes':
+        final hasQuote = !asHost || _quoteSent;
+        return _ok(req.url.queryParameters['postId'] == '100' && hasQuote ? [_quote] : <dynamic>[]);
+      case 'POST /quotes':
+        _quoteSent = true;
+        _quote['price'] = body['price'];
+        _quote['description'] = body['description'];
+        return _ok(_quote);
+      case 'PATCH /quotes/200':
+        _quote['price'] = body['price'];
+        _quote['description'] = body['description'];
+        return _ok(_quote);
+      case 'GET /quotes/me':
+        return _ok(_quoteSent ? [_quote] : <dynamic>[]);
+      case 'GET /services/me':
+        return _ok(asHost ? [_service] : <dynamic>[]);
+      case 'GET /reservations/host/me':
+        return _ok(asHost
+            ? [
+                {
+                  'reservationId': 401, 'guestId': guestId, 'guestName': '게스트', 'optionId': 11, 'quoteId': null, 'postId': null,
+                  'optionName': '단체동 1박', 'serviceTitle': '청주 숲속 펜션', 'price': 500000, 'hostId': hostId, 'hostName': '청주 숲속펜션',
+                  'startDate': _day(10), 'endDate': _day(11), 'headcount': 24, 'reservationStatus': _hostReservationStatus, 'paymentStatus': 'PAID',
+                  'cancelReason': null, 'cancelledBy': null, 'refundAmount': null, 'refundedAt': null,
+                },
+              ]
+            : <dynamic>[]);
+      case 'PATCH /reservations/401/confirm':
+        _hostReservationStatus = 'CONFIRMED';
+        return _ok(null);
+      case 'PATCH /quotes/200/accept':
+        _quote['status'] = 'ACCEPTED';
+        _post['status'] = 'CLOSED';
+        _reservations.add({
+          'reservationId': 400, 'guestId': guestId, 'guestName': '게스트', 'optionId': null, 'quoteId': 200, 'postId': 100,
+          'optionName': _post['title'], 'serviceTitle': '20명 펜션 찾아요', 'price': _quote['price'], 'hostId': hostId, 'hostName': '청주 숲속펜션',
+          'startDate': _post['startDate'], 'endDate': _post['endDate'], 'headcount': 20, 'reservationStatus': 'CONFIRMED', 'paymentStatus': 'PENDING',
+          'cancelReason': null, 'cancelledBy': null, 'refundAmount': null, 'refundedAt': null,
+        });
+        return _ok(_quote);
+      case 'GET /services':
+        return _ok([_service]);
+      case 'GET /reviews/service/10':
+        return _ok(<dynamic>[]);
+      case 'GET /wishes/me':
+      case 'GET /keyword-alerts':
+        return _ok(<dynamic>[]);
+      case 'GET /notifications':
+        return _ok([
+          {'notificationId': 1, 'type': 'QUOTE_RECEIVED', 'message': '새 견적이 도착했습니다.', 'isRead': false, 'createdAt': _now, 'targetType': 'POST', 'targetId': 100},
+        ]);
+      case 'GET /chatrooms':
+        return _ok(!asHost || _quoteSent ? [_room] : <dynamic>[]);
+      case 'GET /chatrooms/300/messages':
+        return _ok(_messages);
+      case 'POST /chatrooms/300/messages':
+        final m = _message(guestId, body['content'] as String);
+        _messages.add(m);
+        return _ok(m);
+      case 'GET /reservations/me':
+        return _ok(_reservations);
+      case 'GET /users/me':
+        return _ok({'userId': guestId, 'email': 'guest@test.com', 'name': '게스트', 'phone': '010-2222-3333', 'notificationsEnabled': true});
+      case 'GET /post-drafts/me':
+        return _ok(null);
+      case 'POST /payments/prepare':
+        return _ok({'paymentId': 'order_1', 'amount': _quote['price'], 'orderName': '20명 펜션 찾아요', 'pgProvider': null, 'clientKey': null, 'customerKey': null});
+      case 'POST /payments/confirm':
+        _reservations.first['paymentStatus'] = 'PAID';
+        return _ok({'paymentId': 'order_1', 'reservationId': 400, 'method': 'KAKAOPAY', 'methodDetail': null, 'amount': _quote['price'], 'approvedAt': _now});
+      case 'GET /reviews/me':
+        return _ok(_reviews);
+      case 'POST /reviews':
+        final r = {
+          'reviewId': 500, 'guestId': guestId, 'guestName': '게스트', 'hostId': hostId, 'hostName': '청주 숲속펜션', 'reservationId': body['reservationId'],
+          'serviceId': null, 'serviceTitle': null, 'rating': body['rating'], 'content': body['content'], 'createdAt': _now,
+        };
+        _reviews.add(r);
+        return _ok(r);
+    }
+    return _error(404, '찾을 수 없습니다: $key');
+  });
+}
