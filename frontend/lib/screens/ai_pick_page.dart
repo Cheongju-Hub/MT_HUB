@@ -338,11 +338,10 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         cursorColor: _Ai.yellow,
                         onChanged: (_) => setState(() {}),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.text, height: 1.65),
-                        decoration: const InputDecoration(
-                          hintText: '예) 10월 15일~16일 1박, 대전 근처로 찾고 있어요. 인원은 20명 정도이고 1인당 3~5만원 선이면 좋겠어요. '
-                              '바비큐장이랑 노래방이 있으면 더 좋고, 주차 공간도 넉넉했으면 해요!',
+                        decoration: InputDecoration(
+                          hintText: _exampleHint(),
                           hintMaxLines: 8,
-                          hintStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.faint, height: 1.65),
+                          hintStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.faint, height: 1.65),
                           border: InputBorder.none,
                           counterText: '',
                           contentPadding: EdgeInsets.fromLTRB(20, 20, 20, 40),
@@ -375,6 +374,18 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
 // ════════════════════════════════════════════════
 // 2. AI 매칭 대기 화면 → 3. 알림 전송 완료 화면
 // ════════════════════════════════════════════════
+/// 입력 예시 — 날짜가 지나 보이지 않게 일주일 뒤 첫 토요일로, 지역은 데모 서비스가 있는 청주로
+String _exampleHint() {
+  var d = DateTime.now().add(const Duration(days: 7));
+  while (d.weekday != DateTime.saturday) {
+    d = d.add(const Duration(days: 1));
+  }
+  final n = d.add(const Duration(days: 1));
+  final range = d.month == n.month ? '${d.month}월 ${d.day}일~${n.day}일' : '${d.month}월 ${d.day}일~${n.month}월 ${n.day}일';
+  return '예) $range 1박, 청주 근처로 찾고 있어요. 인원은 20명 정도이고 1인당 3~5만원 선이면 좋겠어요. '
+      '바비큐장이랑 노래방이 있으면 더 좋고, 주차 공간도 넉넉했으면 해요!';
+}
+
 String _man(int won) {
   final v = won / 10000;
   final s = v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);

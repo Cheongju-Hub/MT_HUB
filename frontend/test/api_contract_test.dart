@@ -115,6 +115,7 @@ void main() {
 
   test('날짜 없는 예약도 일정을 표시할 수 있다', () {
     expect(reservationPeriod('2026-12-01', '2026-12-02'), '2026.12.01 — 2026.12.02');
+    expect(reservationPeriod('2026-12-01', '2026-12-01'), '2026.12.01'); // 하루짜리는 날짜 하나만
     expect(reservationPeriod(null, null), '일정 협의');
   });
 }

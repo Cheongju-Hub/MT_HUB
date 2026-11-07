@@ -1554,7 +1554,7 @@ class ApiService {
       isOnline: false,
       isGuest: !isHost,
       quotePrice: matchedQuote != null ? '₩${_formatWon(matchedQuote['price'] as int)}' : null,
-      quotePeriod: (startDate != null && endDate != null) ? '${_formatIsoDate(startDate)} — ${_formatIsoDate(endDate)}' : null,
+      quotePeriod: (startDate != null && endDate != null) ? reservationPeriod(startDate, endDate) : null,
       quotePeople: headcount != null ? '$headcount명' : null,
       quoteDeadline: null, // 백엔드에 견적 유효기간 개념 없음
       quoteDescription: matchedQuote?['description'] as String?,
