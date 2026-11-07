@@ -867,7 +867,7 @@ class _ServiceRow extends StatelessWidget {
                               child: Padding(
                                 padding: const EdgeInsets.only(left: 6),
                                 child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    size: 20, color: on ? AppColors.pink : AppColors.light),
+                                    size: 20, color: on ? AppColors.pink : AppColors.light, semanticLabel: on ? '찜 해제' : '찜하기'),
                               ),
                             );
                           },

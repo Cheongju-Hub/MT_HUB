@@ -322,7 +322,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                       color: _hasText ? AppColors.primary : AppColors.border,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(Icons.send_rounded, color: _hasText ? Colors.white : AppColors.light, size: 20),
+                    child: Icon(Icons.send_rounded, color: _hasText ? Colors.white : AppColors.light, size: 20, semanticLabel: '보내기'),
                   ),
                 ),
               ],

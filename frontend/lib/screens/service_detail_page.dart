@@ -965,7 +965,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: _isWished ? AppColors.pink : AppColors.border, width: 1.5),
                       ),
-                      child: Icon(_isWished ? Icons.favorite : Icons.favorite_border, color: _isWished ? AppColors.pink : AppColors.light, size: 22),
+                      child: Icon(_isWished ? Icons.favorite : Icons.favorite_border, color: _isWished ? AppColors.pink : AppColors.light, size: 22, semanticLabel: _isWished ? '찜 해제' : '찜하기'),
                     ),
                   ),
                   const SizedBox(width: 10),

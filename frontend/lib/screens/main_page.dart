@@ -482,7 +482,7 @@ class _MainPageState extends State<MainPage> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                const SizedBox(width: 40, height: 40, child: Icon(Icons.notifications_none_rounded, size: 26, color: AppColors.dark)),
+                SizedBox(width: 40, height: 40, child: Icon(Icons.notifications_none_rounded, size: 26, color: AppColors.dark, semanticLabel: _notifUnread > 0 ? '알림, 안 읽은 알림 $_notifUnread개' : '알림')),
                 if (_notifUnread > 0)
                   Positioned(
                     right: 7,
@@ -930,7 +930,7 @@ class _ServiceCard extends StatelessWidget {
                           height: 32,
                           decoration: BoxDecoration(color: Colors.white.withAlpha(235), shape: BoxShape.circle),
                           child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                              size: 18, color: on ? AppColors.pink : AppColors.mid),
+                              size: 18, color: on ? AppColors.pink : AppColors.mid, semanticLabel: on ? '찜 해제' : '찜하기'),
                         ),
                       );
                     },
