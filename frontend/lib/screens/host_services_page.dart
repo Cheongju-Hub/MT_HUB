@@ -463,7 +463,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 TextField(
                   controller: titleCtrl,
                   decoration: InputDecoration(
-                    hintText: '예: 가평 프라이빗 펜션',
+                    hintText: '예: 대청호 프라이빗 펜션',
                     filled: true, fillColor: AppColors.bg,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -475,7 +475,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 TextField(
                   controller: regionCtrl,
                   decoration: InputDecoration(
-                    hintText: '예: 경기 가평군',
+                    hintText: '예: 충북 청주',
                     filled: true, fillColor: AppColors.bg,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
