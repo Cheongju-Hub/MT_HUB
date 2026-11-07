@@ -220,6 +220,12 @@ Future<void> scrollToTop(WidgetTester tester) async {
 
 /// 뒤로 가기 — 화면의 뒤로 버튼을 먼저 찾고, 없으면 Navigator pop
 Future<void> back(WidgetTester tester) async {
+  // 시트가 떠 있으면 시스템 뒤로가기처럼 시트부터 닫는다 (큰 글씨에서 시트가 화면을 다 덮으면 아래 화면의 뒤로 버튼을 못 누른다)
+  if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+    await tester.state<NavigatorState>(find.byType(Navigator).last).maybePop();
+    await settle(tester);
+    return;
+  }
   for (final icon in [Icons.chevron_left, Icons.chevron_left_rounded, Icons.arrow_back_ios_new_rounded, Icons.arrow_back_rounded, Icons.arrow_back, Icons.close_rounded, Icons.close]) {
     final f = find.byIcon(icon);
     if (f.evaluate().isNotEmpty) {

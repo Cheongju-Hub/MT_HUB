@@ -1603,11 +1603,13 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                       children: [
                                         const Icon(Icons.calendar_today_outlined, size: 11, color: AppColors.light),
                                         const SizedBox(width: 4),
-                                        Text(r['date'] as String, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                        // 기간("11.22 — 11.23")이 큰 글씨·긴 상태 배지("결제 대기") 옆에서 넘치지 않게
+                                        Flexible(child: Text(r['date'] as String, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600))),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Row(
+                                    Wrap(
+                                      crossAxisAlignment: WrapCrossAlignment.center,
                                       children: [
                                         Text(r['people'] as String, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                                         const SizedBox(width: 8),
