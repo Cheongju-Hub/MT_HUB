@@ -327,7 +327,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       Timer(Duration(seconds: delays[i]), () {
         if (!mounted) return;
         final price = ((base * factors[i]) / 1000).round() * 1000;
-        post.bids.insert(0, BidItem(
+        final bid = BidItem(
           id: '${post.id}_bid$i',
           hostName: names[i],
           badge: '사장님',
@@ -335,8 +335,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           message: '조건 확인했어요. 인원·일정에 맞춘 금액이에요.',
           time: '방금',
           color: catMeta(post.cat).color,
-        ));
-        ApiService.mockAddQuoteRoom(post, post.bids.first); // 실서버처럼 제안이 오면 그 사장님과의 채팅방이 생긴다
+        );
+        // 그 사이 수정·거절로 글이 새 객체로 바뀌었을 수 있어 지금 목록의 글에 붙인다 (옛 객체에 붙이면 화면에 안 보인다)
+        final i0 = kPosts.indexWhere((p) => p.id == post.id);
+        final current = i0 >= 0 ? kPosts[i0] : post;
+        final updated = current.copyWith(bids: [bid, ...current.bids]);
+        if (i0 >= 0) kPosts[i0] = updated;
+        ApiService.mockPutPost(updated);
+        ApiService.mockAddQuoteRoom(updated, bid); // 실서버처럼 제안이 오면 그 사장님과의 채팅방이 생긴다
         kNotifs.insert(0, NotifItem(
           id: 'notif_${post.id}_$i',
           type: 'quote',

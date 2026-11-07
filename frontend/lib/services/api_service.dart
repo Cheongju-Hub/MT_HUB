@@ -909,8 +909,13 @@ class ApiService {
   static Future<void> rejectQuote(String quoteId) async {
     if (isMockMode) {
       // 다시 불러와도 거절한 제안이 돌아오지 않게 (실서버는 REJECTED로 바뀌어 목록에서 빠진다)
-      for (final p in _mockPosts) {
-        p.bids.removeWhere((b) => b.id == quoteId);
+      // 데모 글의 제안 목록은 고정 리스트라 직접 지울 수 없다 — 제안을 뺀 새 글로 바꾼다
+      // (전에는 removeWhere가 UnsupportedError를 던져 데모에서 "제안 거절에 실패했어요"가 떴다)
+      for (var i = 0; i < _mockPosts.length; i++) {
+        final p = _mockPosts[i];
+        if (p.bids.any((b) => b.id == quoteId)) {
+          _mockPosts[i] = p.copyWith(bids: p.bids.where((b) => b.id != quoteId).toList());
+        }
       }
       return;
     }

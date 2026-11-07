@@ -65,9 +65,31 @@ class _Task {
   int get priority => reserved && !paid ? 0 : (step == 1 ? 1 : (step == 0 ? 2 : 3));
 }
 
-class _MainPageState extends State<MainPage> {
+class _MainPageState extends State<MainPage> implements TabBackHandler {
   bool _showNotifications = false;
   PostData? _selectedPost;
+  DateTime? _subClosedAt; // 요청 상세가 자기 뒤로가기로 방금 닫혔는지 (같은 뒤로가기에서 "앱 종료"까지 묻지 않게)
+
+  /// 안드로이드 뒤로가기 — 홈 안에 연 알림·요청 상세를 먼저 닫는다.
+  /// 전에는 홈 탭만 이게 없어서, 상세가 닫히면서 "앱 종료" 확인 창까지 같이 떴다 (11/8 에뮬레이터)
+  @override
+  bool handleTabBack() {
+    if (_showNotifications) {
+      setState(() => _showNotifications = false);
+      return true;
+    }
+    if (_selectedPost != null) {
+      _closeSelectedPost();
+      return true;
+    }
+    final closed = _subClosedAt;
+    return closed != null && DateTime.now().difference(closed) < const Duration(milliseconds: 500);
+  }
+
+  void _closeSelectedPost() => setState(() {
+        _selectedPost = null;
+        _subClosedAt = DateTime.now();
+      });
   List<Map<String, dynamic>> _reservations = const [];
   final _scroll = ScrollController();
   bool _scrolled = false;
@@ -316,7 +338,7 @@ class _MainPageState extends State<MainPage> {
     if (_selectedPost != null) {
       return PostDetailPage(
         post: _selectedPost!,
-        onBack: () => setState(() => _selectedPost = null),
+        onBack: _closeSelectedPost,
         onNavigateToQuote: () {
           final cat = _selectedPost!.cat;
           setState(() => _selectedPost = null);

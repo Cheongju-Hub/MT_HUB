@@ -69,4 +69,27 @@ void main() {
     expect(find.text('상세 내용'), findsOneWidget);
     await settle(tester, const Duration(seconds: 11));
   });
+
+  // 홈에서 연 요청 상세·알림 목록 — 뒤로가기 한 번이 상세만 닫아야 한다
+  // (11/8 에뮬레이터: 상세는 닫히면서 "앱 종료" 확인 창까지 같이 떴다. 홈 탭이 TabBackHandler가 아니었다)
+  testWidgets('홈의 요청 상세·알림에서 뒤로가기 → 홈 (앱 종료 창이 뜨지 않는다)', (tester) async {
+    setUpQaView(tester, folder: 'flow_back');
+    await startLoggedIn(tester);
+    expect(await tapText(tester, '제안 2개 비교하고 고르기'), isTrue);
+    await settle(tester);
+    expect(find.text('상세 내용'), findsOneWidget);
+    await _pressBack(tester);
+    await shot(tester, '04_home_after_detail_back');
+    expect(find.text('상세 내용'), findsNothing);
+    expect(find.text('앱 종료'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^알림')).first);
+    await settle(tester);
+    expect(find.text('전체 읽음'), findsOneWidget);
+    await _pressBack(tester);
+    await shot(tester, '05_home_after_notif_back');
+    expect(find.text('전체 읽음'), findsNothing);
+    expect(find.text('앱 종료'), findsNothing);
+    await settle(tester, const Duration(seconds: 11));
+  });
 }
