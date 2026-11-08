@@ -5,7 +5,9 @@ import '../services/api_service.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
   final VoidCallback onBack;
-  const AlarmSettingsPage({super.key, required this.onBack});
+  /// 사장님 메뉴 "새 요청 알림 키워드"로 들어오면 키워드 칸까지 내려 둔다 (작은 화면에서는 아래에 가려졌다)
+  final bool focusKeywords;
+  const AlarmSettingsPage({super.key, required this.onBack, this.focusKeywords = false});
   @override
   State<AlarmSettingsPage> createState() => AlarmSettingsPageState();
 }
@@ -31,7 +33,15 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
     super.initState();
     _loadSetting();
     _loadKeywords();
+    if (widget.focusKeywords) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _keywordKey.currentContext;
+        if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.1);
+      });
+    }
   }
+
+  final _keywordKey = GlobalKey();
 
   @override
   void dispose() {
@@ -158,7 +168,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     _buildAlarmTile('리뷰 알림', '내 서비스에 새 리뷰가 달리면 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
                   ]),
                   const SizedBox(height: 12),
-                  _buildKeywordSection(),
+                  KeyedSubtree(key: _keywordKey, child: _buildKeywordSection()),
                   const SizedBox(height: 12),
                   // 기타 알림
                   _buildAlarmSection('기타 알림', [

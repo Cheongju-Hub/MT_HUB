@@ -453,6 +453,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (_subPage == 'editProfile') return _buildEditProfilePage(context);
     if (_subPage == 'changePw') return _buildChangePwPage(context);
     if (_subPage == 'alarmSettings') return _buildAlarmSettingsPage(context);
+    if (_subPage == 'keywordSettings') return AlarmSettingsPage(onBack: () => setState(() => _subPage = null), focusKeywords: true);
     if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); setState(() => _subPage = null); });
     if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () => setState(() => _subPage = null), onNavigateToChat: widget.onNavigateToChat);
     if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null), onNavigateToChat: widget.onNavigateToChat);
@@ -666,6 +667,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
               _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
               _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
               _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),
+              // 서버는 새 요청을 키워드를 등록한 사장님에게만 알린다 — 알림 설정 깊은 곳에만 있어 사장님이 모르고 지나가기 쉬웠다
+              _buildMenuItem(icon: Icons.notifications_active_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '새 요청 알림 키워드', onTap: () => setState(() => _subPage = 'keywordSettings')),
             ],
           ),
 
