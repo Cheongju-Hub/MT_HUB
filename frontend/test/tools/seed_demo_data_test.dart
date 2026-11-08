@@ -16,14 +16,31 @@ const _password = 'spacehub2026';
 String _email(String kind, int i) => 'demo-$kind-$i@spacehub.test';
 String _iso(DateTime d) => d.toIso8601String().substring(0, 10);
 
+// 서버는 IP마다 로그인을 분당 30번까지만 받는다(AuthRateLimitFilter). 시드는 사장님·손님을 자주 바꿔 로그인하므로
+// 최근 1분 동안 25번을 채우면 자리가 날 때까지 기다린다 (backend_e2e_test와 같은 방식)
+final _loginTimes = <DateTime>[];
+Future<void> _paceLogin() async {
+  final now = DateTime.now();
+  _loginTimes.removeWhere((t) => now.difference(t) > const Duration(seconds: 61));
+  if (_loginTimes.length >= 25) {
+    // ignore: avoid_print
+    print('로그인 분당 한도 — 잠시 기다려요');
+    await Future.delayed(_loginTimes.first.add(const Duration(seconds: 61)).difference(now));
+    _loginTimes.removeAt(0);
+  }
+  _loginTimes.add(DateTime.now());
+}
+
 Future<void> _as(String name, String email) async {
+  await _paceLogin();
   if (await ApiService.login(email, _password)) return;
+  await _paceLogin(); // 가입도 안에서 로그인한다
   expect(await ApiService.signUp(name, email, _password), isTrue, reason: '$email 가입 실패: ${ApiService.lastAuthError}');
 }
 
+// TestWidgetsFlutterBinding을 켜면 모든 HTTP 요청이 400으로 막혀 실서버에 닿지 않는다(첫 실행이 "가입 실패"로 끝난 이유).
+// backend_e2e_test처럼 바인딩 없이 순수 test로 실행한다
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-
   test('데모 데이터 넣기', () async {
     final hostEmail = <String, String>{};
     var guestNo = 0;
