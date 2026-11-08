@@ -176,7 +176,12 @@ void main() {
     expect(filled, contains('청주 근처로 찾고 있어요')); // 예시 문장이 채워진다
     expect(filled, isNot(startsWith('예)')));
     expect(find.text('예시 문장으로 해보기'), findsNothing); // 채운 뒤에는 사라진다
-    await tapText(tester, 'AI 매칭 시작하기');
+    await tester.tap(find.text('AI 매칭 시작하기'));
+    // 찾는 동안 AI가 하는 일을 단계로 보여 주고, 첫 단계에 문장에서 읽어 낸 조건을 칩으로 보인다
+    await settle(tester, const Duration(milliseconds: 1000));
+    await shot(tester, '01b_example_searching');
+    expect(find.text('문장에서 조건을 읽었어요'), findsOneWidget);
+    expect(find.text('20명'), findsOneWidget);
     await settle(tester, const Duration(seconds: 4));
     await shot(tester, '02_example_result');
     expect(find.textContaining('서비스를 찾았어요'), findsOneWidget);

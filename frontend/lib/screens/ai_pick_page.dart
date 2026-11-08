@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/korean_text.dart';
@@ -526,10 +527,10 @@ class _AiMatchPageState extends State<_AiMatchPage> {
   Future<void> _load() async {
     setState(() => _phase = _Phase.searching);
     try {
-      // 너무 빨리 끝나도 "찾는 중" 화면이 잠깐은 보이도록
+      // 너무 빨리 끝나도 "찾는 중" 단계(0.6초 간격 3단계)가 다 보이도록
       final results = await Future.wait([
         ApiService.fetchAiMatches(query: widget.text, category: widget.parsed.cat, conditions: widget.parsed.prefill),
-        Future.delayed(const Duration(milliseconds: 1400)),
+        Future.delayed(const Duration(milliseconds: 1900)),
       ]);
       if (!mounted) return;
       // 사장님이기도 한 손님에게 자기 서비스를 매칭하지 않는다 (서버는 알림 보낼 때만 뺀다)
@@ -665,21 +666,29 @@ class _AiMatchPageState extends State<_AiMatchPage> {
         child: const Icon(Icons.auto_awesome, size: 34, color: Colors.white),
       );
 
+  // 기다리는 동안 AI가 하는 일을 단계로 보여 준다 — 전에는 "고르는 중…" 한 줄이 멈춰 있어
+  // 실서버 응답이 몇 초 걸리면(시연 4단계) 멈춘 것처럼 보였다. 첫 단계에는 문장에서 읽어 낸 조건을 칩으로
   Widget _buildSearching() {
+    final read = [if (widget.parsed.cat != null) widget.parsed.cat!, ...widget.parsed.labels];
     return Center(
       key: const ValueKey('searching'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _bigIcon(),
-          const SizedBox(height: 22),
-          const Text('AI가 딱 맞는 곳을 찾고 있어요',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _Ai.text)),
-          const SizedBox(height: 8),
-          const Text('조건에 맞는 사장님을 고르는 중…', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: _Ai.sub)),
-          const SizedBox(height: 22),
-          const _LoadingDots(),
-        ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _bigIcon(),
+            const SizedBox(height: 22),
+            const Text('AI가 딱 맞는 곳을 찾고 있어요',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _Ai.text)),
+            const SizedBox(height: 24),
+            _SearchSteps(steps: [
+              ('문장에서 조건을 읽었어요', read),
+              ('사장님 서비스 ${kServices.length}곳과 비교하는 중', const <String>[]),
+              ('잘 맞는 순서로 정리하는 중', const <String>[]),
+            ]),
+          ],
+        ),
       ),
     );
   }
@@ -982,6 +991,99 @@ class _Sparkles extends StatelessWidget {
 }
 
 /// ● ○ ○ ○ — 차례로 노랗게 켜지는 점
+/// AI 매칭 진행 단계 — 0.6초마다 한 단계씩 나타나고, 지난 단계는 체크로 바뀐다 (마지막 단계는 결과가 올 때까지 진행 중)
+class _SearchSteps extends StatefulWidget {
+  final List<(String, List<String>)> steps;
+  const _SearchSteps({required this.steps});
+
+  @override
+  State<_SearchSteps> createState() => _SearchStepsState();
+}
+
+class _SearchStepsState extends State<_SearchSteps> {
+  int _shown = 1;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 600), (t) {
+      if (_shown >= widget.steps.length) {
+        t.cancel();
+        return;
+      }
+      setState(() => _shown++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < widget.steps.length; i++)
+          AnimatedOpacity(
+            opacity: i < _shown ? 1 : 0,
+            duration: const Duration(milliseconds: 300),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: i < _shown - 1
+                        ? const Icon(Icons.check_circle_rounded, size: 20, color: _Ai.yellow)
+                        : const Padding(
+                            padding: EdgeInsets.all(3),
+                            child: CircularProgressIndicator(strokeWidth: 2.2, color: _Ai.yellow),
+                          ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(widget.steps[i].$1,
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: i < _shown - 1 ? _Ai.sub : _Ai.text)),
+                        if (widget.steps[i].$2.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final c in widget.steps[i].$2)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: _Ai.glass,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _Ai.glassBorder),
+                                  ),
+                                  child: Text(c, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _Ai.text)),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _LoadingDots extends StatefulWidget {
   const _LoadingDots();
 
