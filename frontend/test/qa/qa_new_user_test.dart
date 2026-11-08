@@ -124,7 +124,12 @@ void main() {
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);
     await tapText(tester, '사장님들께 제안 요청하기', last: true);
-    await settle(tester, const Duration(seconds: 18)); // Mock 자동 제안 3개(4·9·16초)
+    // 첫 제안(4초)이 오면 실서버처럼 위에서 "제안 도착" 배너가 내려온다 — 시연 2단계의 핵심 장면
+    // (전에는 Mock 제안이 알림 목록에만 조용히 들어가 배너가 뜨지 않았다)
+    await settle(tester, const Duration(seconds: 5));
+    await shot(tester, '00_bid_banner');
+    expect(find.textContaining('님이 제안을 보냈어요'), findsOneWidget);
+    await settle(tester, const Duration(seconds: 13)); // Mock 자동 제안 3개(4·9·16초)
     await shot(tester, '01_after_bids');
     // 상세 머리의 이용일은 고른 일정의 첫날 — 전에는 "오늘+7일"이 나왔다
     expect(await tapText(tester, '제안 3개 비교하고 고르기'), isTrue);

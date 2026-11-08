@@ -345,15 +345,20 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         if (i0 >= 0) kPosts[i0] = updated;
         ApiService.mockPutPost(updated);
         ApiService.mockAddQuoteRoom(updated, bid); // 실서버처럼 제안이 오면 그 사장님과의 채팅방이 생긴다
-        kNotifs.insert(0, NotifItem(
+        postsRevision.value++;
+        // 실서버의 소켓 알림과 같은 길로 흘려보낸다 — 전에는 알림 목록에만 조용히 넣어
+        // Mock 시연에서 "제안 도착" 배너(시연 2단계의 핵심 장면)가 뜨지 않았다. 누르면 이 요청의 제안으로 간다
+        ApiService.incomingNotifs.add(NotifItem(
           id: 'notif_${post.id}_$i',
           type: 'quote',
           title: '${names[i]}님이 제안을 보냈어요',
           body: '${wonShort(price)}에 가능해요. 제안을 확인해보세요!',
           time: '방금',
           isRead: false,
+          kind: 'QUOTE_RECEIVED',
+          targetType: 'POST',
+          targetId: post.id,
         ));
-        postsRevision.value++;
       });
     }
   }
