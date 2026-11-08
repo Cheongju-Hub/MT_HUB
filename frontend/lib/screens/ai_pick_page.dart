@@ -370,6 +370,20 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         ),
                       ),
                     ),
+                    // 처음 쓰는 사람이 긴 글을 다 치지 않고도 바로 해 보게 — 예시 문장을 그대로 채운다 (고쳐 쓸 수 있다)
+                    if (empty)
+                      Positioned(
+                        left: 14,
+                        bottom: 6,
+                        child: TextButton.icon(
+                          onPressed: () => setState(() {
+                            _ctrl.text = _exampleHint().replaceFirst('예) ', '');
+                            _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+                          }),
+                          icon: const Icon(Icons.auto_awesome, size: 14, color: _Ai.yellow),
+                          label: const Text('예시 문장으로 해보기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _Ai.yellow)),
+                        ),
+                      ),
                     Positioned(
                       right: 18,
                       bottom: 14,

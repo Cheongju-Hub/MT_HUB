@@ -119,6 +119,25 @@ void main() {
     writeQaReport();
   });
 
+  // 처음 쓰는 사람도 긴 글을 치지 않고 바로 해 보게 — 예시 문장 채우기 → 청주 펜션들이 나온다
+  testWidgets('흐름: AI 픽 예시 문장으로 해보기', (tester) async {
+    setUpQaView(tester, folder: 'flow_aipick_example');
+    await startLoggedIn(tester);
+    await tab(tester, 'AI픽');
+    expect(await tapText(tester, '예시 문장으로 해보기'), isTrue);
+    await settle(tester);
+    await shot(tester, '01_example_filled');
+    final filled = tester.widget<TextField>(find.byType(TextField).first).controller!.text;
+    expect(filled, contains('청주 근처로 찾고 있어요')); // 예시 문장이 채워진다
+    expect(filled, isNot(startsWith('예)')));
+    expect(find.text('예시 문장으로 해보기'), findsNothing); // 채운 뒤에는 사라진다
+    await tapText(tester, 'AI 매칭 시작하기');
+    await settle(tester, const Duration(seconds: 4));
+    await shot(tester, '02_example_result');
+    expect(find.textContaining('서비스를 찾았어요'), findsOneWidget);
+    writeQaReport();
+  });
+
   testWidgets('흐름: AI 픽 입력 → 결과 → 사장님 알림', (tester) async {
     setUpQaView(tester, folder: 'flow_aipick');
     await startLoggedIn(tester);
