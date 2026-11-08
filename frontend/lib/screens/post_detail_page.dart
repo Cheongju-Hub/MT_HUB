@@ -33,11 +33,27 @@ class _PostDetailPageState extends State<PostDetailPage> {
   // ✅ ValueNotifier 구독 — 외부에서 찜 변경 시 자동 반영
   late VoidCallback _wishListener;
 
+  /// "사장님 제안" 머리 — 내 요청에 제안이 와 있으면 열자마자 여기로 내려간다
+  final _bidsKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     _wishListener = () { if (mounted) setState(() {}); };
     wishedPostIds.addListener(_wishListener);
+    // 홈의 "제안 N개 비교하고 고르기"로 들어왔는데 첫 화면은 그림·내가 쓴 조건뿐이고 제안은 스크롤해야 보였다.
+    // 모집 중인 내 요청에 제안이 있으면 제안 목록으로 바로 내려 준다 (조건은 위로 올리면 그대로 있다)
+    if (_isOwner && _post.isOpen && _post.bids.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _bidsKey.currentContext;
+        if (!mounted || ctx == null) return;
+        // 위에 나타나는 뒤로가기 상단바(상태 표시줄 + 52) 아래로 제목이 오게
+        final viewport = Scrollable.of(ctx).position.viewportDimension;
+        final under = MediaQuery.paddingOf(context).top + 52 + 8;
+        Scrollable.ensureVisible(ctx, alignment: (under / viewport).clamp(0.0, 0.5),
+            duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      });
+    }
   }
 
   @override
@@ -165,7 +181,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: StatusBarScrim(showAfter: 140, child: Stack( // 히어로(180)가 지나가면 상태 표시줄 뒤에 배경
+      body: StatusBarScrim(showAfter: 140, title: post.title, onBack: widget.onBack, child: Stack( // 히어로(180)가 지나가면 상태 표시줄 뒤에 배경 + 뒤로가기 상단바
         children: [
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
@@ -355,6 +371,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
                       // ── 입찰 견적 섹션 ─────────────
                       Row(
+                        key: _bidsKey,
                         children: [
                           const Text('사장님 제안', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                           const SizedBox(width: 8),

@@ -404,13 +404,17 @@ class _PulsingIconState extends State<PulsingIcon> with SingleTickerProviderStat
 /// 위쪽 히어로(색 배경·사진) 아래로 내용이 스크롤되는 상세 화면용.
 /// 히어로가 지나가면 상태 표시줄 뒤에 배경을 깔아, 시계·배터리 아이콘과 글자가 겹쳐 보이지 않게 한다.
 /// 상태 표시줄 아이콘도 히어로 위에서는 흰색, 배경 위에서는 검은색으로 바꾼다.
+/// [onBack]을 주면 배경과 함께 뒤로가기·[title]이 있는 작은 상단바도 나타난다 —
+/// 뒤로가기 버튼이 히어로 안에 있어 스크롤하면 같이 사라졌다(제안 목록으로 바로 내려가는 요청 상세에서 특히).
 class StatusBarScrim extends StatefulWidget {
-  const StatusBarScrim({super.key, required this.child, this.showAfter = 160, this.color = AppColors.bg});
+  const StatusBarScrim({super.key, required this.child, this.showAfter = 160, this.color = AppColors.bg, this.title, this.onBack});
 
   final Widget child;
   /// 이만큼 스크롤하면 배경을 깐다 (히어로 높이 - 상태 표시줄 높이 쯤)
   final double showAfter;
   final Color color;
+  final String? title;
+  final VoidCallback? onBack;
 
   @override
   State<StatusBarScrim> createState() => _StatusBarScrimState();
@@ -428,6 +432,7 @@ class _StatusBarScrimState extends State<StatusBarScrim> {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
+    final bar = widget.onBack != null;
     return Stack(
       children: [
         NotificationListener<ScrollUpdateNotification>(
@@ -441,16 +446,41 @@ class _StatusBarScrimState extends State<StatusBarScrim> {
           top: 0,
           left: 0,
           right: 0,
-          height: top,
-          child: IgnorePointer(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: _shown,
-              builder: (context, shown, _) => AnnotatedRegion<SystemUiOverlayStyle>(
+          height: top + (bar ? 52 : 0),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _shown,
+            builder: (context, shown, _) => IgnorePointer(
+              ignoring: !shown || !bar,
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
                 value: shown ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
                 child: AnimatedOpacity(
                   opacity: shown ? 1 : 0,
                   duration: const Duration(milliseconds: 150),
-                  child: ColoredBox(color: widget.color),
+                  child: !bar
+                      ? ColoredBox(color: widget.color)
+                      : DecoratedBox(
+                          decoration: BoxDecoration(color: widget.color, border: const Border(bottom: BorderSide(color: AppColors.border))),
+                          child: Padding(
+                            padding: EdgeInsets.only(top: top),
+                            // 숨겨져 있을 때는 내용을 만들지 않는다 (같은 제목이 화면에 두 번 잡히지 않게)
+                            child: !shown
+                                ? const SizedBox.shrink()
+                                : Row(
+                                    children: [
+                                      IconButton(
+                                        tooltip: '뒤로',
+                                        onPressed: widget.onBack,
+                                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: AppColors.dark),
+                                      ),
+                                      Expanded(
+                                        child: Text(widget.title ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                      ),
+                                      const SizedBox(width: 16),
+                                    ],
+                                  ),
+                          ),
+                        ),
                 ),
               ),
             ),

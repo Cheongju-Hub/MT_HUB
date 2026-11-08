@@ -246,7 +246,8 @@ void main() {
     // 설정 시트 (비밀번호 변경은 마이 메뉴로 옮겨 qa_account_flow_test에서 확인)
     if (await tapIcon(tester, Icons.settings_outlined)) {
       await shot(tester, '02_settings');
-      await tester.tapAt(const Offset(10, 10)); // 시트 바깥을 눌러 닫기
+      // 시트 바깥을 눌러 닫기 — 웹에서는 앱이 가운데 폰 폭이라 화면 구석이 아니라 앱 영역 구석
+      await tester.tapAt(tester.getTopLeft(find.byType(Navigator).first) + const Offset(10, 10));
       await settle(tester);
     }
     await tab(tester, '마이');

@@ -396,7 +396,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: StatusBarScrim(showAfter: 200, child: Stack( // 히어로(240)가 지나가면 상태 표시줄 뒤에 배경
+      body: StatusBarScrim(showAfter: 200, title: widget.item.title, onBack: widget.onBack, child: Stack( // 히어로(240)가 지나가면 상태 표시줄 뒤에 배경 + 뒤로가기 상단바
         children: [
           // ── 스크롤 본문 ──────────────────────────
           CustomScrollView(

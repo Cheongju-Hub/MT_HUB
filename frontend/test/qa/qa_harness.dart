@@ -158,7 +158,11 @@ Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bo
     return false;
   }
   final target = last ? f.last : f.first;
-  await tester.ensureVisible(target);
+  // 화면 가운데로 — 맨 위에 맞추면 상세 화면의 고정 상단바, 맨 아래면 하단 버튼 막대에 가려 누름이 빗나간다
+  final element = target.evaluate().first;
+  if (Scrollable.maybeOf(element) != null) {
+    await Scrollable.ensureVisible(element, alignment: 0.5);
+  }
   await tester.pump(const Duration(milliseconds: 500));
   await tester.tap(target, warnIfMissed: false);
   await settle(tester);
