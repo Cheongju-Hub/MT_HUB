@@ -45,7 +45,7 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 - 팀 열린 결정(변경 없음): 마감된 글의 PENDING 견적 처리, Vercel 배포는 김민석 커밋만(앱 결제용 `toss_pay.html` 배포 필요), 새 요청 알림 범위(키워드만), 자기 거래 서버 차단 없음. 상세는 `frontend_closeout_1107.md`, `backend_todo.md`.
 - 일정: 11/9–10 오프라인 테스트, ~11/14 버그픽스, 11/17 최종 발표, 11/24 전시.
 
-## 5. 11/9 진행 (같은 날 이어서, 최신 `4338d06`)
+## 5. 11/9 진행 (같은 날 이어서)
 
 서버(capstone.minseok.page)는 켜져 있었고(/api/health 401), 팀 통합 테스트 중이라 API 계층(`api_service.dart`)은 건드리지 않고 화면만 고쳤습니다. 커밋마다 CI 두 명령 통과 + `build/qa/*/errors.txt` 0건 확인.
 
@@ -58,7 +58,8 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 | Q178–Q180 | `de9cd99` | 결제 동의 문구 줄바꿈, 확인 창 흰 배경 통일(dialogTheme), 밀어서 마감 아이콘 자물쇠 |
 | Q181 | `741ca2c` | 홈 불러오기 실패 안내 말투, 탭을 옮기면 앞 탭 스낵바 닫기(액션 스낵바는 저절로 안 닫힘) |
 | Q182 | `4338d06` | 탐색 카드 찜 하트 48×48, 요청 상세 정렬 높이 44 |
+| Q183 | (이 커밋) | 홈 알림 종·프로필 동그라미, 마이 설정 누르는 영역 48×48 (보이는 크기·위치는 그대로), `qa_semantics_test`에 48 이상 확인 추가 |
 
 알아 둘 것:
 - `keepWords` 글자는 `find.textContaining`으로 못 찾습니다. QA 하네스 `tapText`는 `findTextLoose`(U+2060 무시)를 쓰고, 직접 찾을 때는 `find.textContaining(keepWords('...'))`.
-- 다음 후보: 알림 종(40)·프로필 동그라미·설정(36) 터치 영역, 에뮬레이터에서 시연 대본 1회 완주, 서버가 켜져 있으면 e2e 28개(`backend_e2e_test.dart`).
+- 다음 후보: 에뮬레이터에서 시연 대본 1회 완주, 서버가 켜져 있으면 e2e 28개(`backend_e2e_test.dart`).

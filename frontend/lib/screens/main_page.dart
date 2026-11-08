@@ -490,7 +490,9 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   Widget _buildTopBar() {
     final name = UserSession.instance.name;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 16, 0),
+      // 종·프로필은 보이는 크기는 그대로, 누르는 영역만 48×48(안드로이드 권장)로 넓힘.
+      // 넓힌 만큼 위·오른쪽 여백을 줄여 눈에 보이는 위치는 전과 같게 둔다.
+      padding: const EdgeInsets.fromLTRB(20, 8, 10, 0),
       child: Row(
         children: [
           const Text.rich(
@@ -502,15 +504,16 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
           ),
           const Spacer(),
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => setState(() => _showNotifications = true),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                SizedBox(width: 40, height: 40, child: Icon(Icons.notifications_none_rounded, size: 26, color: AppColors.dark, semanticLabel: _notifUnread > 0 ? '알림, 안 읽은 알림 $_notifUnread개' : '알림')),
+                SizedBox(width: 48, height: 48, child: Icon(Icons.notifications_none_rounded, size: 26, color: AppColors.dark, semanticLabel: _notifUnread > 0 ? '알림, 안 읽은 알림 $_notifUnread개' : '알림')),
                 if (_notifUnread > 0)
                   Positioned(
-                    right: 7,
-                    top: 7,
+                    right: 11,
+                    top: 11,
                     child: Container(
                       width: 9,
                       height: 9,
@@ -524,16 +527,27 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
               ],
             ),
           ),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: widget.onNavigateToMyPage,
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(color: AppColors.primary3, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: Text(name.isEmpty ? '?' : name.characters.first,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary)),
+          Semantics(
+            button: true,
+            label: '마이페이지',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onNavigateToMyPage,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(color: AppColors.primary3, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: Text(name.isEmpty ? '?' : name.characters.first,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

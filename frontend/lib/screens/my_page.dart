@@ -468,7 +468,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           // ── 상단 프로필 헤더 ──────────────────────────
           Container(
             color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
             child: Column(
               children: [
                 Row(
@@ -497,16 +497,25 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           ),
                         ),
                       ),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.settings_outlined, color: AppColors.mid, size: 18, semanticLabel: '설정'),
+                      behavior: HitTestBehavior.opaque,
+                      // 보이는 버튼은 36, 누르는 영역은 48×48. 오른쪽 끝은 전과 같게 맞춤.
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12)),
+                            child: const Icon(Icons.settings_outlined, color: AppColors.mid, size: 18, semanticLabel: '설정'),
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     // 프로필 아바타
