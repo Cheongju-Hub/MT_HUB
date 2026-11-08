@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../core/korean_text.dart';
 import '../widgets/common.dart';
 import '../models/payment.dart';
 import '../widgets/photo_widgets.dart';
@@ -364,7 +365,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: AppColors.primary, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
                 child: isSubmitting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                    : const Text('예약하고 결제하기', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white)),
+                    : const FittedBox(fit: BoxFit.scaleDown, child: Text('예약하고 결제하기', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w900, color: Colors.white))), // 반 폭 버튼 — 큰 글씨에서 두 줄로 꺾여 잘리지 않게
               )),
             ]),
           ],
@@ -903,7 +904,8 @@ if (h.contains('주차')) {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                      // 오른쪽 가격 때문에 폭이 좁다 — "대청호 호수뷰 단…"으로 잘리지 않게 두 줄까지 단어 단위로
+                                      Text(keepWords(s.title), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
                                       const SizedBox(height: 3),
                                       Text(s.location, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                                     ],

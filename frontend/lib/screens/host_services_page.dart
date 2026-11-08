@@ -235,7 +235,8 @@ class _HostServicesPageState extends State<HostServicesPage> {
                       children: [
                         Row(
                           children: [
-                            Flexible(child: Text(s.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark), overflow: TextOverflow.ellipsis)),
+                            // 수정·삭제 버튼 옆이라 폭이 좁다 — 작은 폰·큰 글씨에서 "청주 숲속 …"로 잘리지 않게 두 줄까지
+                            Flexible(child: Text(keepWords(s.title), maxLines: 2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark), overflow: TextOverflow.ellipsis)),
                             const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.light),
                           ],
                         ),
@@ -429,10 +430,16 @@ class _HostServicesPageState extends State<HostServicesPage> {
         builder: (sheetCtx, setSheetState) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
           child: Container(
+            // 다른 시트처럼 화면의 90%까지만 — 작은 폰에서 시트 윗부분이 상태 표시줄 밑으로 들어갔다
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.9),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            child: SingleChildScrollView(
-              child: Column(
+            // 작은 폰·큰 글씨에서도 취소·등록 버튼은 늘 보이게 스크롤 밖 아래에 둔다
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              Flexible(child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -491,12 +498,14 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   controller: descCtrl,
                   maxLines: 4,
                   decoration: InputDecoration(
-                    hintText: '시설, 편의사항, 특이사항 등을 적어주세요',
+                    hintText: keepWords('시설, 편의사항, 특이사항 등을 적어주세요'),
                     filled: true, fillColor: AppColors.bg,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     contentPadding: const EdgeInsets.all(14),
                   ),
                 ),
+              ],
+              ))),
                 if (error != null) ...[
                   const SizedBox(height: 10),
                   Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
@@ -560,7 +569,6 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ],
                 ),
               ],
-              ),
             ),
           ),
         ),
@@ -744,14 +752,18 @@ class _HostServicesPageState extends State<HostServicesPage> {
             constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.9),
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            child: SingleChildScrollView(
-              child: Column(
+            // 칸이 많아 작은 폰에서는 버튼이 한참 아래에 있었다 — 버튼(과 입력 오류)은 스크롤 밖 아래에 둔다
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              Flexible(child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 20),
-                Text('${s.title} · ${existing == null ? '옵션 추가' : '옵션 수정'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                Text('${s.title} ·${existing == null ? '옵션 추가' : '옵션 수정'}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
                 const SizedBox(height: 18),
                 if (existing == null)
                   _buildNewPhotos(picked, setSheetState)
@@ -855,6 +867,8 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 const SizedBox(height: 14),
                 _fieldLabel('설명'),
                 TextField(controller: descCtrl, maxLines: 3, decoration: _fieldDecoration('포함 내역 등을 적어주세요 (선택)', padding: const EdgeInsets.all(14))),
+              ],
+              ))),
                 if (error != null) ...[
                   const SizedBox(height: 10),
                   Text(error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
@@ -931,7 +945,6 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ],
                 ),
               ],
-              ),
             ),
           ),
           );

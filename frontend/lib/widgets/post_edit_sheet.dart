@@ -146,8 +146,12 @@ class _PostEditSheetState extends State<_PostEditSheet> {
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        child: SingleChildScrollView(
-          child: Column(
+        // 작은 폰·큰 글씨에서도 취소·저장 버튼(과 오류)은 늘 보이게 스크롤 밖 아래에 둔다
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -224,6 +228,8 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                 _label('내용'),
                 TextField(controller: _content, maxLines: 4, decoration: _deco('요청 내용을 적어주세요')),
               ],
+            ],
+            ))),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
@@ -251,8 +257,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                   ),
                 ],
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

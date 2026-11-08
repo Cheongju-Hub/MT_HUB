@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import '../widgets/common.dart';
@@ -272,11 +273,13 @@ void _markAllRead() {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // 작은 폰·큰 글씨에서 "키워드에 맞는 새 요청…"처럼 잘리지 않게 두 줄까지
                       Expanded(
-                        child: Text(notif.title,
+                        child: Text(keepWords(notif.title),
                           style: TextStyle(fontSize: 13, fontWeight: isRead ? FontWeight.w700 : FontWeight.w900, color: AppColors.dark),
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
                       ),
                       const SizedBox(width: 8),
                       Text(notif.time, style: TextStyle(fontSize: 10, color: isRead ? AppColors.light : AppColors.primary, fontWeight: FontWeight.w600)),
