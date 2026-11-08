@@ -28,6 +28,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final _pwCtrl = TextEditingController();
   final _pwConfirmCtrl = TextEditingController();
   final _pwConfirmFocus = FocusNode();
+  // 단계마다 입력칸에 바로 커서를 둔다 — autofocus만으로는 화면 전환 중이라 포커스가 안 잡혀,
+  // 키보드가 닫힌 채로 매 단계 입력칸을 다시 눌러야 했다 (11/8 에뮬레이터)
+  final _nameFocus = FocusNode();
+  final _emailFocus = FocusNode();
+  final _pwFocus = FocusNode();
 
   int _step = 0;
   bool _forward = true; // 화면 전환 방향
@@ -45,6 +50,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _pwCtrl.dispose();
     _pwConfirmCtrl.dispose();
     _pwConfirmFocus.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _pwFocus.dispose();
     super.dispose();
   }
 
@@ -72,6 +80,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _step = step;
       _tried = false;
     });
+    final target = switch (step) { 0 => _nameFocus, 1 => _emailFocus, 2 => _pwFocus, _ => null };
+    if (target != null) {
+      // 전환 애니메이션이 새 입력칸을 붙인 뒤에 포커스
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) target.requestFocus();
+      });
+    }
   }
 
   void _next() {
@@ -222,6 +237,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         AuthField(
           controller: _nameCtrl,
           hint: '이름 또는 닉네임',
+          focusNode: _nameFocus,
           autofocus: true,
           maxLength: 20,
           textInputAction: TextInputAction.next,
@@ -244,6 +260,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         AuthField(
           controller: _emailCtrl,
           hint: 'example@univ.ac.kr',
+          focusNode: _emailFocus,
           autofocus: true,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
@@ -294,6 +311,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         AuthField(
           controller: _pwCtrl,
           hint: '비밀번호',
+          focusNode: _pwFocus,
           autofocus: true,
           obscure: !_pwVisible,
           textInputAction: TextInputAction.next,
