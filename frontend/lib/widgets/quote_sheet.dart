@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../core/korean_text.dart';
 import 'common.dart';
 
 /// 견적 작성·수정 시트 — [quoteId]가 있으면 수정, 없으면 [postId]에 새로 제출한다. 저장했으면 true
@@ -189,8 +190,12 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        child: SingleChildScrollView(
-          child: Column(
+        // 작은 폰·큰 글씨에서도 취소·제출 버튼은 늘 보이게 스크롤 밖 아래에 둔다
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -238,8 +243,10 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                 controller: _description, maxLines: 4,
                 focusNode: _descriptionFocus,
                 onChanged: (_) => setState(() {}), // 비었을 때만 "기본 문구 넣기"를 보인다
-                decoration: _deco('포함 내역, 일정, 특이사항 등을 적어주세요', padding: const EdgeInsets.all(14)),
+                decoration: _deco(keepWords('포함 내역, 일정, 특이사항 등을 적어주세요'), padding: const EdgeInsets.all(14)),
               ),
+            ],
+            ))),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
@@ -266,8 +273,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
                   ),
                 ],
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

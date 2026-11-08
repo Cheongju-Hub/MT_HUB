@@ -2,6 +2,7 @@
 // flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --timeout 60s
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
@@ -60,8 +61,8 @@ void main() {
     await tapText(tester, '최저가 수락');
     await shot(tester, '06_accept_sheet');
     // 수락하면 요청이 마감된다는 것과 무엇을 수락하는지(1인당·이용일)가 보인다
-    expect(find.textContaining('요청은 마감돼요'), findsOneWidget);
-    expect(find.textContaining('다른 제안 1개는 더 이상 고를 수 없어요'), findsOneWidget);
+    expect(find.textContaining(keepWords('요청은 마감돼요')), findsOneWidget);
+    expect(find.textContaining(keepWords('다른 제안 1개는 더 이상 고를 수 없어요')), findsOneWidget);
     expect(find.text('1인당'), findsOneWidget);
     expect(find.text('등록'), findsNothing);
     await tapText(tester, '제안 수락 ✓');
@@ -97,8 +98,19 @@ void main() {
     await shot(tester, '13_review_pending');
     await tapText(tester, '리뷰 쓰기');
     await shot(tester, '14_review_sheet');
-    expect(find.textContaining('이용은 어떠셨나요'), findsOneWidget); // 어느 사장님에 대한 리뷰인지 머리에 보인다
+    expect(find.textContaining(keepWords('이용은 어떠셨나요')), findsOneWidget); // 어느 사장님에 대한 리뷰인지 머리에 보인다
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('청주 숲속펜션')), findsOneWidget);
+    // 키보드가 화면 아래를 크게 가려도(작은 폰) 시트가 넘치지 않고, 등록 버튼까지 스크롤로 닿아야 한다
+    const keyboard = 500.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+    await settle(tester);
+    await shot(tester, '14b_review_keyboard');
+    expect(qaErrors.where((e) => e.contains('overflowed')), isEmpty);
+    await tester.ensureVisible(find.text('리뷰 등록하기'));
+    await settle(tester);
+    expect(tester.getRect(find.text('리뷰 등록하기')).bottom, lessThanOrEqualTo(tester.view.physicalSize.height / 3 - keyboard));
+    tester.view.resetViewInsets();
+    await settle(tester);
     await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);
     await settle(tester);
     await tapText(tester, '리뷰 등록하기');

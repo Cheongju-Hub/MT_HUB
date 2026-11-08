@@ -9,6 +9,7 @@ import '../widgets/auth_kit.dart' show MarkerText;
 import 'notification_page.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
+import '../core/korean_text.dart';
 import '../widgets/common.dart';
 import '../widgets/info_sheets.dart';
 
@@ -1086,9 +1087,9 @@ class _Footer extends StatelessWidget {
             tap('개인정보처리방침', () => showTextSheet(context, '개인정보 처리방침', kPrivacyText)),
           ]),
           const SizedBox(height: 4),
-          const Text('SPACE HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
-              'SPACE HUB는 통신판매중개자로서 거래 당사자가 아니며, 상품 정보와 거래에 대한 책임은 각 판매자에게 있습니다.',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light, height: 1.6)),
+          Text(keepWords('SPACE HUB · 펜션 · 식당 · 전세버스 · 워크숍 · 파티룸 역매칭 서비스\n'
+              'SPACE HUB는 통신판매중개자로서 거래 당사자가 아니며, 상품 정보와 거래에 대한 책임은 각 판매자에게 있습니다.'),
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light, height: 1.6)),
           const SizedBox(height: 8),
           const Text('© 2026 SPACE HUB', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.light)),
         ],

@@ -5,6 +5,7 @@ import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../models/reverse_data.dart';
 import '../widgets/cancel_reservation_dialog.dart';
+import '../core/korean_text.dart';
 import '../widgets/common.dart';
 import '../widgets/info_sheets.dart';
 import '../models/payment.dart';
@@ -1438,7 +1439,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
-            child: Column(
+            // 작은 폰에서 키보드가 올라오면 시트가 화면보다 길어져 등록 버튼이 가려졌다 — 넘치면 스크롤
+            child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1448,7 +1450,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                 Text(hostName ?? serviceName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
                 Text(
-                  hostName == null ? '이용하신 서비스는 어떠셨나요?' : '$serviceName · 이용은 어떠셨나요?',
+                  keepWords(hostName == null ? '이용하신 서비스는 어떠셨나요?' : '$serviceName · 이용은 어떠셨나요?'),
                   maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
                 ),
@@ -1543,7 +1545,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   ),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ),

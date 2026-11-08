@@ -404,28 +404,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ),
         const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1, color: AppColors.border)),
         for (var i = 0; i < _terms.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                GestureDetector(
+          // 작은 폰·큰 글씨에서 긴 약관 이름이 "보기"를 덮지 않게 이름 칸만 줄바꿈되고, "보기"는 누르는 영역을 넓힌다
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
                   onTap: () => setState(() => _agreed[i] = !_agreed[i]),
                   behavior: HitTestBehavior.opaque,
-                  child: Row(
-                    children: [
-                      _CheckIcon(on: _agreed[i]),
-                      const SizedBox(width: 10),
-                      Text('[필수] ${_terms[i].$1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid)),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        _CheckIcon(on: _agreed[i]),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(keepWords('[필수] ${_terms[i].$1}'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.mid))),
+                      ],
+                    ),
                   ),
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => _showTerm(i),
-                  child: const Text('보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.light, decoration: TextDecoration.underline)),
+              ),
+              GestureDetector(
+                onTap: () => _showTerm(i),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.fromLTRB(12, 6, 0, 6),
+                  child: Text('보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.light, decoration: TextDecoration.underline)),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
       ],
     );
@@ -533,10 +539,16 @@ class _MethodTile extends StatelessWidget {
                 children: [
                   _MethodBadge(method: method),
                   const SizedBox(height: 6),
-                  Text(method.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: selected ? AppColors.primary : AppColors.dark)),
+                  // 좁은 칸에서 "신용·체크…"로 잘리지 않게 글자를 줄여 다 보여 준다
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(method.label,
+                          maxLines: 1,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: selected ? AppColors.primary : AppColors.dark)),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -717,7 +729,8 @@ class _SuccessView extends StatelessWidget {
                   decoration: AppStyles.card(radius: 20),
                   child: Column(
                     children: [
-                      _row('상품', order.optionName == null ? order.title : '${order.title}\n${order.optionName}'),
+                      // 긴 제목의 끝 글자만 다음 줄로 떨어지지 않게("찾아/요") 단어 단위로 줄바꿈
+                      _row('상품', keepWords(order.optionName == null ? order.title : '${order.title}\n${order.optionName}')),
                       if (order.schedule != null) _row('일정', order.schedule!),
                       _row('결제 수단', receipt.methodDetail == null ? receipt.method.label : '${receipt.method.label}\n${receipt.methodDetail}'),
                       _row('결제 일시', _dt(receipt.approvedAt)),

@@ -840,6 +840,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 ),
                 const SizedBox(width: 8),
                 // 제안은 모두 사장님이 보내므로 "사장님" 배지는 빼고 그 자리를 이름에 준다 (큰 글씨에서 "청주 숲…"으로 잘렸다)
+                // 이름+배지를 한 칸으로 묶는다 — 전에는 이름(Flexible)과 Spacer가 남는 폭을 반씩 나눠 자리가 있는데도 "의림지…"로 잘렸다
+                Expanded(child: Row(children: [
                 Flexible(child: Text(bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
                 if (isTop) ...[
                   const SizedBox(width: 6),
@@ -858,8 +860,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     child: const Text('수락함', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                   ),
                 ],
+                ])),
                 const SizedBox(width: 8),
-                const Spacer(),
                 Text(bid.time, style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
               ],
             ),
@@ -1097,9 +1099,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.successGreen),
                   const SizedBox(width: 8),
                   // 수락하면 서버가 요청을 마감하고 예약을 만든다(QuoteService.acceptQuote) — 다른 제안은 더 고를 수 없게 된다는 걸 미리 알린다
-                  Expanded(child: Text(
+                  Expanded(child: Text(keepWords(
                     '수락하면 예약이 잡히고 요청은 마감돼요. 결제까지 마치면 예약이 끝나요.'
-                    '${_post.bids.length > 1 ? '\n다른 제안 ${_post.bids.length - 1}개는 더 이상 고를 수 없어요.' : ''}',
+                    '${_post.bids.length > 1 ? '\n다른 제안 ${_post.bids.length - 1}개는 더 이상 고를 수 없어요.' : ''}'),
                     style: const TextStyle(fontSize: 11, color: AppColors.successGreen, fontWeight: FontWeight.w600, height: 1.5),
                   )),
                 ],

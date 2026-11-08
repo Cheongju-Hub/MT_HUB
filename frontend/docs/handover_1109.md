@@ -60,7 +60,8 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 | Q182 | `4338d06` | 탐색 카드 찜 하트 48×48, 요청 상세 정렬 높이 44 |
 | Q183 | `f68e604` | 홈 알림 종·프로필 동그라미, 마이 설정 누르는 영역 48×48 (보이는 크기·위치는 그대로), `qa_semantics_test`에 48 이상 확인 추가 |
 | e2e | `93b4d61` | 운영 서버 e2e 28개 통과. 테스트만 수정: 로그인 분당 한도(IP당 30) 안으로 속도 맞춤, 서버 PG가 TOSS면 결제 승인·리뷰는 건너뜀 |
-| Q184–Q188 | (이 커밋) | 에뮬레이터(Mock APK)로 시연 대본 1~4 완주하며 발견: 서비스 상세 "주요 시설" 칩(GridView 위 빈칸 → Wrap), 전체 화면 상세에서 스크롤하면 상태 표시줄과 글자가 겹침(`StatusBarScrim`), 수락 완료 창 "요." 줄 끊김, 리뷰 쓴 예약에 "리뷰 작성함" 표시, AI 픽 입력 예시 줄바꿈 |
+| Q184–Q188 | `7571ede` | 에뮬레이터(Mock APK)로 시연 대본 1~4 완주하며 발견: 서비스 상세 "주요 시설" 칩(GridView 위 빈칸 → Wrap), 전체 화면 상세에서 스크롤하면 상태 표시줄과 글자가 겹침(`StatusBarScrim`), 수락 완료 창 "요." 줄 끊김, 리뷰 쓴 예약에 "리뷰 작성함" 표시, AI 픽 입력 예시 줄바꿈 |
+| Q189–Q194 | (이 커밋) | 에뮬레이터를 작은 폰(360×640dp)+글씨 1.3배로 바꿔 손님·사장님 화면 확인: 견적 시트 취소·제출 버튼이 스크롤 안쪽에 숨음 → 아래 고정, 제안 카드 사장님 이름이 자리가 있는데도 "의림지…"로 잘림(Flexible과 Spacer가 폭을 반씩 나눔), 결제 약관 줄이 넘쳐 "보기"와 겹침 → 줄바꿈·"보기" 누르는 영역 확대, 결제 수단 "신용·체크…" 잘림 → 글자 축소, 리뷰 시트가 키보드에 가려 넘침 → 스크롤(`qa_core_flow_test`에 키보드 상황 확인 추가), 끝 글자 떨어짐(홈 푸터, 견적 설명 안내, 수락 안내, 영수증 상품명, 리뷰 시트 안내) |
 
 운영 서버 e2e (11/9):
 - 28개 통과, 그중 결제 승인·리뷰 2개는 Toss 연결이라 건너뜀(실제 결제창은 앱에서 테스트 키로 확인).
@@ -71,4 +72,5 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 알아 둘 것:
 - `keepWords` 글자는 `find.textContaining`으로 못 찾습니다. QA 하네스 `tapText`는 `findTextLoose`(U+2060 무시)를 쓰고, 직접 찾을 때는 `find.textContaining(keepWords('...'))`.
 - 홈에서 여는 요청 상세는 탭 안(SafeArea 아래)이라 상태 표시줄과 안 겹치고, `Navigator.push`로 여는 상세(서비스 상세, 알림에서 여는 요청 상세)만 겹칩니다. `StatusBarScrim`은 위 여백이 0이면 아무것도 그리지 않습니다.
-- 다음 후보: 서버가 켜져 있을 때 시드 데이터로 실서버 시연 리허설(수락·결제는 하지 말 것), 큰 글씨·작은 폰 에뮬레이터 확인.
+- 작은 폰·큰 글씨 에뮬레이터 설정: `adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3` (되돌리기: `wm size reset; wm density reset; font_scale 1.0`). 에뮬레이터는 소프트 키보드가 안 떠서 키보드 상황은 위젯 테스트(`tester.view.viewInsets`)로 확인.
+- 다음 후보: 서버가 켜져 있을 때 시드 데이터로 실서버 시연 리허설(수락·결제는 하지 말 것). 큰 글씨·작은 폰에서 아직 안 본 곳: 사장님 서비스 등록·옵션 시트, 요청 수정 시트, 서비스 상세 옵션 선택, 알림 화면.
