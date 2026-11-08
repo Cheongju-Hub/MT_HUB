@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
@@ -213,7 +214,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text.rich(
+        Text.rich(
           TextSpan(
             style: headline,
             children: [
@@ -223,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 baseline: TextBaseline.alphabetic,
                 child: MarkerText('받아만', style: headline),
               ),
-              TextSpan(text: ' 보세요'),
+              TextSpan(text: keepWords(' 보세요')),
             ],
           ),
         ),
@@ -276,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
             ],
           ),
           const SizedBox(height: 4),
-          const Text('시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요',
+          Text(keepWords('시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light)),
         ],
       );
@@ -309,7 +310,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ],
         ),
         const SizedBox(height: 4),
-        const Text('시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요',
+        Text(keepWords('시작하면 서비스 이용약관과 개인정보 처리방침에 동의하게 돼요'),
             textAlign: TextAlign.center, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light)),
       ],
     );

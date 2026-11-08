@@ -61,6 +61,12 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   Future<void> _addKeyword() async {
     final text = _kwCtrl.text.trim();
     if (text.isEmpty || _kwAdding) return;
+    // 같은 키워드를 또 넣으면 칩이 두 개가 되고 알림 칸만 하나 줄어든다 (최대 10개)
+    if (_keywords.any((k) => k.keyword.toLowerCase() == text.toLowerCase())) {
+      _kwCtrl.clear();
+      _showError('이미 등록한 키워드예요');
+      return;
+    }
     setState(() => _kwAdding = true);
     try {
       final item = await ApiService.addKeywordAlert(text);

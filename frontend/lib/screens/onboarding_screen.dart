@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import 'login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -194,9 +195,9 @@ class _OnboardPage extends StatelessWidget {
                 child: Center(child: Icon(icon, size: 44, color: Colors.white)),
               ),
               const SizedBox(height: 32),
-              Text(title, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.2, letterSpacing: -1)),
+              Text(keepWords(title), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.2, letterSpacing: -1)),
               const SizedBox(height: 16),
-              Text(subtitle, style: TextStyle(color: Colors.white.withAlpha(204), fontSize: 16, height: 1.6, fontWeight: FontWeight.w500)),
+              Text(keepWords(subtitle), style: TextStyle(color: Colors.white.withAlpha(204), fontSize: 16, height: 1.6, fontWeight: FontWeight.w500)),
             ],
           ),
         ),

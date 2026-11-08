@@ -133,6 +133,11 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
         Icon(Icons.event_available_outlined, size: 48, color: AppColors.light),
         SizedBox(height: 12),
         Center(child: Text('아직 받은 예약 요청이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
+        SizedBox(height: 4),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 32),
+          child: Text('손님이 내 서비스를 바로 예약하거나 내 견적을 수락하면 여기에 들어와요', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
+        ),
       ],
     );
   }

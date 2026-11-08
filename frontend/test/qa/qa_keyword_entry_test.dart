@@ -26,4 +26,24 @@ void main() {
     expect(find.text('새 요청 알림 키워드'), findsOneWidget); // 뒤로가기로 마이로
     writeQaReport();
   });
+
+  // 같은 키워드를 또 넣으면 칩이 두 개가 되던 것 (11/9 large_text 투어에서 "워크숍"이 두 번 보임)
+  testWidgets('같은 키워드는 한 번만 등록된다', (tester) async {
+    setUpQaView(tester, folder: 'keyword_duplicate');
+    await startLoggedIn(tester);
+    await tab(tester, '마이');
+    await tester.scrollUntilVisible(find.text('새 요청 알림 키워드'), 300, scrollable: find.byType(Scrollable).first);
+    await tapText(tester, '새 요청 알림 키워드');
+    await settle(tester);
+    final input = find.widgetWithText(TextField, '예) 워크숍, 바비큐, 청주');
+    for (final word in ['중복확인', ' 중복확인 ']) {
+      await tester.enterText(input, word);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settle(tester);
+    }
+    await shot(tester, '01_duplicate_blocked');
+    expect(find.textContaining('중복확인'), findsOneWidget);
+    expect(find.text('이미 등록한 키워드예요'), findsOneWidget);
+    writeQaReport();
+  });
 }
