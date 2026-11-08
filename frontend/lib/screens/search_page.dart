@@ -1366,13 +1366,18 @@ class _Offers extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(saved > 0 ? '예산보다 $saved% 저렴해요' : '예산 수준이에요',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.successGreen : AppColors.mid)),
-                const Spacer(),
-                Text('예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
-              ],
+            // 보통은 한 줄 양 끝, 아주 큰 글씨로 모자라면 예산이 다음 줄로 (전에는 오른쪽으로 넘쳤다)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                children: [
+                  Text(saved > 0 ? '예산보다 $saved% 저렴해요' : '예산 수준이에요',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.successGreen : AppColors.mid)),
+                  Text('예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
+                ],
+              ),
             ),
           ],
         ],

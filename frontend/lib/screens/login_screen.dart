@@ -179,13 +179,14 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
   Widget _buildTopBar() {
     return Row(
       children: [
-        const Text.rich(
+        // 아주 큰 글씨에서 "데모로 둘러보기"와 겹쳐 넘치지 않게 로고가 줄어든다
+        const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text.rich(
           TextSpan(
             text: 'SPACE',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.3),
             children: [TextSpan(text: ' HUB', style: TextStyle(color: AppColors.dark))],
           ),
-        ),
+        ))),
         const Spacer(),
         if (ApiService.isMockMode)
           GestureDetector(
@@ -266,8 +267,10 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           _buildHint(),
           AuthButton(label: '이메일로 가입하고 시작하기', onTap: _busy ? null : _openSignUp),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          // 아주 큰 글씨에서 한 줄에 안 들어가면 "이메일로 로그인"이 다음 줄로
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('이미 계정이 있나요?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mid)),
               TextButton(

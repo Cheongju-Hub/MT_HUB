@@ -1546,8 +1546,9 @@ class _HowItWorks extends StatelessWidget {
         _Pressable(
           onTap: onStart,
           child: Container(
-            height: 58,
-            padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+            // 보통은 58 높이, 아주 큰 글씨로 두 줄 문구가 더 길면 늘어난다
+            constraints: const BoxConstraints(minHeight: 58),
+            padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               gradient: const LinearGradient(colors: [AppColors.primary, AppColors.purple2]),
