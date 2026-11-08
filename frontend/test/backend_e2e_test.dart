@@ -24,6 +24,8 @@ import 'package:space_hub/services/chat_socket_service.dart';
 //  · 테스트가 만든 계정/데이터는 e2e-* 이메일로 남으니, 끝나면 test/cleanup_e2e.sql 로 지운다.
 // ════════════════════════════════════════════════════════════
 const _run = bool.fromEnvironment('E2E');
+// 앱과 같은 서버 주소 — 직접 http로 확인하는 테스트도 실서버(--dart-define-from-file=config/prod.json)를 보게
+const _apiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080/api');
 
 void main() {
   final stamp = DateTime.now().millisecondsSinceEpoch;
@@ -535,12 +537,12 @@ void main() {
 
       expect(UserSession.instance.token, isNull);
       Future<int> serverStatus(String path, Map<String, String> headers, [Object? body]) async =>
-          (await http.post(Uri.parse('http://localhost:8080/api$path'),
+          (await http.post(Uri.parse('$_apiBase$path'),
                   headers: {'Content-Type': 'application/json', ...headers}, body: body))
               .statusCode;
       expect(await serverStatus('/auth/refresh', {}, jsonEncode({'refreshToken': refreshToken})), 401,
           reason: '폐기된 리프레시 토큰은 쓸 수 없다');
-      final me = await http.get(Uri.parse('http://localhost:8080/api/users/me'), headers: {'Authorization': 'Bearer $accessToken'});
+      final me = await http.get(Uri.parse('$_apiBase/users/me'), headers: {'Authorization': 'Bearer $accessToken'});
       expect(me.statusCode, 401, reason: '로그아웃한 액세스 토큰도 만료 전에 바로 막힌다');
     });
 
