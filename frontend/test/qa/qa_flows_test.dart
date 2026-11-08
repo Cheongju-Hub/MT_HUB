@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/main.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/reverse_data.dart';
@@ -114,7 +115,7 @@ void main() {
     await tab(tester, '탐색');
     // 목록 카드에도 내 서비스에는 찜 하트가 없다 (상세의 사장님 보기와 같게)
     // 하트는 카드 구석에 겹쳐 그리므로 카드를 감싼 가장 가까운 Stack 안에서 찾는다
-    final ownCard = find.ancestor(of: find.text('청주 숲속 독채 펜션'), matching: find.byType(Stack)).first;
+    final ownCard = find.ancestor(of: find.text(keepWords('청주 숲속 독채 펜션')), matching: find.byType(Stack)).first; // 카드 제목은 단어 단위 줄바꿈
     expect(find.descendant(of: ownCard, matching: find.bySemanticsLabel(RegExp('찜'))), findsNothing);
     expect(find.bySemanticsLabel('찜하기'), findsWidgets); // 다른 서비스에는 있다
     // 하트 터치 영역은 48×48 (전에는 36×20이라 빗나가면 카드가 열렸다)

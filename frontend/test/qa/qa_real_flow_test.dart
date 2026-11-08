@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/main.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/user_session.dart';
@@ -422,10 +423,10 @@ void main() {
       // 단체 인원 조건: 최대 30명 서비스는 40명 이상에서 빠진다
       await tapText(tester, '40명 이상');
       await settle(tester);
-      expect(find.text('청주 숲속 펜션'), findsNothing);
+      expect(find.text(keepWords('청주 숲속 펜션')), findsNothing);
       await tapText(tester, '20명 이상');
       await settle(tester);
-      expect(find.text('청주 숲속 펜션'), findsOneWidget);
+      expect(find.text(keepWords('청주 숲속 펜션')), findsOneWidget);
       await tapText(tester, '인원 무관');
       await settle(tester);
       await tester.tap(find.byIcon(Icons.favorite_border_rounded).first);

@@ -960,7 +960,8 @@ class _Highlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = _norm(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isEmpty) return Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
+    // 검색어가 없을 때는 단어 단위로 줄바꿈("케이터/링"처럼 끝 글자만 떨어지지 않게). 강조할 때는 글자 위치를 써서 그대로 둔다
+    if (words.isEmpty) return Text(keepWords(text), maxLines: 2, overflow: TextOverflow.ellipsis, style: style);
     final lower = _norm(text);
     final marks = List<bool>.filled(text.length, false);
     for (final w in words) {
