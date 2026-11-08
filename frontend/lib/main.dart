@@ -78,6 +78,12 @@ class SpaceHubApp extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
+        // 확인 창(요청 마감, 예약 취소, 로그아웃 등 14곳)이 Material 기본 연보라 배경이라 앱의 흰 카드·시트와 달라 보였다
+        dialogTheme: DialogThemeData(
+          backgroundColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
       ),
       home: UserSession.instance.token != null
           ? const MainNavigationScreen()

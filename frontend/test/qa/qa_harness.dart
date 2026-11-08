@@ -133,9 +133,16 @@ Future<void> shot(WidgetTester tester, String name) async {
   });
 }
 
+/// [text]가 들어간 글자를 찾는다. 단어 단위 줄바꿈(keepWords)이 넣은 단어 결합 문자(U+2060)는 무시한다
+Finder findTextLoose(String text) => find.byWidgetPredicate((w) {
+      // find.textContaining과 같은 대상(Text, EditableText)만 본다
+      final s = w is Text ? (w.data ?? w.textSpan?.toPlainText()) : w is EditableText ? w.controller.text : null;
+      return s != null && s.replaceAll('⁠', '').contains(text);
+    }, description: 'text containing "$text" (U+2060 무시)');
+
 /// 글자가 보이면 누른다. 없으면 기록만 하고 넘어간다 (투어가 중간에 멈추지 않게)
 Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bool last = false}) async {
-  final f = contains ? find.textContaining(text) : find.text(text);
+  final f = contains ? findTextLoose(text) : find.text(text);
   if (f.evaluate().isEmpty) {
     qaErrors.add('[${_currentStep ?? '-'}] 찾을 수 없음: "$text"');
     return false;

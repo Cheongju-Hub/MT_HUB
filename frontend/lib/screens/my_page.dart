@@ -945,7 +945,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                       child: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.delete_outline_rounded, color: AppColors.orange, size: 24),
+                          Icon(Icons.lock_outline_rounded, color: AppColors.orange, size: 24), // 마감은 삭제가 아니라 글이 남는다 (휴지통이면 지워지는 줄 안다)
                           SizedBox(height: 4),
                           Text('마감', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.orange)),
                         ],

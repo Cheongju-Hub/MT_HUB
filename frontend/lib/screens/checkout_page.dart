@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/payment.dart';
 import '../services/api_service.dart';
 import '../services/payment_gateway.dart';
@@ -394,9 +395,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
             children: [
               _CheckIcon(on: _allAgreed, big: true),
               const SizedBox(width: 10),
-              const Expanded(
-                child: Text('주문 내용을 확인했으며, 아래 내용에 모두 동의해요',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              Expanded(
+                child: Text(keepWords('주문 내용을 확인했으며, 아래 내용에 모두 동의해요'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
               ),
             ],
           ),
