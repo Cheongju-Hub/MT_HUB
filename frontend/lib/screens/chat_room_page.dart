@@ -304,6 +304,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     child: TextField(
                       controller: _controller,
                       onSubmitted: (_) => _sendMessage(),
+                      // 키보드 "보내기"로 보내도 키보드를 닫지 않는다 — 이어서 쓰려면 매번 입력창을 다시 눌러야 했다 (에뮬레이터에서 발견)
+                      onEditingComplete: () {},
                       textInputAction: TextInputAction.send,
                       onTap: () => WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom()),
                       maxLines: 4,
