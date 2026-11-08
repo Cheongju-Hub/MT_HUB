@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -396,6 +397,66 @@ class _PulsingIconState extends State<PulsingIcon> with SingleTickerProviderStat
         ),
         child: const Icon(Icons.auto_awesome, color: Colors.white, size: 48),
       ),
+    );
+  }
+}
+
+/// 위쪽 히어로(색 배경·사진) 아래로 내용이 스크롤되는 상세 화면용.
+/// 히어로가 지나가면 상태 표시줄 뒤에 배경을 깔아, 시계·배터리 아이콘과 글자가 겹쳐 보이지 않게 한다.
+/// 상태 표시줄 아이콘도 히어로 위에서는 흰색, 배경 위에서는 검은색으로 바꾼다.
+class StatusBarScrim extends StatefulWidget {
+  const StatusBarScrim({super.key, required this.child, this.showAfter = 160, this.color = AppColors.bg});
+
+  final Widget child;
+  /// 이만큼 스크롤하면 배경을 깐다 (히어로 높이 - 상태 표시줄 높이 쯤)
+  final double showAfter;
+  final Color color;
+
+  @override
+  State<StatusBarScrim> createState() => _StatusBarScrimState();
+}
+
+class _StatusBarScrimState extends State<StatusBarScrim> {
+  final _shown = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) {
+            if (n.depth == 0 && n.metrics.axis == Axis.vertical) _shown.value = n.metrics.pixels > widget.showAfter;
+            return false;
+          },
+          child: widget.child,
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top,
+          child: IgnorePointer(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _shown,
+              builder: (context, shown, _) => AnnotatedRegion<SystemUiOverlayStyle>(
+                value: shown ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light,
+                child: AnimatedOpacity(
+                  opacity: shown ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: ColoredBox(color: widget.color),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

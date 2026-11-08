@@ -395,7 +395,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: Stack(
+      body: StatusBarScrim(showAfter: 200, child: Stack( // 히어로(240)가 지나가면 상태 표시줄 뒤에 배경
         children: [
           // ── 스크롤 본문 ──────────────────────────
           CustomScrollView(
@@ -623,42 +623,38 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       if (item.highlights.isNotEmpty) ...[
                       const Text('주요 시설 및 특징', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                       const SizedBox(height: 12),
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: 3.8,
+                      // 글자 길이만큼의 칩을 줄바꿈해 늘어놓는다. (전에는 GridView라 상태 표시줄 높이만큼 위 여백이 생기고 칩이 반 폭으로 늘어났다)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
                         children: item.highlights.map((h) {
                           IconData ico;
-if (h.contains('주차')) { // 👈 중괄호 추가
+if (h.contains('주차')) {
     ico = Icons.local_parking_rounded;
-  } else if (h.contains('바비큐') || h.contains('바베큐') || h.contains('취사')) { // 👈 중괄호 추가
+  } else if (h.contains('바비큐') || h.contains('바베큐') || h.contains('취사')) {
     ico = Icons.outdoor_grill_rounded;
-  } else if (h.contains('수영') || h.contains('풀')) { // 👈 중괄호 추가
+  } else if (h.contains('수영') || h.contains('풀')) {
     ico = Icons.pool_rounded;
-  } else if (h.contains('와이파이') || h.contains('WiFi')) { // 👈 중괄호 추가
+  } else if (h.contains('와이파이') || h.contains('WiFi')) {
     ico = Icons.wifi_rounded;
-  } else if (h.contains('버스') || h.contains('픽업')) { // 👈 중괄호 추가
+  } else if (h.contains('버스') || h.contains('픽업')) {
     ico = Icons.directions_bus_rounded;
-  } else if (h.contains('명') || h.contains('인원')) { // 👈 중괄호 추가
+  } else if (h.contains('명') || h.contains('인원')) {
     ico = Icons.group_rounded;
-  } else if (h.contains('단독') || h.contains('전용')) { // 👈 중괄호 추가
+  } else if (h.contains('단독') || h.contains('전용')) {
     ico = Icons.lock_rounded;
-  } else { // 👈 중괄호 추가
+  } else {
     ico = Icons.check_circle_rounded;
   }
                           return Container(
-                            margin: const EdgeInsets.only(right: 8, bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(color: item.tagColor.withAlpha(26), borderRadius: BorderRadius.circular(20)),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(ico, size: 12, color: item.tagColor),
-                                const SizedBox(width: 5),
-                                Text(h, style: TextStyle(fontSize: 11, color: item.tagColor, fontWeight: FontWeight.w700)),
+                                Icon(ico, size: 14, color: item.tagColor),
+                                const SizedBox(width: 6),
+                                Flexible(child: Text(h, style: TextStyle(fontSize: 12.5, color: item.tagColor, fontWeight: FontWeight.w700))),
                               ],
                             ),
                           );
@@ -993,7 +989,7 @@ if (h.contains('주차')) { // 👈 중괄호 추가
             ),
           ),
         ],
-      ),
+      )),
       ), // Scaffold
     ); // PopScope
   }

@@ -1715,6 +1715,19 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                       TextButton(
                                         onPressed: () => _showReviewSheet(context, serviceName: r['title'] as String, hostName: r['hostName'] as String?, reservationId: r['reservationId'] as String),
                                         child: const Text('리뷰 쓰기', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
+                                      )
+                                    // 리뷰를 쓰고 나면 버튼이 그냥 사라지지 않고 썼다는 표시를 남긴다
+                                    else if (_reviewedReservationIds.contains(r['reservationId']))
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.check_circle_rounded, size: 14, color: AppColors.green),
+                                            SizedBox(width: 4),
+                                            Text('리뷰 작성함', style: TextStyle(fontSize: 12, color: AppColors.green, fontWeight: FontWeight.w800)),
+                                          ],
+                                        ),
                                       ),
                                     // 제안으로 만든 예약은 채팅방이 있다 — 일정 조율로 바로 돌아간다
                                     if (r['quoteId'] != null && r['hostName'] != null && widget.onNavigateToChat != null)

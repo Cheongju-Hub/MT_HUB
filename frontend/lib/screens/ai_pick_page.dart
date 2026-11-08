@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../models/reverse_data.dart';
@@ -361,7 +362,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         onChanged: (_) => setState(() {}),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.text, height: 1.65),
                         decoration: InputDecoration(
-                          hintText: _exampleHint(),
+                          hintText: keepWords(_exampleHint()), // 예시 글이 단어 중간에서 줄바꿈되지 않게 (입력값에는 넣지 않음)
                           hintMaxLines: 8,
                           hintStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.faint, height: 1.65),
                           border: InputBorder.none,

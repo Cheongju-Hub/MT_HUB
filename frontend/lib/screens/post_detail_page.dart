@@ -5,6 +5,7 @@ import '../models/user_session.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 import '../widgets/post_edit_sheet.dart';
+import '../core/korean_text.dart';
 import '../widgets/quote_sheet.dart';
 import '../widgets/common.dart';
 import 'service_detail_page.dart';
@@ -164,7 +165,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: Stack(
+      body: StatusBarScrim(showAfter: 140, child: Stack( // 히어로(180)가 지나가면 상태 표시줄 뒤에 배경
         children: [
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
@@ -630,7 +631,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
           ),
         ],
-      ),
+      )),
       ), // Scaffold
     ); // PopScope
   }
@@ -1186,7 +1187,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 16),
             const Text('제안을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             const SizedBox(height: 8),
-            Text('결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율할 수도 있어요.', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            Text(keepWords('결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율할 수도 있어요.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],
         ),
         actions: [
