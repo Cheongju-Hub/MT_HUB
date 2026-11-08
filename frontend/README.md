@@ -13,7 +13,7 @@ flutter run -d chrome --dart-define=MOCK_MODE=true
 
 **옵션 없이 실행하거나 빌드하면 실제 백엔드에 연결돼요(기본값).** 이 경우 로그인 화면의 데모 버튼은 나오지 않아요.
 
-> 11/7 개발 마감 기준 상태는 **`docs/frontend_closeout_1107.md`**에 정리돼 있어요.
+> 11/7 개발 마감과 11/8 오전까지의 마무리 상태는 **`docs/frontend_closeout_1107.md`**에 정리돼 있어요.
 > 발표·전시 시연 순서와 계정은 **`docs/demo_script.md`**에 있어요.
 
 > 백엔드 담당자는 **`docs/backend_todo.md`**부터 읽어 주세요. 이번 프론트 작업으로 생긴 백엔드 할 일이 한 장에 정리돼 있어요.
@@ -47,17 +47,21 @@ Chrome에서 실행할 때 `localhost:8080`은 **Chrome이 실행되는 컴퓨�
 ## 테스트
 
 ```powershell
-# 연동 형식 + 화면 흐름 (서버 없이, 스크린샷은 build/qa)
-flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
+# 연동 형식 + 화면 흐름 (서버 없이, 스크린샷은 build/qa) — CI와 같은 명령
+flutter test test/api_contract_test.dart test/toss_result_test.dart test/search_keywords_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
 
 # 작은 화면·큰 글씨로 같은 흐름 확인 (QA_DEVICE=small 또는 large_text)
 flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=small --timeout 60s
 
 # 서버 실패·시간 초과 처리
-flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 30s
+flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 60s
 
-# 실제 서버 연동 (BACKEND_CONNECTION_CHECKLIST.md 참고)
-flutter test test/backend_e2e_test.dart --dart-define=E2E=true
+# 실제 서버 연동 (BACKEND_CONNECTION_CHECKLIST.md 참고) — 주소를 안 주면 localhost:8080으로 가요
+flutter test test/backend_e2e_test.dart --dart-define=E2E=true --dart-define-from-file=config/prod.json
+
+# 배포용 빌드 (Vercel 워크플로와 같은 주소)
+flutter build web --release --dart-define-from-file=config/prod.json
+flutter build apk --release --dart-define-from-file=config/prod.json
 ```
 
 GitHub Actions의 `Frontend CI`는 PR을 열거나 Actions 탭에서 직접 실행할 때 분석, 테스트, 웹 빌드를 돌려요. develop에 바로 push할 때는 돌지 않으니 위 명령을 로컬에서 실행해 주세요.
