@@ -542,7 +542,12 @@ class _WelcomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 40, 24, 16),
+      // 작은 폰·큰 글씨에서는 안내 카드가 길어져 "시작하기" 버튼이 화면 밖으로 밀렸다(가입 직후 막힘).
+      // 안내는 스크롤되고 버튼은 늘 아래에 보이게 한다
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: SingleChildScrollView(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TweenAnimationBuilder<double>(
@@ -599,7 +604,9 @@ class _WelcomeView extends StatelessWidget {
                 ),
               ),
             ),
-          const Spacer(),
+        ],
+          ))),
+          const SizedBox(height: 12),
           AuthButton(label: 'SPACE HUB 시작하기', trailing: Icons.arrow_forward_rounded, onTap: onStart),
         ],
       ),

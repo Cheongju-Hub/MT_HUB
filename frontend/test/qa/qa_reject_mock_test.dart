@@ -18,6 +18,9 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
     await settle(tester);
     await shot(tester, '01_bids');
+    // 작은 폰·큰 글씨에서는 두 번째 카드 버튼이 하단 수락 막대 밑에 있어 먼저 화면 안으로 올린다
+    await tester.ensureVisible(find.widgetWithText(TextButton, '거절').last);
+    await settle(tester);
     await tester.tap(find.widgetWithText(TextButton, '거절').last);
     await settle(tester);
     await tapText(tester, '거절하기');

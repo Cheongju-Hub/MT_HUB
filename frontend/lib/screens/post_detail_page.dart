@@ -771,13 +771,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Text('최저 ${wonShort(low)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
-              const Spacer(),
-              // 사장님이 볼 때는 손님의 예산이다
-              Text('${_isOwner ? '내' : '손님'} 예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
-            ],
+          // 보통은 한 줄 양 끝, 작은 폰·큰 글씨로 모자라면 예산이 다음 줄로 (전에는 오른쪽으로 넘쳤다)
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                Text('최저 ${wonShort(low)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                // 사장님이 볼 때는 손님의 예산이다
+                Text('${_isOwner ? '내' : '손님'} 예산 ${wonShort(budget)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Stack(

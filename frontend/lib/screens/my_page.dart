@@ -1014,18 +1014,26 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8)),
-                              child: Text('예산 ${q['budget']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                            // 작은 폰·큰 글씨에서 버튼과 겹쳐 넘치지 않게 칩 둘은 자리가 모자라면 다음 줄로
+                            Expanded(
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(8)),
+                                    child: Text('예산 ${q['budget']}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
+                                    child: Text('제안 ${q['bids']}개', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
-                              child: Text('제안 ${q['bids']}개', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                            ),
-                            const Spacer(),
                             // ✅ 모집중 → PostDetailPage(bids) 직접 진입
                             if (q['postId'] != null)
                               GestureDetector(

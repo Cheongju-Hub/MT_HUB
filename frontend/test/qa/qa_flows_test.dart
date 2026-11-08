@@ -201,6 +201,9 @@ void main() {
       await shot(tester, '05_request_prefilled');
       expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
       expect(find.text('20명'), findsWidgets); // 인원
+      // 작은 폰·큰 글씨에서는 지역 칸이 아직 안 그려진 아래쪽이라 먼저 내린다
+      await tester.scrollUntilVisible(find.text('경기'), 200,
+          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first);
       expect(tester.widget<Text>(find.text('경기')).style?.color, Colors.white); // "가평에서" → 지역 경기가 골라져 있다
       await scrollShot(tester, '06_request_prefilled_bottom', by: 900);
       expect(find.textContaining('바비큐랑 주차 되는 곳'), findsOneWidget); // 원문이 "추가로 전할 말"로 넘어온다

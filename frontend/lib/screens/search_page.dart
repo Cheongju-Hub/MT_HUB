@@ -814,7 +814,9 @@ class _ServiceRow extends StatelessWidget {
           border: Border.all(color: AppColors.border),
           boxShadow: [BoxShadow(color: AppColors.dark.withAlpha(10), blurRadius: 16, offset: const Offset(0, 6))],
         ),
-        child: Row(
+        // 정보 칸은 보통 사진 높이(116)에 맞추고, 작은 폰·큰 글씨로 제목·칩이 두 줄이 되면 카드가 늘어난다
+        // (전에는 116 고정이라 아래 칩·가격이 17px 잘렸다 — QA_DEVICE=small_large)
+        child: IntrinsicHeight(child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 썸네일
@@ -847,8 +849,8 @@ class _ServiceRow extends StatelessWidget {
             const SizedBox(width: 14),
             // 정보
             Expanded(
-              child: SizedBox(
-                height: 116,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 116),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -909,7 +911,7 @@ class _ServiceRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        )),
       ),
     ),
       // 찜 하트: 줄 안에 두면 터치 영역이 36×20이라 조금만 빗나가도 카드(상세)가 열렸다.

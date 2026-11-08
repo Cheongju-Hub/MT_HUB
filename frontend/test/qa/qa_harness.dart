@@ -28,6 +28,7 @@ class QaDevice {
 const qaPhone = QaDevice('phone', Size(390, 844));
 const qaSmall = QaDevice('small', Size(360, 640));
 const qaLargeText = QaDevice('large_text', Size(390, 844), textScale: 1.3);
+const qaSmallLarge = QaDevice('small_large', Size(360, 640), textScale: 1.3); // 작은 폰 + 큰 글씨 — 둘이 겹칠 때 가장 많이 깨졌다 (11/9 에뮬레이터)
 
 /// 한글 글꼴·Material 아이콘을 실제처럼 불러온다 (안 하면 글자가 네모로 나온다)
 Future<void> loadQaFonts() async {
@@ -47,12 +48,13 @@ Future<void> loadQaFonts() async {
 }
 
 /// 화면 크기·글자 배율을 고정하고 오류 수집을 시작한다. 결과는 `build/qa/<folder>/` 로
-// 흐름 테스트를 다른 화면 조건으로: --dart-define=QA_DEVICE=small 또는 large_text
+// 흐름 테스트를 다른 화면 조건으로: --dart-define=QA_DEVICE=small, large_text 또는 small_large
 const _deviceOverride = String.fromEnvironment('QA_DEVICE');
 
 void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder}) {
   if (_deviceOverride == 'small') device = qaSmall;
   if (_deviceOverride == 'large_text') device = qaLargeText;
+  if (_deviceOverride == 'small_large') device = qaSmallLarge;
   if (folder != null && _deviceOverride.isNotEmpty) folder = '${folder}_$_deviceOverride';
   tester.view.physicalSize = device.size * 3;
   tester.view.devicePixelRatio = 3;
@@ -143,6 +145,12 @@ Finder findTextLoose(String text) => find.byWidgetPredicate((w) {
 /// 글자가 보이면 누른다. 없으면 기록만 하고 넘어간다 (투어가 중간에 멈추지 않게)
 Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bool last = false}) async {
   final f = contains ? findTextLoose(text) : find.text(text);
+  // 작은 폰·큰 글씨에서는 목록이 길어져 아직 안 그려진 아래쪽에 있을 수 있다 — 보이는 세로 목록을 조금씩 내려 본다
+  final lists = find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).hitTestable();
+  for (var i = 0; i < 8 && f.evaluate().isEmpty && lists.evaluate().isNotEmpty; i++) {
+    await tester.drag(lists.first, const Offset(0, -250), warnIfMissed: false);
+    await settle(tester, const Duration(milliseconds: 300));
+  }
   if (f.evaluate().isEmpty) {
     qaErrors.add('[${_currentStep ?? '-'}] 찾을 수 없음: "$text"');
     return false;

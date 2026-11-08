@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../widgets/common.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
@@ -714,8 +715,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  const Text('조건을 고르면\n사장님들이 가격을 제안해요',
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.25, letterSpacing: -1)),
+                  Text(keepWords('조건을 고르면\n사장님들이 가격을 제안해요'),
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.25, letterSpacing: -1)),
                   const SizedBox(height: 28),
                   ..._fields.map((f) => KeyedSubtree(key: _fieldKeys[f.key], child: _buildField(f))),
                   _section(
