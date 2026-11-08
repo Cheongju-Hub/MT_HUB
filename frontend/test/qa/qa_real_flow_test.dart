@@ -10,6 +10,7 @@ import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
 import 'package:space_hub/services/notification_service.dart';
+import 'package:space_hub/widgets/common.dart';
 
 import '../support/fake_backend.dart';
 import 'qa_harness.dart';
@@ -43,6 +44,34 @@ Future<void> _finish(WidgetTester tester) async {
 void main() {
   final skip = ApiService.isMockMode;
   setUpAll(loadQaFonts);
+
+  // 운영 서버에서 홈 목록 조회가 2초 넘게 걸린다. 그동안 빈 목록으로 "처음 오신 분" 홈(오늘은 어떤 모임…, 이용 방법)이
+  // 보였다가 "제안 N개가 도착했어요"로 바뀌던 것 — 불러오는 동안은 자리 표시만 보여야 한다
+  testWidgets('서버가 느려도 로그인 직후 홈이 처음 오신 분 화면으로 깜빡이지 않는다', (tester) async {
+    setUpQaView(tester, folder: 'real_slow_home');
+    final server = FakeBackend()..slowPaths['/posts'] = const Duration(seconds: 6);
+    await http.runWithClient(() async {
+      SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+      await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+      await settle(tester);
+      await skipOnboarding(tester);
+      await tapText(tester, '이메일로 로그인');
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'guest@test.com');
+      await tester.enterText(fields.at(1), 'password123');
+      await tapText(tester, '로그인', contains: false, last: true);
+      await settle(tester, const Duration(milliseconds: 500)); // 로그인은 끝났고 목록은 아직
+      await shot(tester, '01_loading');
+      expect(find.byType(SkeletonBox), findsWidgets);
+      expect(find.textContaining('어떤 모임'), findsNothing);
+      expect(find.text('진행 중  0'), findsNothing);
+      await settle(tester, const Duration(seconds: 6));
+      await shot(tester, '02_loaded');
+      expect(find.byType(SkeletonBox), findsNothing);
+      expect(find.textContaining('가 도착했어요'), findsOneWidget);
+    }, () => server.client);
+    await _finish(tester);
+  }, skip: skip);
 
   testWidgets('로그인 → 제안 수락 → 채팅 → 결제 → 리뷰', (tester) async {
     setUpQaView(tester, folder: 'real_flow');

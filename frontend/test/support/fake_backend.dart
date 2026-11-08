@@ -16,6 +16,9 @@ class FakeBackend {
   final requests = <String>[];
   final List<String> failPaths = [];
 
+  /// 경로별 응답 지연 — 운영 서버처럼 느린 조회(홈 목록 2초 이상)를 흉내 낸다
+  final Map<String, Duration> slowPaths = {};
+
   /// 서버의 전체 알림 on/off — 꺼지면 서버가 모든 알림을 만들지 않는다
   bool notificationsEnabled = true;
 
@@ -90,6 +93,8 @@ class FakeBackend {
     final path = req.url.path.replaceFirst('/api', '');
     final key = '${req.method} $path';
     requests.add(key);
+    final slow = slowPaths[path];
+    if (slow != null) await Future<void>.delayed(slow);
     if (failPaths.contains(path)) return _error(500, '서버 오류가 발생했습니다.');
     final body = req.body.isEmpty ? const <String, dynamic>{} : jsonDecode(req.body) as Map<String, dynamic>;
     if (expired && path != '/users/login') return _error(401, '인증이 필요합니다.');

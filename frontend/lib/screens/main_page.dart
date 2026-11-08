@@ -110,6 +110,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     if (s != _scrolled) setState(() => _scrolled = s);
   }
 
+  /// 첫 데이터가 오기 전 — 실서버에서는 홈 조회가 2초 넘게 걸려, 그동안 빈 목록으로 "처음 오신 분" 홈이 보였다가
+  /// "제안 2개가 도착했어요"로 바뀌었다(로그인 직후 첫 화면). 그 사이에는 자리 표시만 보여 준다
+  late bool _loading = kPosts.isEmpty && kServices.isEmpty;
+
   @override
   void initState() {
     super.initState();
@@ -173,6 +177,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         action: SnackBarAction(label: '다시 시도', onPressed: _fetchHomeData),
       ));
     }
+    if (mounted && _loading) setState(() => _loading = false); // 실패해도 자리 표시는 거둔다(빈 홈 + 다시 시도 안내)
     await _loadReservations();
   }
 
@@ -378,7 +383,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.only(bottom: 0),
                 children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _buildGreeting(tasks)),
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : _buildGreeting(tasks)),
                   const SizedBox(height: 18),
                   // 검색창 — 서비스명·지역으로 검색 → 탐색 > 서비스 예약 결과
                   Padding(
@@ -423,7 +428,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 26), child: _buildCategories()),
                   const _Band(),
                   // ── 진행 중 ──
-                  if (tasks.isEmpty) ...[
+                  if (_loading) ...[
+                    _sectionTitle('진행 중'),
+                    const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 26), child: _TaskCardSkeleton()),
+                  ] else if (tasks.isEmpty) ...[
                     _sectionTitle('진행 중', count: 0, sub: '조건을 올리면 여기서 제안·예약·결제 상황을 볼 수 있어요'),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
@@ -452,7 +460,18 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _sectionTitle('다른 사람들의 요청', sub: '비슷한 조건에 얼마의 제안이 왔는지 참고해보세요', onMore: widget.onNavigateToSearch),
-                        if (others.isEmpty)
+                        if (_loading)
+                          SizedBox(
+                            height: 210,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                              itemCount: 2,
+                              separatorBuilder: (_, _) => const SizedBox(width: 12),
+                              itemBuilder: (_, _) => const SkeletonBox(width: 250, height: 196, radius: 20),
+                            ),
+                          )
+                        else if (others.isEmpty)
                           const Padding(
                             padding: EdgeInsets.fromLTRB(20, 0, 20, 28),
                             child: Text('아직 올라온 요청이 없어요', style: TextStyle(fontSize: 13, color: AppColors.mid)),
@@ -557,6 +576,22 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   }
 
   // ── 상황에 맞는 인사 ─────────────────────────────
+  /// 불러오는 동안의 인사 — 이름은 바로 보이고, 상황 문구 자리만 자리 표시
+  Widget _greetingSkeleton() {
+    final name = UserSession.instance.name;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (name.isNotEmpty)
+          Text('$name님,', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.32, letterSpacing: -1.1))
+        else
+          const SkeletonBox(width: 120, height: 28),
+        const SizedBox(height: 6),
+        const SkeletonBox(width: 210, height: 28),
+      ],
+    );
+  }
+
   Widget _buildGreeting(List<_Task> tasks) {
     const headline = TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.32, letterSpacing: -1.1);
     final name = UserSession.instance.name;
@@ -667,6 +702,48 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
 // ════════════════════════════════════════════════
 // 진행 중 — 요청·예약 하나가 지금 어디까지 왔고, 다음에 뭘 하면 되는지
 // ════════════════════════════════════════════════
+/// 진행 중 카드 모양의 자리 표시 (아이콘·제목·단계 막대·버튼 자리)
+class _TaskCardSkeleton extends StatelessWidget {
+  const _TaskCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SkeletonBox(width: 40, height: 40, radius: 12),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBox(width: 180, height: 15),
+                    SizedBox(height: 6),
+                    SkeletonBox(width: 130, height: 11),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 18),
+          SkeletonBox(width: double.infinity, height: 6, radius: 3),
+          SizedBox(height: 18),
+          SkeletonBox(width: double.infinity, height: 46, radius: 14),
+        ],
+      ),
+    );
+  }
+}
+
 class _TaskCard extends StatelessWidget {
   final _Task task;
   final ValueChanged<PostData> onOpenPost;
