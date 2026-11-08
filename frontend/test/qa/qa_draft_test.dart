@@ -40,7 +40,8 @@ void main() {
     expect(find.text('작성 중인 내용이 있어요'), findsOneWidget);
 
     // 바깥을 누르면 계속 작성
-    await tester.tapAt(const Offset(10, 10));
+    // 넓은 화면(웹)에서는 앱이 가운데 폰 폭으로 모이므로, 화면 구석이 아니라 앱 영역의 구석을 누른다
+    await tester.tapAt(tester.getTopLeft(find.byType(Navigator).first) + const Offset(10, 10));
     await settle(tester);
     expect(find.text('작성 중인 내용이 있어요'), findsNothing);
     expect(find.text('풀빌라'), findsOneWidget);

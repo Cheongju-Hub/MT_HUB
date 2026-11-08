@@ -85,6 +85,24 @@ class SpaceHubApp extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       ),
+      // 웹·태블릿처럼 넓은 화면에서는 폰 화면이 가로로 늘어나 카드·버튼이 끝에서 끝까지 퍼졌다(발표 때 웹 시연).
+      // 폭이 600을 넘으면 가운데 폰 폭으로 모으고, 시트·창도 그 폭 안에서 열리게 화면 크기 정보도 맞춘다. 폰은 그대로
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        if (mq.size.width <= 600 || child == null) return child ?? const SizedBox.shrink();
+        const width = 480.0;
+        return ColoredBox(
+          color: const Color(0xFFE6E9F0),
+          child: Center(
+            child: Container(
+              width: width,
+              clipBehavior: Clip.hardEdge,
+              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 24)]),
+              child: MediaQuery(data: mq.copyWith(size: Size(width, mq.size.height)), child: child),
+            ),
+          ),
+        );
+      },
       home: UserSession.instance.token != null
           ? const MainNavigationScreen()
           : _hasSeenOnboarding
