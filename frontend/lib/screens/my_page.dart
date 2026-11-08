@@ -72,11 +72,11 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
             const SizedBox(height: 20),
             const Text('이름', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             const SizedBox(height: 6),
-            _inputField(_nameCtrl),
+            _inputField(_nameCtrl, action: TextInputAction.next),
             const SizedBox(height: 14),
             const Text('이메일', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             const SizedBox(height: 6),
-            _inputField(_emailCtrl, type: TextInputType.emailAddress),
+            _inputField(_emailCtrl, type: TextInputType.emailAddress, action: TextInputAction.done),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -103,11 +103,12 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
     );
   }
 
-  Widget _inputField(TextEditingController ctrl, {TextInputType? type}) => Container(
+  Widget _inputField(TextEditingController ctrl, {TextInputType? type, TextInputAction? action}) => Container(
     decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border, width: 1.5)),
     child: TextField(
       controller: ctrl,
       keyboardType: type,
+      textInputAction: action,
       style: const TextStyle(fontSize: 14, color: AppColors.dark),
       decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
     ),
@@ -1772,9 +1773,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                     ),
                     const SizedBox(height: 24),
 
-                    _buildEditField('이름', nameCtrl, Icons.person_outline_rounded, TextInputType.name),
+                    _buildEditField('이름', nameCtrl, Icons.person_outline_rounded, TextInputType.name, action: TextInputAction.next),
                     _buildEditField('이메일', emailCtrl, Icons.email_outlined, TextInputType.emailAddress, readOnly: true),
-                    _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone),
+                    _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone, action: TextInputAction.done),
 
                     const SizedBox(height: 8),
                     Container(
@@ -1835,7 +1836,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     );
   }
 
-  Widget _buildEditField(String label, TextEditingController ctrl, IconData icon, TextInputType type, {bool readOnly = false}) {
+  Widget _buildEditField(String label, TextEditingController ctrl, IconData icon, TextInputType type, {bool readOnly = false, TextInputAction? action}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1854,6 +1855,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             controller: ctrl,
             keyboardType: type,
             readOnly: readOnly,
+            canRequestFocus: !readOnly, // 읽기 전용 이메일은 키보드 "다음" 이동에서 건너뛴다
+            textInputAction: action,
             style: TextStyle(fontSize: 13, color: readOnly ? AppColors.light : AppColors.dark, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
               prefixIcon: Icon(icon, size: 18, color: readOnly ? AppColors.light : AppColors.mid),
@@ -1902,7 +1905,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                       const SizedBox(height: 4),
                       _buildPwField('새 비밀번호 확인', confirmCtrl, obscureConfirm,
                         onToggle: () => setPageState(() => obscureConfirm = !obscureConfirm),
-                        onChanged: () => setPageState(() {})),
+                        onChanged: () => setPageState(() {}), last: true),
                       // 불일치 메시지
                       if (confirmCtrl.text.isNotEmpty && newCtrl.text != confirmCtrl.text)
                         const Padding(
@@ -1977,7 +1980,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     );
   }
 
-  Widget _buildPwField(String label, TextEditingController ctrl, bool obscure, {required VoidCallback onToggle, required VoidCallback onChanged}) {
+  Widget _buildPwField(String label, TextEditingController ctrl, bool obscure, {required VoidCallback onToggle, required VoidCallback onChanged, bool last = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1991,6 +1994,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           child: TextField(
             controller: ctrl,
             obscureText: obscure,
+            textInputAction: last ? TextInputAction.done : TextInputAction.next,
             onChanged: (_) => onChanged(), // ✅ setPageState 콜백 — _MyPageState 전체 rebuild 방지
             style: const TextStyle(fontSize: 13, color: AppColors.dark),
             decoration: InputDecoration(

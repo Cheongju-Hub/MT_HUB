@@ -462,6 +462,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: titleCtrl,
+                  textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     hintText: '예: 대청호 프라이빗 펜션',
                     filled: true, fillColor: AppColors.bg,
@@ -474,6 +475,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: regionCtrl,
+                  textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     hintText: '예: 충북 청주',
                     filled: true, fillColor: AppColors.bg,
@@ -767,10 +769,10 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ),
                 const SizedBox(height: 14),
                 _fieldLabel('옵션명'),
-                TextField(controller: nameCtrl, decoration: _fieldDecoration('예: 큰방 (복층)')),
+                TextField(controller: nameCtrl, textInputAction: TextInputAction.next, decoration: _fieldDecoration('예: 큰방 (복층)')),
                 const SizedBox(height: 14),
                 _fieldLabel('가격 (${priceUnitOf(s.category).isEmpty ? '기본' : priceUnitOf(s.category)} 기준)'),
-                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 300000', suffix: '원')),
+                TextField(controller: priceCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 300000', suffix: '원')),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -779,7 +781,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _fieldLabel('기준 인원 (선택)'),
-                          TextField(controller: baseCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 12', suffix: '명')),
+                          TextField(controller: baseCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 12', suffix: '명')),
                         ],
                       ),
                     ),
@@ -789,7 +791,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _fieldLabel('최대 인원'),
-                          TextField(controller: capacityCtrl, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 20', suffix: '명')),
+                          TextField(controller: capacityCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 20', suffix: '명')),
                         ],
                       ),
                     ),

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:space_hub/main.dart';
+import 'package:space_hub/models/models.dart';
+import 'package:space_hub/models/reverse_data.dart';
+import 'package:space_hub/widgets/quote_sheet.dart';
 
 import 'qa_harness.dart';
 
@@ -72,6 +75,24 @@ void main() {
     await tester.enterText(fields.at(0), '충북대 정문');
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await settle(tester);
+    expect(tester.widget<TextField>(fields.at(1)).focusNode!.hasFocus, isTrue);
+    writeQaReport();
+  });
+
+  // 견적 금액을 쓰고 키보드 "다음"을 누르면 사이의 예산 칩(포커스 대상)을 건너뛰고 설명 칸으로 간다
+  testWidgets('흐름: 견적 시트 금액 → 설명 다음 칸', (tester) async {
+    setUpQaView(tester, folder: 'flow_quote_next');
+    await startLoggedIn(tester);
+    final post = kPosts.firstWhere((p) => parseWon(p.budget) > 0);
+    showQuoteSheet(tester.element(find.text('홈').last), postId: post.id); // 보이는 하단 탭의 context로 연다
+    await settle(tester);
+    expect(find.text('예산 그대로'), findsOneWidget); // 칩이 사이에 있는 경우를 확인한다
+    final fields = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
+    await tester.tap(fields.at(0));
+    await tester.enterText(fields.at(0), '300000');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    await shot(tester, '01_description_focused');
     expect(tester.widget<TextField>(fields.at(1)).focusNode!.hasFocus, isTrue);
     writeQaReport();
   });

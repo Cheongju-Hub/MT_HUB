@@ -18,6 +18,9 @@ Future<void> _scrollTo(WidgetTester tester, String label) async {
   fail('$label 메뉴까지 내려가지 못했어요');
 }
 
+/// 지금 키보드 포커스가 있는 입력칸의 순서 (없으면 -1)
+int _focusedField(WidgetTester tester) => tester.widgetList<EditableText>(find.byType(EditableText)).toList().indexWhere((e) => e.focusNode.hasFocus);
+
 void main() {
   setUpAll(loadQaFonts);
 
@@ -32,7 +35,12 @@ void main() {
     await shot(tester, '01_change_pw');
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(3));
+    // 키보드 "다음"으로 현재 → 새 비밀번호 칸으로 넘어간다
+    await tester.tap(fields.at(0));
     await tester.enterText(fields.at(0), 'oldpass123');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    expect(_focusedField(tester), 1);
     await tester.enterText(fields.at(1), 'newpass123');
     await tester.enterText(fields.at(2), 'newpass123');
     await settle(tester);
@@ -65,6 +73,11 @@ void main() {
     await settle(tester);
     await shot(tester, '01_edit');
     expect(find.text('회원 탈퇴'), findsNothing);
+    // 이름 칸에서 키보드 "다음"을 누르면 읽기 전용 이메일을 건너뛰고 전화번호로 간다
+    await tester.tap(find.byType(TextField).at(0));
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    expect(_focusedField(tester), 2);
     await _scrollTo(tester, '저장하기');
     await tapText(tester, '저장하기', contains: false);
     await settle(tester);

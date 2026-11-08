@@ -174,9 +174,9 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                 )
               else if (_original != null) ...[
                 _label('제목'),
-                TextField(controller: _title, maxLength: 200, decoration: _deco('요청 제목').copyWith(counterText: '')),
+                TextField(controller: _title, textInputAction: TextInputAction.next, maxLength: 200, decoration: _deco('요청 제목').copyWith(counterText: '')),
                 _label('지역'),
-                TextField(controller: _region, decoration: _deco('예: 충북 청주')),
+                TextField(controller: _region, textInputAction: TextInputAction.next, decoration: _deco('예: 충북 청주')),
                 _label('일정'),
                 GestureDetector(
                   onTap: _pickDates,
@@ -205,7 +205,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _label('인원'),
-                          TextField(controller: _headcount, keyboardType: TextInputType.number, decoration: _deco('예: 20', suffix: '명')),
+                          TextField(controller: _headcount, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _deco('예: 20', suffix: '명')),
                         ],
                       ),
                     ),
@@ -215,7 +215,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _label('예산'),
-                          TextField(controller: _budget, keyboardType: TextInputType.number, decoration: _deco('예: 100', suffix: '만원')),
+                          TextField(controller: _budget, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _deco('예: 100', suffix: '만원')),
                         ],
                       ),
                     ),

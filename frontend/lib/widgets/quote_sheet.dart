@@ -33,6 +33,8 @@ class _QuoteSheet extends StatefulWidget {
 class _QuoteSheetState extends State<_QuoteSheet> {
   late final _price = TextEditingController(text: widget.price?.toString() ?? '');
   late final _description = TextEditingController(text: widget.description ?? '');
+  // 금액 칸에서 키보드 "다음"을 누르면 사이의 예산 칩을 건너뛰고 설명 칸으로 간다
+  final _descriptionFocus = FocusNode();
   bool _submitting = false;
   String? _error;
 
@@ -67,6 +69,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     _price.removeListener(_refresh);
     _price.dispose();
     _description.dispose();
+    _descriptionFocus.dispose();
     super.dispose();
   }
 
@@ -146,7 +149,8 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           const SizedBox(height: 4),
           // 항목 단위로 줄을 넘긴다 (한 덩어리 글이면 "충북 보/은"처럼 글자 중간에서 끊겼다)
           Wrap(children: [
-            for (var i = 0; i < facts.length; i++) Text(i == 0 ? facts[i] : ' · ${facts[i]}', style: factStyle),
+            // 구분점은 앞 항목 끝에 붙인다 (줄 머리에 "· 충북 보은"처럼 점이 오지 않게)
+            for (var i = 0; i < facts.length; i++) Text(i == facts.length - 1 ? facts[i] : '${facts[i]} · ', style: factStyle),
           ]),
           if (_otherPrices case final others when others.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -205,7 +209,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               const SizedBox(height: 18),
               const Text('견적 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
               const SizedBox(height: 8),
-              TextField(controller: _price, keyboardType: TextInputType.number, decoration: _deco('예: 350000', suffix: '원')),
+              TextField(controller: _price, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, onSubmitted: (_) => _descriptionFocus.requestFocus(), decoration: _deco('예: 350000', suffix: '원')),
               if (hint != null) ...[
                 const SizedBox(height: 6),
                 hint,
@@ -232,6 +236,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               const SizedBox(height: 8),
               TextField(
                 controller: _description, maxLines: 4,
+                focusNode: _descriptionFocus,
                 onChanged: (_) => setState(() {}), // 비었을 때만 "기본 문구 넣기"를 보인다
                 decoration: _deco('포함 내역, 일정, 특이사항 등을 적어주세요', padding: const EdgeInsets.all(14)),
               ),
