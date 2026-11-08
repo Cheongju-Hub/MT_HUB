@@ -1412,6 +1412,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   void _showReviewSheet(BuildContext context, {required String serviceName, String? hostName, required String reservationId}) {
     int rating = 0;
     bool isSubmitting = false;
+    String? reviewError; // 시트 안에 보여 준다 — 스낵바는 시트 뒤에 가려졌다
     final reviewCtrl = TextEditingController();
 
     showModalBottomSheet(
@@ -1488,6 +1489,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                     onChanged: (_) => setModalState(() {}),
                   ),
                 ),
+                if (reviewError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(reviewError!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
+                ],
                 const SizedBox(height: 16),
                 AnimatedOpacity(
                   opacity: rating > 0 ? 1.0 : 0.45,
@@ -1502,15 +1507,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               content: reviewCtrl.text.trim(),
                             );
                             if (!ok) {
-                              setModalState(() => isSubmitting = false);
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                                  content: Text('리뷰 등록에 실패했어요'),
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: AppColors.orange,
-                                  duration: Duration(seconds: 2),
-                                ));
-                              }
+                              setModalState(() { isSubmitting = false; reviewError = '리뷰 등록에 실패했어요. 잠시 후 다시 시도해주세요'; });
                               return;
                             }
                             if (ctx.mounted) Navigator.pop(ctx);

@@ -98,6 +98,11 @@ void main() {
     await shot(tester, '01_service_detail');
     if (await tapText(tester, '예약하기', contains: false)) {
       await shot(tester, '02_booking_sheet');
+      // 날짜 없이 누르면 시트 안에 바로 안내 (전에는 스낵바가 시트 뒤에 떠서 아무 반응이 없어 보였다)
+      await tapText(tester, '예약하고 결제하기');
+      await settle(tester);
+      await shot(tester, '02a_no_date');
+      expect(find.text('예약 일정을 먼저 선택해주세요'), findsOneWidget);
       await tapText(tester, '날짜를 선택해주세요');
       await shot(tester, '02b_date_picker');
       await pickOvernightRange(tester);

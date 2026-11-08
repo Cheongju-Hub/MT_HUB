@@ -105,20 +105,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     if (chosen != null && mounted) _showBookingSheet(preselected: chosen);
   }
 
-  void _toast(BuildContext ctx, String message) {
-    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
-      content: Text(message),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: AppColors.orange,
-      duration: const Duration(seconds: 3),
-    ));
-  }
-
   static const _maxBookingDays = 8;
 
   /// 예약 일정 고르기 — 이미 예약된 날은 달력에서 고를 수 없게 한다.
   /// 예약 현황을 못 불러와도 일정은 고를 수 있게 둔다 (달력에서만 못 막을 뿐)
-  Future<DateTimeRange?> _pickDates(BuildContext ctx, ServiceOptionData option) async {
+  /// [onError]: 고를 수 없는 기간일 때의 안내 — 예약 시트 안에 보여 준다 (스낵바는 시트 뒤에 가려졌다)
+  Future<DateTimeRange?> _pickDates(BuildContext ctx, ServiceOptionData option, void Function(String) onError) async {
     OptionDetail? detail;
     try {
       detail = await ApiService.fetchOptionDetail(widget.item.id, option.id);
@@ -135,14 +127,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     );
     // 금액은 옵션 1회분이라(Q24) 긴 기간을 고르면 그 기간 전체가 1회 가격에 묶인다 — 단체 모임 기준 최대 7박으로
     if (range != null && range.end.difference(range.start).inDays + 1 > _maxBookingDays) {
-      if (ctx.mounted) _toast(ctx, '한 번에 최대 $_maxBookingDays일(${_maxBookingDays - 1}박)까지 예약할 수 있어요');
+      if (ctx.mounted) onError('한 번에 최대 $_maxBookingDays일(${_maxBookingDays - 1}박)까지 예약할 수 있어요');
       return null;
     }
     if (range == null || booked == null || !ctx.mounted) return range;
     // 시작·끝은 비어 있어도 사이에 예약된 날이 끼면 안 된다
     for (var d = range.start; !d.isAfter(range.end); d = d.add(const Duration(days: 1))) {
       if (booked.isBooked(d)) {
-        _toast(ctx, '선택한 기간에 이미 예약된 날이 있어요. 다른 날짜를 골라주세요');
+        onError('선택한 기간에 이미 예약된 날이 있어요. 다른 날짜를 골라주세요');
         return null;
       }
     }
@@ -165,6 +157,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     DateTime? endDate;
     int headcount = 10.clamp(1, selectedOption.capacity);
     bool isSubmitting = false;
+    // 시트 안에 보이는 안내 — 스낵바는 시트 뒤에 떠서 안 보였다 (날짜 없이 누르면 아무 반응이 없는 것처럼 보임, 11/8 에뮬레이터)
+    String? sheetError;
+    bool dateMissing = false;
 
     showModalBottomSheet(
       context: context,
@@ -254,16 +249,16 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             const SizedBox(height: 8),
             GestureDetector(
               onTap: () async {
-                final range = await _pickDates(sheetCtx, selectedOption);
+                final range = await _pickDates(sheetCtx, selectedOption, (m) => setSheetState(() { sheetError = m; dateMissing = true; }));
                 if (range != null) {
-                  setSheetState(() { startDate = range.start; endDate = range.end; });
+                  setSheetState(() { startDate = range.start; endDate = range.end; dateMissing = false; sheetError = null; });
                 }
               },
               child: Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border, width: 1.5)),
+                decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: dateMissing ? AppColors.orange : AppColors.border, width: 1.5)),
                 child: Row(children: [
-                  const Icon(Icons.date_range_rounded, size: 18, color: AppColors.mid),
+                  Icon(Icons.date_range_rounded, size: 18, color: dateMissing ? AppColors.orange : AppColors.mid),
                   const SizedBox(width: 10),
                   Text(
                     (startDate != null && endDate != null)
@@ -294,6 +289,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 child: Container(width: 36, height: 36, decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.primary, width: 1.5)), child: const Icon(Icons.add, size: 16, color: AppColors.primary)),
               ),
             ]),
+            if (sheetError != null) ...[
+              const SizedBox(height: 14),
+              Row(children: [
+                const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.orange),
+                const SizedBox(width: 6),
+                Expanded(child: Text(sheetError!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700))),
+              ]),
+            ],
             const SizedBox(height: 20),
             Row(children: [
               Expanded(child: OutlinedButton(
@@ -305,15 +308,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               Expanded(child: ElevatedButton(
                 onPressed: isSubmitting ? null : () async {
                   if (startDate == null || endDate == null) {
-                    ScaffoldMessenger.of(sheetCtx).showSnackBar(const SnackBar(
-                      content: Text('예약 일정을 선택해주세요'),
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: AppColors.orange,
-                      duration: Duration(seconds: 2),
-                    ));
+                    setSheetState(() { dateMissing = true; sheetError = '예약 일정을 먼저 선택해주세요'; });
                     return;
                   }
-                  setSheetState(() => isSubmitting = true);
+                  setSheetState(() { isSubmitting = true; sheetError = null; });
                   final String reservationId;
                   try {
                     reservationId = await ApiService.createReservation(
@@ -323,8 +321,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       headcount: headcount,
                     );
                   } catch (e) {
-                    setSheetState(() => isSubmitting = false);
-                    if (sheetCtx.mounted) _toast(sheetCtx, e is ApiException ? e.message : '예약에 실패했어요. 다시 시도해주세요');
+                    setSheetState(() { isSubmitting = false; sheetError = ApiService.errorMessage(e, fallback: '예약에 실패했어요. 다시 시도해주세요'); });
                     return;
                   }
                   // 예약이 만들어지면 시트를 닫고 결제 화면으로
