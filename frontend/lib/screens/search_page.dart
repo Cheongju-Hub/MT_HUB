@@ -335,7 +335,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
               ],
             ),
           ),
-          GestureDetector(
+          // 톡백에서 머리글("탐색 · 안내")과 한 덩어리 버튼으로 묶였다 — 따로 읽히는 버튼으로 분리
+          Semantics(button: true, container: true, child: GestureDetector(
             onTap: widget.onNavigateToQuote,
             child: Container(
               margin: const EdgeInsets.only(top: 4),
@@ -350,7 +351,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
                 ],
               ),
             ),
-          ),
+          )),
         ],
       ),
     );

@@ -29,8 +29,19 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r'^알림')), findsWidgets); // 안 읽은 알림이 있으면 개수까지
     expectTapArea48(tester, find.bySemanticsLabel(RegExp(r'^알림')), '홈 알림 종');
     expectTapArea48(tester, find.bySemanticsLabel('마이페이지'), '홈 프로필 동그라미');
+    // "전체보기"·"조건 올리기"가 머리글 글자와 한 덩어리 버튼으로 묶이지 않고 따로 읽힌다
+    // (전에는 "진행 중 1, 전체보기", "탐색, 원하는 곳을…, 조건 올리기"가 하나의 버튼이었다)
+    // 작은 화면에서는 섹션이 아래라 보일 때까지 내린 뒤에 본다
+    for (var i = 0; i < 8 && find.bySemanticsLabel('전체보기').evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200), warnIfMissed: false);
+      await settle(tester, const Duration(milliseconds: 300));
+    }
+    expect(find.bySemanticsLabel('전체보기'), findsWidgets);
     await scrollShot(tester, '01_home_scrolled', by: 900);
     expect(find.bySemanticsLabel(RegExp(r'찜하기|찜 해제')), findsWidgets);
+
+    await tab(tester, '탐색');
+    expect(find.bySemanticsLabel('조건 올리기'), findsOneWidget);
 
     await tab(tester, '마이');
     expect(find.bySemanticsLabel('설정'), findsWidgets);

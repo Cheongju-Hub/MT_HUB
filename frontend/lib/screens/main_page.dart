@@ -623,8 +623,9 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         children: [
           Row(
             children: [
+              // 톡백: 섹션 제목은 머리글로, "전체보기"는 따로 버튼으로 (전에는 "진행 중 1, 전체보기"가 한 덩어리 버튼이었다)
               Expanded(
-                child: Text.rich(
+                child: Semantics(header: true, child: Text.rich(
                   TextSpan(
                     text: title,
                     children: [
@@ -634,10 +635,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.6),
-                ),
+                )),
               ),
               if (onMore != null)
-                GestureDetector(
+                Semantics(button: true, container: true, child: GestureDetector(
                   onTap: onMore,
                   behavior: HitTestBehavior.opaque,
                   child: const Padding(
@@ -650,7 +651,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                       ],
                     ),
                   ),
-                ),
+                )),
             ],
           ),
           if (sub != null) ...[
