@@ -349,7 +349,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           child: Text(t, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary)),
                         )).toList(),
                       ),
-                      const SizedBox(height: 24),
+                      // 정렬 버튼이 있으면 그 줄이 44로 커지므로 위아래 간격을 그만큼 줄여 배치를 같게 둔다
+                      SizedBox(height: post.bids.length > 1 ? 12 : 24),
 
                       // ── 입찰 견적 섹션 ─────────────
                       Row(
@@ -366,17 +367,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => setState(() => _byRating = !_byRating),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
-                                  const SizedBox(width: 2),
-                                  Text(_byRating ? '평점순' : '최저가순', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
-                                ],
+                              // 글자 높이(17)만 눌려 빗나가기 쉬웠다 → 높이 44, 왼쪽 여백까지 터치 영역
+                              child: SizedBox(
+                                height: 44,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 16),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
+                                      const SizedBox(width: 2),
+                                      Text(_byRating ? '평점순' : '최저가순', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: post.bids.length > 1 ? 0 : 12),
                       if (post.bids.isNotEmpty) _buildBudgetBar(post),
                       if (post.bids.isEmpty)
                         Container(

@@ -802,7 +802,8 @@ class _ServiceRow extends StatelessWidget {
     final reviews = int.tryParse(item.reviewCount) ?? 0;
     final capacity = item.options.isEmpty ? 0 : item.options.map((o) => o.capacity).reduce(math.max);
     // 사진과 정보 높이를 맞춘 고정 높이 카드 — 시스템 글씨 확대는 1.15배까지만
-    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: GestureDetector(
+    final showWish = UserSession.instance.userId == null || item.hostId != UserSession.instance.userId; // 내 서비스는 찜하지 않는다 (상세의 사장님 보기와 같게)
+    return MediaQuery.withClampedTextScaling(maxScaleFactor: 1.15, child: Stack(children: [GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
@@ -859,24 +860,7 @@ class _ServiceRow extends StatelessWidget {
                           child: Text('${meta.name} · ${item.location}', maxLines: 1, overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: meta.color)),
                         ),
-                        // 내 서비스는 찜하지 않는다 (상세의 사장님 보기와 같게)
-                        if (UserSession.instance.userId == null || item.hostId != UserSession.instance.userId)
-                        ValueListenableBuilder<Set<String>>(
-                          valueListenable: wishedServiceIds,
-                          builder: (_, wished, _) {
-                            final on = wished.contains(item.id);
-                            // 하트가 작아 조금만 빗나가도 카드(상세)가 열렸다 — 빈 곳까지 눌리게 하고 왼쪽 여백을 넓힌다
-                            return GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => _toggleWish(on),
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 16), // 위아래로 키우면 큰 글씨에서 카드 높이(116)를 넘는다
-                                child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    size: 20, color: on ? AppColors.pink : AppColors.light, semanticLabel: on ? '찜 해제' : '찜하기'),
-                              ),
-                            );
-                          },
-                        ),
+                        if (showWish) const SizedBox(width: 26), // 하트 자리 — 하트는 카드 구석의 48×48 터치 영역에 겹쳐 그린다(아래)
                       ],
                     ),
                     const SizedBox(height: 3),
@@ -927,7 +911,33 @@ class _ServiceRow extends StatelessWidget {
           ],
         ),
       ),
-    ));
+    ),
+      // 찜 하트: 줄 안에 두면 터치 영역이 36×20이라 조금만 빗나가도 카드(상세)가 열렸다.
+      // 카드 오른쪽 위 구석에 48×48로 겹쳐 두면 카드 높이(큰 글씨에서 116)를 늘리지 않고 누르기 쉬워진다
+      if (showWish)
+        Positioned(
+          top: 0,
+          right: 0,
+          child: ValueListenableBuilder<Set<String>>(
+            valueListenable: wishedServiceIds,
+            builder: (_, wished, _) {
+              final on = wished.contains(item.id);
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _toggleWish(on),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: Icon(on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        size: 20, color: on ? AppColors.pink : AppColors.light, semanticLabel: on ? '찜 해제' : '찜하기'),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+    ]));
   }
 
   static Widget _thumb(CatMeta meta) => DecoratedBox(
