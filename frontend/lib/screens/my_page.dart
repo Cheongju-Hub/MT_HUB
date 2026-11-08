@@ -277,6 +277,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     final receipt = await openCheckout(context, CheckoutOrder(
       reservationId: r['reservationId'] as String,
       title: r['title'] as String,
+      // 누구에게 결제하는지 — 결제 화면 주문 정보·완료 화면("○○님께 예약이 전달됐어요")에 쓰인다. 전에는 넘기지 않아 업체 이름이 빠졌다
+      hostName: r['hostName'] as String?,
       schedule: r['date'] as String?,
       headcount: int.tryParse('${r['people']}'.replaceAll(RegExp(r'[^\d]'), '')),
       amount: r['priceRaw'] as int,

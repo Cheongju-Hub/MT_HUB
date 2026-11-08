@@ -113,6 +113,7 @@ void main() {
       await settle(tester, const Duration(seconds: 4));
       await shot(tester, '08_paid');
       expect(server.requests, containsAll(['POST /payments/prepare', 'POST /payments/confirm']));
+      expect(find.text('청주 숲속펜션님께 예약이 전달됐어요'), findsOneWidget); // 결제 완료 화면에 업체 이름
 
       await tapText(tester, '확인', contains: false, last: true);
       await settle(tester);

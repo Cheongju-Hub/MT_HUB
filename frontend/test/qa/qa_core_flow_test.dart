@@ -78,6 +78,7 @@ void main() {
     await tapText(tester, '결제하기', contains: false);
     await settle(tester);
     await shot(tester, '10_checkout');
+    expect(find.text('청주 숲속펜션'), findsWidgets); // 누구에게 결제하는지 주문 정보에 보인다
     await tapText(tester, '카카오페이');
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
     await settle(tester);
