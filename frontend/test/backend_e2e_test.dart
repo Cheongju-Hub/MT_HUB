@@ -27,6 +27,29 @@ const _run = bool.fromEnvironment('E2E');
 // 앱과 같은 서버 주소 — 직접 http로 확인하는 테스트도 실서버(--dart-define-from-file=config/prod.json)를 보게
 const _apiBase = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8080/api');
 
+// 서버는 IP마다 로그인을 분당 30번까지만 받는다(AuthRateLimitFilter). 테스트는 손님↔사장님을 자주 바꿔 로그인하므로
+// 최근 1분 동안 25번을 채우면 자리가 날 때까지 기다린다. 가입(signUp)도 안에서 로그인하므로 같이 센다.
+final _loginTimes = <DateTime>[];
+Future<void> _paceLogin() async {
+  final now = DateTime.now();
+  _loginTimes.removeWhere((t) => now.difference(t) > const Duration(seconds: 61));
+  if (_loginTimes.length >= 25) {
+    await Future.delayed(_loginTimes.first.add(const Duration(seconds: 61)).difference(now));
+    _loginTimes.removeAt(0);
+  }
+  _loginTimes.add(DateTime.now());
+}
+
+Future<bool> _login(String email, String password) async {
+  await _paceLogin();
+  return ApiService.login(email, password);
+}
+
+Future<bool> _signUp(String name, String email, String password) async {
+  await _paceLogin();
+  return ApiService.signUp(name, email, password);
+}
+
 void main() {
   final stamp = DateTime.now().millisecondsSinceEpoch;
   final hostEmail = 'e2e-host-$stamp@test.com';
@@ -40,18 +63,20 @@ void main() {
   late String postId;
   late String quoteId;
   late String reservationId;
+  // 실서버가 실제 PG(TOSS)에 연결돼 있으면 테스트가 결제 승인을 못 하므로, 결제에 이어지는 확인은 건너뛴다
+  var paid = false;
   final tomorrow = DateTime.now().add(const Duration(days: 30));
 
-  Future<void> asHost() async => expect(await ApiService.login(hostEmail, password), isTrue);
-  Future<void> asGuest() async => expect(await ApiService.login(guestEmail, password), isTrue);
+  Future<void> asHost() async => expect(await _login(hostEmail, password), isTrue);
+  Future<void> asGuest() async => expect(await _login(guestEmail, password), isTrue);
 
   group('프론트 ↔ 백엔드 연동', skip: _run ? false : 'E2E=true 로 실행하세요 (백엔드 필요)', () {
     test('회원가입 후 로그인 정보를 받는다 (호스트, 게스트)', () async {
-      expect(await ApiService.signUp('호스트', hostEmail, password), isTrue);
+      expect(await _signUp('호스트', hostEmail, password), isTrue);
       expect(UserSession.instance.token, isNotEmpty);
       expect(UserSession.instance.userId, isNotNull);
-      expect(await ApiService.signUp('게스트', guestEmail, password), isTrue);
-      expect(await ApiService.login(guestEmail, 'wrong-password'), isFalse);
+      expect(await _signUp('게스트', guestEmail, password), isTrue);
+      expect(await _login(guestEmail, 'wrong-password'), isFalse);
       await asGuest();
       final me = await ApiService.fetchMe();
       expect(me['email'], guestEmail);
@@ -208,7 +233,12 @@ void main() {
       expect(prepare.paymentId, startsWith('pay_'));
       expect(prepare.amount, 300000);
       expect(prepare.orderName, contains('e2e 펜션'));
-      expect(prepare.pgProvider, isNull);
+      if (prepare.pgProvider != null) {
+        // 실제 결제창(토스) 승인 키가 있어야 승인할 수 있다. 준비 단계까지만 확인하고 건너뛴다.
+        // ignore: avoid_print
+        print('건너뜀: 서버 PG가 ${prepare.pgProvider}라 결제 승인 이후는 실제 결제가 필요해요');
+        return;
+      }
 
       final receipt = await ApiService.confirmPayment(
         reservationId: reservationId, prepare: prepare, method: PayMethod.card);
@@ -221,6 +251,7 @@ void main() {
       final res = mine.firstWhere((r) => '${r['reservationId']}' == reservationId);
       expect(res['paymentStatus'], 'PAID');
       expect(res['reservationStatus'], 'CONFIRMED');
+      paid = true;
 
       // 이미 결제된 예약을 다시 결제하면 서버 메시지가 PaymentException 으로 올라온다
       expect(
@@ -230,6 +261,8 @@ void main() {
     });
 
     test('결제 후 리뷰를 작성하고 내 리뷰로 조회된다', () async {
+      // ignore: avoid_print
+      if (!paid) return print('건너뜀: 결제 승인을 못 해서 리뷰를 쓸 수 없어요');
       await asGuest();
       expect(await ApiService.createReview(reservationId: reservationId, rating: 5, content: 'e2e 후기'), isTrue);
       final reviews = await ApiService.fetchMyReviews();
@@ -293,7 +326,7 @@ void main() {
     test('호스트에게 결제 완료, 견적 수락 알림이 쌓인다', () async {
       await asHost();
       final kinds = (await ApiService.fetchNotifications()).map((n) => n.kind).toSet();
-      expect(kinds, containsAll(['QUOTE_ACCEPTED', 'RESERVATION_CONFIRMED']));
+      expect(kinds, containsAll(['QUOTE_ACCEPTED', if (paid) 'RESERVATION_CONFIRMED']));
       final reservations = await ApiService.fetchHostReservations();
       expect(reservations.map((r) => '${r['reservationId']}'), contains(reservationId));
     });
@@ -467,7 +500,7 @@ void main() {
 
     test('채팅 구독 권한: 채팅방 참여자가 아닌 사용자는 그 방의 실시간 메시지를 받지 못한다', () async {
       // 보고된 문제: 제3의 사용자가 남의 채팅방 주소(/topic/chatrooms/{번호})를 구독하면 메시지가 그대로 도착했다
-      expect(await ApiService.signUp('외부인', 'e2e-outsider-$stamp@test.com', password), isTrue);
+      expect(await _signUp('외부인', 'e2e-outsider-$stamp@test.com', password), isTrue);
       final socket = ChatSocketService();
       addTearDown(socket.dispose);
       expect(await socket.connect(), isTrue, reason: '로그인한 사용자는 연결 자체는 된다');
@@ -548,18 +581,18 @@ void main() {
 
     test('로그인에 계속 실패하면 잠시 잠기고, 없는 이메일과 틀린 비밀번호는 같은 안내를 준다', () async {
       final lockEmail = 'e2e-lock-$stamp@test.com';
-      expect(await ApiService.signUp('잠금테스트', lockEmail, password), isTrue);
+      expect(await _signUp('잠금테스트', lockEmail, password), isTrue);
 
-      expect(await ApiService.login(lockEmail, 'wrong-password'), isFalse);
+      expect(await _login(lockEmail, 'wrong-password'), isFalse);
       final wrongPasswordMessage = ApiService.lastAuthError;
-      expect(await ApiService.login('e2e-nobody-$stamp@test.com', 'wrong-password'), isFalse);
+      expect(await _login('e2e-nobody-$stamp@test.com', 'wrong-password'), isFalse);
       expect(ApiService.lastAuthError, wrongPasswordMessage, reason: '가입 여부가 드러나면 안 된다');
       expect(wrongPasswordMessage, contains('이메일 또는 비밀번호'));
 
       for (var i = 0; i < 4; i++) {
-        await ApiService.login(lockEmail, 'wrong-password');
+        await _login(lockEmail, 'wrong-password');
       }
-      expect(await ApiService.login(lockEmail, password), isFalse, reason: '실패가 쌓이면 맞는 비밀번호도 잠시 막힌다');
+      expect(await _login(lockEmail, password), isFalse, reason: '실패가 쌓이면 맞는 비밀번호도 잠시 막힌다');
       expect(ApiService.lastAuthError, contains('너무 많아요'));
     });
 
@@ -578,7 +611,7 @@ void main() {
       // 비밀번호를 바꾸면 이전 토큰은 모두 폐기되고, 이 기기는 응답으로 받은 새 토큰으로 계속 쓴다
       expect(UserSession.instance.refreshToken, isNot(tokenBefore));
       expect((await ApiService.fetchMe())['email'], guestEmail);
-      expect(await ApiService.login(guestEmail, 'password456'), isTrue);
+      expect(await _login(guestEmail, 'password456'), isTrue);
     });
   });
 }
