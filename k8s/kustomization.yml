@@ -27,3 +27,4 @@ configMapGenerator:
       - OAUTH_KAKAO_REDIRECT_URI=https://capstone.minseok.page/api/oauth/kakao/callback
       - OAUTH_NAVER_REDIRECT_URI=https://capstone.minseok.page/api/oauth/naver/callback
       - OAUTH_GOOGLE_REDIRECT_URI=https://capstone.minseok.page/api/oauth/google/callback
+      - PAYMENT_PROVIDER=toss
