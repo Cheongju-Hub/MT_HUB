@@ -97,6 +97,8 @@ void main() {
     await shot(tester, '13_review_pending');
     await tapText(tester, '리뷰 쓰기');
     await shot(tester, '14_review_sheet');
+    expect(find.textContaining('이용은 어떠셨나요'), findsOneWidget); // 어느 사장님에 대한 리뷰인지 머리에 보인다
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('청주 숲속펜션')), findsOneWidget);
     await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);
     await settle(tester);
     await tapText(tester, '리뷰 등록하기');

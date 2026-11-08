@@ -1288,7 +1288,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               children: [
                                 Text(p['title'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 3),
-                                Text(p['date'] as String, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                // 어느 사장님 예약인지 — 리뷰 대상
+                                Text(p['hostName'] == null ? p['date'] as String : '${p['hostName']} · ${p['date']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),
@@ -1296,6 +1297,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                             onPressed: () => _showReviewSheet(
                               context,
                               serviceName: p['title'] as String,
+                              hostName: p['hostName'] as String?,
                               reservationId: p['reservationId'] as String,
                             ),
                             style: ElevatedButton.styleFrom(
@@ -1404,7 +1406,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   }
 
   // ── 리뷰 작성 바텀시트 ────────────────────────
-  void _showReviewSheet(BuildContext context, {required String serviceName, required String reservationId}) {
+  void _showReviewSheet(BuildContext context, {required String serviceName, String? hostName, required String reservationId}) {
     int rating = 0;
     bool isSubmitting = false;
     final reviewCtrl = TextEditingController();
@@ -1428,9 +1430,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
               children: [
                 Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 20),
-                Text(serviceName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
+                // 누구에 대한 리뷰인지가 먼저 — 전에는 요청 제목("20명 펜션 찾아요")만 있어 어느 사장님을 평가하는지 몰랐다
+                Text(hostName ?? serviceName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                const Text('이용하신 서비스는 어떠셨나요?', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                Text(
+                  hostName == null ? '이용하신 서비스는 어떠셨나요?' : '$serviceName · 이용은 어떠셨나요?',
+                  maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 16),
                 // 별점
                 Center(
@@ -1696,7 +1703,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                     // 결제까지 끝난 예약은 여기서 바로 리뷰를 쓴다 (전에는 마이 > 리뷰 관리에서만)
                                     if (_pendingReviews.any((p) => p['reservationId'] == r['reservationId']))
                                       TextButton(
-                                        onPressed: () => _showReviewSheet(context, serviceName: r['title'] as String, reservationId: r['reservationId'] as String),
+                                        onPressed: () => _showReviewSheet(context, serviceName: r['title'] as String, hostName: r['hostName'] as String?, reservationId: r['reservationId'] as String),
                                         child: const Text('리뷰 쓰기', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
                                       ),
                                     // 제안으로 만든 예약은 채팅방이 있다 — 일정 조율로 바로 돌아간다
