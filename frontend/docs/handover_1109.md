@@ -44,3 +44,21 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 - 그냥 `flutter test`는 QA 17개가 실패하는 게 정상(Mock 필요). CI 명령을 쓰기.
 - 팀 열린 결정(변경 없음): 마감된 글의 PENDING 견적 처리, Vercel 배포는 김민석 커밋만(앱 결제용 `toss_pay.html` 배포 필요), 새 요청 알림 범위(키워드만), 자기 거래 서버 차단 없음. 상세는 `frontend_closeout_1107.md`, `backend_todo.md`.
 - 일정: 11/9–10 오프라인 테스트, ~11/14 버그픽스, 11/17 최종 발표, 11/24 전시.
+
+## 5. 11/9 진행 (같은 날 이어서, 최신 `4338d06`)
+
+서버(capstone.minseok.page)는 켜져 있었고(/api/health 401), 팀 통합 테스트 중이라 API 계층(`api_service.dart`)은 건드리지 않고 화면만 고쳤습니다. 커밋마다 CI 두 명령 통과 + `build/qa/*/errors.txt` 0건 확인.
+
+| 묶음 | 커밋 | 내용 |
+|---|---|---|
+| Q170 확인 | — | 전체 Mock 스위트 통과로 Q170 마무리 |
+| Q171–Q172 | `8ec5d10` | 여러 칸 폼 키보드 "다음" 이동(사장님 서비스·옵션, 요청 수정, 견적, 회원정보·비밀번호), 견적 요약 줄 머리 구분점 |
+| Q173–Q175 | `09e6e3a` | 큰 글씨 한글 끝 글자 떨어짐(`core/korean_text.dart` `keepWords`), 사장님 빈 화면 안내, 알림 키워드 중복 |
+| Q176–Q177 | `1b72786` | 사장님 빈 화면 안내 줄바꿈, 마이 메뉴 0 배지 숨김 |
+| Q178–Q180 | `de9cd99` | 결제 동의 문구 줄바꿈, 확인 창 흰 배경 통일(dialogTheme), 밀어서 마감 아이콘 자물쇠 |
+| Q181 | `741ca2c` | 홈 불러오기 실패 안내 말투, 탭을 옮기면 앞 탭 스낵바 닫기(액션 스낵바는 저절로 안 닫힘) |
+| Q182 | `4338d06` | 탐색 카드 찜 하트 48×48, 요청 상세 정렬 높이 44 |
+
+알아 둘 것:
+- `keepWords` 글자는 `find.textContaining`으로 못 찾습니다. QA 하네스 `tapText`는 `findTextLoose`(U+2060 무시)를 쓰고, 직접 찾을 때는 `find.textContaining(keepWords('...'))`.
+- 다음 후보: 알림 종(40)·프로필 동그라미·설정(36) 터치 영역, 에뮬레이터에서 시연 대본 1회 완주, 서버가 켜져 있으면 e2e 28개(`backend_e2e_test.dart`).
