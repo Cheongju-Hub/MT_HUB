@@ -844,7 +844,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             Expanded(
               child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
             ),
-            if (badge != null)
+            if (badge != null && badge != '0') // 0은 숨긴다 (빨간 "리뷰 작성 대기 0"이 할 일처럼 보였다)
               Container(
                 margin: const EdgeInsets.only(right: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

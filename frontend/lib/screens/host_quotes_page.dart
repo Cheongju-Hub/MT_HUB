@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart' show openMySubPage;
 import '../services/api_service.dart';
@@ -119,16 +120,16 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
   Widget _buildEmpty() {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-      children: const [
-        SizedBox(height: 100),
-        Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.light),
-        SizedBox(height: 12),
-        Center(child: Text('아직 보낸 견적이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
-        SizedBox(height: 4),
+      children: [
+        const SizedBox(height: 100),
+        const Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.light),
+        const SizedBox(height: 12),
+        const Center(child: Text('아직 보낸 견적이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
+        const SizedBox(height: 4),
         // 긴 안내는 화면 끝에 붙지 않게 좌우 여백 + 가운데 정렬 (서비스 관리 빈 화면과 같게)
         Padding(
-          padding: EdgeInsets.symmetric(horizontal: 32),
-          child: Text('요청 보드에서 요청을 열고 "이 요청에 견적 보내기"를 눌러보세요', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(keepWords('요청 보드에서 요청을 열고 "이 요청에 견적 보내기"를 눌러보세요'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
         ),
       ],
     );

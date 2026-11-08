@@ -3,6 +3,7 @@
 // 결과: build/qa/new_user/*.png, errors.txt
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/core/korean_text.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:space_hub/main.dart';
 
@@ -62,7 +63,7 @@ void main() {
     expect(await tapText(tester, '서비스 등록하고 사장님 시작하기'), isTrue);
     await settle(tester);
     await shot(tester, '05_host_empty');
-    expect(find.textContaining('견적을 보낼 수 있고'), findsOneWidget);
+    expect(find.textContaining(keepWords('견적을 보낼 수 있고')), findsOneWidget); // 안내는 단어 단위 줄바꿈(keepWords)으로 그려진다
     expect(await tapText(tester, '서비스 등록하기'), isTrue);
     await settle(tester);
     final fields = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));

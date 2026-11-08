@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart' show openMySubPage;
 import '../services/api_service.dart';
@@ -190,9 +191,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
         const Center(child: Text('등록한 서비스가 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.mid))),
         const SizedBox(height: 4),
         // 사장님 쪽 역매칭 설명 — 등록하면 손님 요청에 견적을 보내고, 바로 예약도 받는다
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 32),
-          child: Text('서비스를 등록하면 손님이 올린 요청에 견적을 보낼 수 있고, 바로 예약도 받을 수 있어요', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Text(keepWords('서비스를 등록하면 손님이 올린 요청에 견적을 보낼 수 있고, 바로 예약도 받을 수 있어요'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.5)),
         ),
         const SizedBox(height: 20),
         Center(
