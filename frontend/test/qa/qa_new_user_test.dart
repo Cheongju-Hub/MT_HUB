@@ -118,12 +118,23 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip('다음 달'));
     await settle(tester);
-    await tapText(tester, '15', contains: false, last: true);
+    await tester.tap(find.text('20').hitTestable().first); // 보이는 달의 20일 — "오늘+7일"과 겹치지 않는 날 (이용일 버그를 가려내려고)
+    await settle(tester);
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);
     await tapText(tester, '사장님들께 제안 요청하기', last: true);
     await settle(tester, const Duration(seconds: 18)); // Mock 자동 제안 3개(4·9·16초)
     await shot(tester, '01_after_bids');
+    // 상세 머리의 이용일은 고른 일정의 첫날 — 전에는 "오늘+7일"이 나왔다
+    expect(await tapText(tester, '제안 3개 비교하고 고르기'), isTrue);
+    await settle(tester);
+    await shot(tester, '01b_post_detail');
+    final schedule = tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? '').firstWhere((s) => RegExp(r'^\d{4}\.\d{2}\.\d{2} \(').hasMatch(s));
+    final start = schedule.substring(0, 10);
+    final weekLater = DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.');
+    expect(start, isNot(weekLater));
+    expect(find.textContaining('이용일 $start'), findsOneWidget);
+    await back(tester);
 
     await tab(tester, '채팅');
     await settle(tester);

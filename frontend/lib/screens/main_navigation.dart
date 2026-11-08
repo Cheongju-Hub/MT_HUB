@@ -263,7 +263,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       authorName: UserSession.instance.name,
       authorBadge: '손님',
       detail: q['detail'] ?? '',
-      deadline: DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
+      // 이용일 = 고른 일정의 첫날 (서버도 startDate로 채운다). 전에는 "오늘+7일"이라 상세 머리에 고른 날과 다른 이용일·D-day가 나왔다
+      deadline: RegExp(r'\d{4}\.\d{2}\.\d{2}').firstMatch(q['schedule'] ?? '')?.group(0)
+          ?? DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
       schedule: q['schedule'],
       tags: (q['tags'] ?? '').split(',').where((t) => t.isNotEmpty).toList(),
       bids: <BidItem>[],
