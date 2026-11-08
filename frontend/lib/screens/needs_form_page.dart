@@ -109,6 +109,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   late final Map<String, GlobalKey> _fieldKeys = {for (final f in _fields) f.key: GlobalKey()}; // 빠진 칸으로 스크롤할 때 쓴다
   final Map<String, dynamic> _v = {};
   final Map<String, TextEditingController> _tc = {};
+  // 출발지 → 도착지처럼 글 칸이 이어지면 키보드의 "다음"으로 바로 넘어간다 (전에는 키보드만 닫혔다)
+  late final Map<String, FocusNode> _fn = {for (final f in _fields) if (f.type == NeedType.text) f.key: FocusNode()};
   final _noteCtrl = TextEditingController();
   bool _showValidation = false;
   bool _submitting = false;
@@ -281,6 +283,9 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   void dispose() {
     for (final c in _tc.values) {
       c.dispose();
+    }
+    for (final n in _fn.values) {
+      n.dispose();
     }
     _noteCtrl.dispose();
     super.dispose();
@@ -548,10 +553,16 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
 
       case NeedType.text:
         final empty = _showValidation && _tc[f.key]!.text.trim().isEmpty;
+        final textKeys = _fn.keys.toList();
+        final i = textKeys.indexOf(f.key);
+        final nextKey = i + 1 < textKeys.length ? textKeys[i + 1] : null;
         return _section(
           label: f.label,
           child: TextField(
             controller: _tc[f.key],
+            focusNode: _fn[f.key],
+            textInputAction: nextKey != null ? TextInputAction.next : TextInputAction.done,
+            onSubmitted: nextKey != null ? (_) => _fn[nextKey]!.requestFocus() : null,
             onChanged: (_) {
               if (_showValidation) setState(() {});
             },

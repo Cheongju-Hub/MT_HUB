@@ -62,6 +62,20 @@ void main() {
     });
   }
 
+  // 출발지를 쓰고 키보드 "다음"을 누르면 도착지로 넘어간다 (전에는 키보드만 닫혀 다시 눌러야 했다)
+  testWidgets('흐름: 전세버스 요청서 출발지 → 도착지 다음 칸', (tester) async {
+    setUpQaView(tester, folder: 'flow_request_next');
+    await startLoggedIn(tester);
+    await openRequestForm(tester, '전세버스');
+    final fields = find.byType(TextField);
+    await tester.tap(fields.at(0));
+    await tester.enterText(fields.at(0), '충북대 정문');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await settle(tester);
+    expect(tester.widget<TextField>(fields.at(1)).focusNode!.hasFocus, isTrue);
+    writeQaReport();
+  });
+
   testWidgets('흐름: 카테고리 둘러보기', (tester) async {
     setUpQaView(tester, folder: 'flow_category');
     await startLoggedIn(tester);
