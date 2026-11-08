@@ -166,8 +166,9 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     } catch (e) {
       // 화면은 이전 데이터로 계속 동작하되, 불러오지 못했다는 사실은 알린다
       if (!mounted) return;
+      // 서버 원문("서버 오류가 발생했습니다.")은 앱 말투와 달라 쓰지 않는다.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('데이터를 불러오지 못했어요. ${ApiService.errorMessage(e, fallback: '네트워크 상태를 확인해주세요.')}'),
+        content: Text(e is ApiException ? '홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.' : '홈 정보를 불러오지 못했어요. 네트워크 상태를 확인해주세요.'),
         action: SnackBarAction(label: '다시 시도', onPressed: _fetchHomeData),
       ));
     }

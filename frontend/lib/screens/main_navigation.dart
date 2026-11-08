@@ -551,7 +551,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final isSelected = _currentIndex == index;
     return Expanded(
       child: GestureDetector(
-        onTap: () => _onTabTapped(index),
+        // 다른 탭으로 옮기면 앞 탭의 안내를 닫는다 (홈 "다시 시도"처럼 액션이 있는 스낵바는 저절로 닫히지 않아
+        // 자체 오류 안내가 있는 채팅·예약 내역 화면까지 따라왔다)
+        onTap: () {
+          if (index != _currentIndex) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          _onTabTapped(index);
+        },
         behavior: HitTestBehavior.opaque,
         child: AnimatedScale(
           scale: isSelected ? 1.05 : 1.0,

@@ -800,9 +800,11 @@ void main() {
     await http.runWithClient(() async {
       await _login(tester);
       await shot(tester, '10_home_failed');
+      expect(find.text('홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.'), findsOneWidget); // 서버 원문 대신 앱 말투
       await tab(tester, '채팅');
       await settle(tester);
       await shot(tester, '11_chat_failed');
+      expect(find.textContaining('홈 정보를'), findsNothing); // 탭을 옮기면 홈 안내는 닫힌다 (채팅은 자체 오류 안내가 있다)
       expect(find.text('채팅 목록을 불러오지 못했어요'), findsOneWidget);
       expect(find.text('다시 시도'), findsWidgets);
       await tab(tester, '마이');
