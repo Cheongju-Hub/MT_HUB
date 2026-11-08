@@ -76,6 +76,7 @@ flutter build apk --release --split-per-abi --dart-define-from-file=config/prod.
 
 ## 자주 바꾸는 자산
 
+
 - 앱·웹 아이콘: `test/tools/gen_app_icons_test.dart`를 고쳐 실행
 - 폰트: `tool/subset_fonts.sh` (앱에 필요한 글자만 남긴 폰트를 번들해요. 빠진 글자는 기기 글꼴로 보여요)
 
