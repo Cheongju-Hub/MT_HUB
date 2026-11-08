@@ -11,6 +11,8 @@ void main() {
   testWidgets('데모: 제안 거절 → 카드가 사라지고 제안 수가 줄어든다', (tester) async {
     setUpQaView(tester, folder: 'reject_mock');
     await startLoggedIn(tester);
+    // 작은 화면에서는 홈 진행 카드의 버튼이 아래에 있어 먼저 내린다
+    await tester.scrollUntilVisible(find.text('제안 2개 비교하고 고르기'), 300, scrollable: find.byType(Scrollable).first);
     expect(await tapText(tester, '제안 2개 비교하고 고르기'), isTrue);
     await settle(tester);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);

@@ -1,5 +1,6 @@
 // 안드로이드 뒤로가기 — 탭 안의 하위 화면은 탭을 벗어나지 않고 한 단계만 돌아간다 (Mock 모드 전용)
 // flutter test test/qa/qa_back_test.dart --dart-define=MOCK_MODE=true --timeout 60s
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/services/api_service.dart';
@@ -75,6 +76,7 @@ void main() {
   testWidgets('홈의 요청 상세·알림에서 뒤로가기 → 홈 (앱 종료 창이 뜨지 않는다)', (tester) async {
     setUpQaView(tester, folder: 'flow_back');
     await startLoggedIn(tester);
+    await tester.scrollUntilVisible(find.text('제안 2개 비교하고 고르기'), 300, scrollable: find.byType(Scrollable).first); // 작은 화면에서는 아래에 있다
     expect(await tapText(tester, '제안 2개 비교하고 고르기'), isTrue);
     await settle(tester);
     expect(find.text('상세 내용'), findsOneWidget);
