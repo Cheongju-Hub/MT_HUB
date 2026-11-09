@@ -266,11 +266,6 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(child: Text(room.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: (_unreadCounts[room.id] ?? 0) > 0 ? FontWeight.w900 : FontWeight.w700, color: AppColors.dark))),
-                      // 이 방의 제안 금액·상태 — 같은 요청에 사장님이 여럿이면 목록만 보고 어느 방이 얼마였는지, 수락한 방이 어디인지 알 수 있게
-                      if (room.quotePrice != null) ...[
-                        _quoteChip(room),
-                        const SizedBox(width: 6),
-                      ],
                       Text(room.time, style: TextStyle(fontSize: 11, color: (_unreadCounts[room.id] ?? 0) > 0 ? AppColors.primary : AppColors.light, fontWeight: FontWeight.w600)),
                     ],
                   ),
@@ -285,6 +280,13 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                       if (room.postTitle != null) ...[
                         const SizedBox(width: 6),
                         Expanded(child: Text(room.postTitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600))),
+                      ] else
+                        const Spacer(),
+                      // 이 방의 제안 금액·상태 — 같은 요청에 사장님이 여럿이면 목록만 보고 어느 방이 얼마였는지, 수락한 방이 어디인지 알 수 있게.
+                      // 이름 줄에 두면 큰 글씨에서 사장님 이름이 "대청호스…"로 잘려 요청 제목 줄 끝에 둔다
+                      if (room.quotePrice != null) ...[
+                        const SizedBox(width: 6),
+                        _quoteChip(room),
                       ],
                     ],
                   ),
