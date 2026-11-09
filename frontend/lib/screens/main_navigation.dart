@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -559,7 +560,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         // 다른 탭으로 옮기면 앞 탭의 안내를 닫는다 (홈 "다시 시도"처럼 액션이 있는 스낵바는 저절로 닫히지 않아
         // 자체 오류 안내가 있는 채팅·예약 내역 화면까지 따라왔다)
         onTap: () {
-          if (index != _currentIndex) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          if (index != _currentIndex) {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            HapticFeedback.selectionClick(); // 탭을 옮길 때 짧은 손맛 — 기본 앱처럼
+          }
           _onTabTapped(index);
         },
         behavior: HitTestBehavior.opaque,
