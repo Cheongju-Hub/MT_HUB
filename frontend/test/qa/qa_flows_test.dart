@@ -59,6 +59,8 @@ void main() {
       await openRequestForm(tester, cat);
       expect(find.text('사장님들께 제안 요청하기'), findsOneWidget, reason: '$cat 요청서가 열려야 한다');
       expect(find.text(cat), findsWidgets);
+      // 기본 예산은 평균 시세와 비슷하게 잡혀 있어 처음부터 "제안이 적을 수 있어요" 경고가 뜨지 않는다
+      expect(findTextLoose('제안이 적을 수 있어요'), findsNothing, reason: '$cat 기본 예산');
       await shot(tester, '01_top');
       await scrollShot(tester, '02_mid');
       await scrollShot(tester, '03_bottom', by: 1400);
@@ -123,6 +125,20 @@ void main() {
     await tapText(tester, '식당');
     await shot(tester, '01_category_restaurant');
     await scrollShot(tester, '02_category_scrolled');
+    // 기본 예산(1인 3만원)은 평균 시세(약 3.9만원)와 비슷해 경고가 없고, 1만원으로 내리면 제안이 적을 수 있다고 알린다
+    const lowBudget = '예산이 평균 시세보다 많이 낮아 제안이 적을 수 있어요';
+    expect(findTextLoose(lowBudget), findsNothing);
+    // 큰 글씨에서는 예산 칸이 아직 아래라 만들어지지 않았다 — 예산 제목이 보일 때까지 내린다
+    await tester.scrollUntilVisible(find.text('예산'), 120, scrollable: find.byType(Scrollable).first);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120), warnIfMissed: false);
+    await settle(tester);
+    final budget = find.byType(Slider).last;
+    await tester.ensureVisible(budget);
+    await settle(tester);
+    await tester.drag(budget, const Offset(-600, 0));
+    await settle(tester);
+    await shot(tester, '03_low_budget');
+    expect(findTextLoose(lowBudget), findsOneWidget);
     writeQaReport();
   });
 

@@ -344,6 +344,9 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
 
   NeedField get _budgetField => _fields.firstWhere((f) => f.key == 'budget');
 
+  /// 시세와 같은 단위의 예산(원) — 식당은 1인, 나머지는 입력한 총액 그대로
+  int get _budgetUnitWon => ((_v['budget'] as int?) ?? 0) * 10000;
+
   /// 예산 총액(만원) — 1인 기준이면 인원수를 곱한다
   int get _budgetTotalMan {
     final b = (_v['budget'] as int?) ?? 0;
@@ -766,6 +769,16 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                         Flexible(child: Text(stats.unitLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light))),
                       ],
                     ),
+                    // 예산(식당은 1인, 나머지는 총액)이 평균의 70%도 안 되면 미리 알린다 — 올리고 나서 제안이 안 와 실망하지 않게.
+                    // 여러 날·여러 객실이면 총액이 평균보다 커야 정상이라, 이 경우에도 낮다는 판단은 맞다
+                    // 파티룸(시간 대관)·워크숍(반나절)은 시세가 1일 기준이라 짧게 빌리는 예산과 비교하면 늘 낮게 나와 뺀다
+                    if (const {'펜션', '식당', '전세버스'}.contains(widget.category) && _budgetUnitWon > 0 && _budgetUnitWon * 10 < stats.avg * 7) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(keepWords('예산이 평균 시세보다 많이 낮아 제안이 적을 수 있어요'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.orange)),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                   ],
                   SizedBox(
