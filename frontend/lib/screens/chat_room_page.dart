@@ -465,11 +465,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.green.withAlpha(76))),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 14, color: AppColors.green),
-                  SizedBox(width: 8),
-                  Expanded(child: Text('수락하면 마이 > 예약 내역에서 결제할 수 있어요. 취소 정책을 확인해주세요.', style: TextStyle(fontSize: 11, color: AppColors.green, fontWeight: FontWeight.w600, height: 1.5))),
+                  const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.green),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(keepWords('수락하면 예약이 잡히고 요청은 마감돼요. 이어서 바로 결제할 수 있어요.'), style: const TextStyle(fontSize: 11, color: AppColors.green, fontWeight: FontWeight.w600, height: 1.5))),
                 ],
               ),
             ),

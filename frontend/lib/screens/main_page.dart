@@ -364,6 +364,21 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     final myCats = ApiService.myServiceCategories();
     final isHost = myCats.isNotEmpty;
     final hostRequests = isHost ? (kPosts.where((p) => matchesMyService(p, myCats)).toList()..sort((a, b) => (daysLeftOf(a) ?? 999).compareTo(daysLeftOf(b) ?? 999))) : <PostData>[];
+    // 손님으로 할 일(제안 도착·결제 대기)이 있으면 인사도 손님 일이니 그 카드가 먼저 — 사장님 현황은 진행 중 아래로
+    final guestBusy = tasks.any((t) => t.step == 1 || t.step == 2);
+    final hostDashboard = !isHost
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: _HostDashboard(
+              requests: hostRequests.length,
+              pending: _hostPending,
+              top: hostRequests.take(2).toList(),
+              onOpenPost: (p) => setState(() => _selectedPost = p),
+              onRequests: widget.onOpenHostRequests,
+              onReservations: widget.onOpenHostReservations,
+            ),
+          );
 
     return ColoredBox(
       color: AppColors.surface,
@@ -391,18 +406,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   const SizedBox(height: 18),
                   // 서비스를 등록한 사장님에게는 할 일을 검색창보다 먼저 — 맞는 요청 수·확정 대기와 가까운 요청 2건
                   // (전에는 손님용 검색창 아래에 숫자만 있어, 시연 2단계에서 사장님이 무엇을 할지 바로 보이지 않았다)
-                  if (isHost)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      child: _HostDashboard(
-                        requests: hostRequests.length,
-                        pending: _hostPending,
-                        top: hostRequests.take(2).toList(),
-                        onOpenPost: (p) => setState(() => _selectedPost = p),
-                        onRequests: widget.onOpenHostRequests,
-                        onReservations: widget.onOpenHostReservations,
-                      ),
-                    ),
+                  if (hostDashboard != null && !guestBusy) hostDashboard,
                   // 검색창 — 서비스명·지역으로 검색 → 탐색 > 서비스 예약 결과
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -458,6 +462,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                         ),
                       ),
                     const SizedBox(height: 14),
+                    if (hostDashboard != null && guestBusy) hostDashboard,
                   ],
                   const _Band(),
                   // ── 바로 예약할 수 있어요 — 실제 등록 서비스 → 상세 → 예약·결제 ──

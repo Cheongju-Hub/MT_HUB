@@ -98,6 +98,25 @@ void main() {
     writeQaReport();
   });
 
+  // 데모 계정은 손님이면서 사장님(서비스 2개). 인사가 "제안 N개가 도착했어요"(손님 일)인데 바로 아래가 사장님 현황이면
+  // 흐름이 어긋난다 → 손님으로 할 일이 있으면 진행 중 카드가 먼저, 사장님 현황은 그 아래
+  testWidgets('홈: 손님 할 일이 있는 사장님은 진행 중이 사장님 현황보다 먼저', (tester) async {
+    setUpQaView(tester, folder: 'home_mixed_role');
+    await startLoggedIn(tester);
+    await settle(tester);
+    expect(findTextLoose('가 도착했어요'), findsOneWidget);
+    await shot(tester, '01_home_top');
+    // 인사 → 검색창 → 진행 중 카드(제안 비교 버튼) → 사장님 현황 순서
+    // 작은 화면에서는 아래 카드가 아직 만들어지지 않았으니 사장님 현황이 보일 때까지 조금씩 내린 뒤 비교한다
+    final dashboard = find.text('사장님 현황', skipOffstage: false);
+    final taskButton = find.textContaining('비교하고 고르기', skipOffstage: false);
+    await tester.scrollUntilVisible(find.text('사장님 현황'), 50, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
+    await shot(tester, '02_dashboard_below_tasks');
+    expect(tester.getTopLeft(taskButton).dy, lessThan(tester.getTopLeft(dashboard).dy));
+    writeQaReport();
+  });
+
   testWidgets('흐름: 카테고리 둘러보기', (tester) async {
     setUpQaView(tester, folder: 'flow_category');
     await startLoggedIn(tester);
