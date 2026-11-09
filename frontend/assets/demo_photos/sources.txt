@@ -1,0 +1,19 @@
+# 시연 서비스 사진(앱 Mock 데모와 실서버 시드에 같이 씀) — 모두 Unsplash License(상업 이용 가능, 출처 표기 불필요). 파일명 = 서비스 순서(demo_catalog.dart demoServices)
+01 대청호 호수뷰 단체펜션 | photo-1693843570040-19aa826ff0fa | https://unsplash.com/photos/T3RI52OD6jU
+02 속리산 숲속 풀빌라 | photo-1449158743715-0a90ebb6d2d8 | https://unsplash.com/photos/FKJgBUDoVC0
+03 제천 의림지 황토펜션 | photo-1570793005386-840846445fed | https://unsplash.com/photos/ajqDp29Pz7M
+04 청주 한우 단체연회장 | photo-1708388066811-906f2f678a84 | https://unsplash.com/photos/ebNZJGWd4zY
+05 성안길 퓨전 비스트로 | photo-1709433421859-2ecb831b6eb3 | https://unsplash.com/photos/rqY7YWZTKDQ
+06 대전 출장 바비큐 케이터링 | photo-1708388064672-6536507fdf6e | https://unsplash.com/photos/xk3er6C7oWM
+07 충북 리무진 버스 | photo-1759882608768-168d4c3a91c2 | https://unsplash.com/photos/842wuDa7Uzk
+08 세종 45인승 관광버스 | photo-1570125909232-eb263c188f7e | https://unsplash.com/photos/T5jzpRTVF1U
+09 중형 25인승 미니버스 | photo-1557223562-6c77ef16210f | https://unsplash.com/photos/C-zgN_LEKb8
+10 괴산 MT형 워크숍 캠프 | photo-1643443458644-38d0a69dc2e0 | https://unsplash.com/photos/AnTwEmgc4Bs
+11 오송 세미나실 대관 | photo-1431540015161-0bf868a2d407 | https://unsplash.com/photos/GWe0dlVD9e0
+12 체육대회 진행 대행 | photo-1791840988464-3e0e0d683213 | https://unsplash.com/photos/fe8PzYpAlOY
+13 충대 앞 루프탑 파티룸 | photo-1758165532022-a68f291317ba | https://unsplash.com/photos/FrLPeW1urbQ
+14 복대동 프라이빗 파티룸 | photo-1760598742492-7ad941e658e5 | https://unsplash.com/photos/41j1aAy78Ok
+15 세종 대형 연회 파티홀 | photo-1712314947761-a8d718bd8c32 | https://unsplash.com/photos/iXTkKQyVqbM
+# 아래 둘은 Mock 데모 계정(demo@spacehub.local)의 자기 서비스 — 실서버 시드에는 없음
+16 청주 숲속 독채 펜션 | photo-1772454697149-4ead43f7a218 | https://unsplash.com/photos/sxbm8vYTKHA
+17 충청권 단체 전세버스 | photo-1572675339312-3e8b094a544d | https://unsplash.com/photos/kq8iWoh5-mU

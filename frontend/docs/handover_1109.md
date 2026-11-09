@@ -92,3 +92,4 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 - 서버 PG가 TOSS라 리뷰는 안 들어감(서비스 평점 없음). 리뷰까지 넣으려면 서버 `PAYMENT_PROVIDER=mock`으로 잠시 바꿔 다시 실행.
 - 리뷰를 시도하다 생긴 결제 대기 예약 1건(`demo-reviewer-1` → 대청호 호수뷰 단체펜션)이 `demo-host-1`의 받은 예약 요청에 보인다. 시연 경로(host-2)와는 무관, 필요하면 앱에서 거절.
 - 서비스 사진은 없음(회색 아이콘). 사진이 생기면 사장님 계정으로 앱에서 올리거나 시드에 추가.
+- (같은 날) 서비스 사진: Unsplash License(상업 이용 가능, 출처 표기 불필요) 사진 17장을 `frontend/assets/demo_photos/`에 두고(출처는 `sources.txt`), 실서버 시드 서비스 15곳에 `test/tools/seed_demo_photos_test.dart`로 대표 사진을 올림(사진 있는 서비스는 건너뜀). Mock 데모 서비스도 같은 사진(`asset:` 주소 → `appImageProvider`가 AssetImage로). 앱 크기 22.5→24.2MB.

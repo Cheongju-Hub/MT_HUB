@@ -77,6 +77,7 @@ class ApiService {
   static final List<ServiceItem> _mockServices = [
     ServiceItem(
       id: 'svc-1', hostId: 1, title: '청주 숲속 독채 펜션', location: '충북 청주',
+      imageUrl: 'asset:assets/demo_photos/16.jpg', images: const [ImageItem(id: 'demo-img-own-1', url: 'asset:assets/demo_photos/16.jpg')],
       price: '₩150,000~', score: '4.7', reviewCount: '3',
       tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
@@ -101,6 +102,7 @@ class ApiService {
     ),
     ServiceItem(
       id: 'svc-2', hostId: 1, title: '충청권 단체 전세버스', location: '충북 청주',
+      imageUrl: 'asset:assets/demo_photos/17.jpg', images: const [ImageItem(id: 'demo-img-own-2', url: 'asset:assets/demo_photos/17.jpg')],
       price: '₩350,000~', score: '0.0', reviewCount: '0',
       tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
@@ -409,7 +411,10 @@ class ApiService {
           ),
       ];
       final minPrice = options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+      // 실서버 시드(test/tools/seed_demo_photos_test.dart)와 같은 대표 사진 — 번호는 demoServices 순서
+      final photo = 'asset:assets/demo_photos/${n.toString().padLeft(2, '0')}.jpg';
       return ServiceItem(
+        imageUrl: photo, images: [ImageItem(id: 'demo-img-$n', url: photo)],
         id: 'demo-svc-$n', title: d.title, location: d.region, price: '₩${_formatWon(minPrice)}~',
         score: avg.toStringAsFixed(1), reviewCount: '${reviews.length}', tag: '', tagColor: style.$1, cardColor: style.$2,
         icon: style.$3, category: d.category, chips: d.highlights, hostName: d.host, hostBadge: '인증 사장님',

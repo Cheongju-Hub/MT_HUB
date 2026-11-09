@@ -15,8 +15,11 @@ String formatWon(int v) {
 }
 
 /// 사진 주소 → 이미지. Mock 모드의 사진은 data URI라 네트워크를 타지 않는다
-ImageProvider appImageProvider(String url) =>
-    url.startsWith('data:') ? MemoryImage(UriData.parse(url).contentAsBytes()) : NetworkImage(url);
+ImageProvider appImageProvider(String url) => url.startsWith('data:')
+    ? MemoryImage(UriData.parse(url).contentAsBytes())
+    : url.startsWith('asset:')
+        ? AssetImage(url.substring(6)) // Mock 데모 서비스 사진 (assets/demo_photos — 실서버 시드와 같은 사진)
+        : NetworkImage(url);
 
 /// 사진 한 장 — 불러오지 못해도 빈칸 대신 자리표시를 보여준다
 class AppImage extends StatelessWidget {
