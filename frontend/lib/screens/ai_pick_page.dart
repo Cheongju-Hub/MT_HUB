@@ -350,7 +350,11 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(color: _Ai.glassBorder, width: 1.2),
                 ),
-                child: Stack(
+                // 예시 글(최대 8줄)이 칸보다 길면 칸 위로 넘쳐 안내 문구를 덮었다(작은 폰·큰 글씨) — 칸 높이에 들어가는 줄 수만큼만
+                child: LayoutBuilder(builder: (context, box) {
+                  final line = MediaQuery.textScalerOf(context).scale(15) * 1.65;
+                  final hintLines = ((box.maxHeight - 60) / line).floor().clamp(1, 8);
+                  return Stack(
                   children: [
                     Positioned.fill(
                       child: TextField(
@@ -364,7 +368,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.text, height: 1.65),
                         decoration: InputDecoration(
                           hintText: keepWords(_exampleHint()), // 예시 글이 단어 중간에서 줄바꿈되지 않게 (입력값에는 넣지 않음)
-                          hintMaxLines: 8,
+                          hintMaxLines: hintLines,
                           hintStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.faint, height: 1.65),
                           border: InputBorder.none,
                           counterText: '',
@@ -393,7 +397,8 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.faint)),
                     ),
                   ],
-                ),
+                );
+                }),
               ),
             ),
             const SizedBox(height: 20),
