@@ -194,11 +194,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     children: [
                       Container(
                         height: 180,
-                        decoration: const BoxDecoration(
+                        // 카테고리 색 — 모든 요청이 같은 회색이라 무엇을 찾는 글인지 첫눈에 구분되지 않았다. 마감된 글은 회색으로 남겨 끝났다는 걸 보인다
+                        decoration: BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [AppColors.dark, AppColors.mid],
+                            colors: post.isOpen ? [Color.lerp(catMeta(post.cat).color, AppColors.dark, 0.25)!, catMeta(post.cat).color] : const [AppColors.dark, AppColors.mid],
                           ),
                         ),
                         child: Stack(

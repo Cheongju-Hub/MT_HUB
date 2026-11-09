@@ -1739,7 +1739,8 @@ class ApiService {
     if (isMockMode) {
       await Future.delayed(const Duration(milliseconds: 300));
       return PaymentPrepare(
-        paymentId: 'mock-pay-${DateTime.now().millisecondsSinceEpoch}',
+        // 시연 화면에 'mock-pay-…'가 보이지 않게 실제 주문번호처럼 (SH날짜-6자리)
+        paymentId: 'SH${DateTime.now().toIso8601String().substring(0, 10).replaceAll('-', '')}-${(DateTime.now().millisecondsSinceEpoch % 1000000).toString().padLeft(6, '0')}',
         amount: amount,
         orderName: 'SPACE HUB 예약',
       );
