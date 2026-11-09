@@ -174,4 +174,40 @@ void main() {
     expect(payTarget.value, isNull);
     writeQaReport();
   });
+
+  // 수락 후 채팅방으로 가도, 방 위 "제안을 수락했어요 · 결제만 남았어요" 띠의 결제하기가 결제 화면을 바로 연다
+  testWidgets('제안 수락 → 채팅방 결제 띠 → 결제 화면이 바로 열린다', (tester) async {
+    setUpQaView(tester, folder: 'core_flow_chat_pay');
+    await startLoggedIn(tester);
+    final start = DateTime.now().add(const Duration(days: 12));
+    String day(DateTime d) => '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+    final post = PostData(
+      id: 'post-chat-pay', title: '채팅에서 결제 펜션', cat: '펜션', catEmoji: '🏡', loc: '충북 청주', count: '20명', budget: '100만원',
+      bidCount: 1, authorName: UserSession.instance.name, authorBadge: '손님', detail: '바비큐 가능한 곳', deadline: day(start),
+      schedule: '${day(start)} — ${day(start)}', tags: const ['바비큐'],
+      bids: [BidItem(id: 'bc1', hostName: '청주 숲속펜션', badge: '사장님', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green)],
+    );
+    ApiService.mockPutPost(post);
+    kPosts.insert(0, post);
+
+    await tab(tester, '탐색');
+    await tapText(tester, '요청 보드');
+    await tapText(tester, '내 요청');
+    await tapText(tester, '채팅에서 결제 펜션');
+    await tapText(tester, '수락', last: true);
+    await tapText(tester, '제안 수락 ✓');
+    await settle(tester, const Duration(seconds: 2));
+    await tapText(tester, '채팅하기', last: true);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '01_chat_pay_banner');
+    expect(findTextLoose('결제만 남았어요'), findsOneWidget);
+    expect(find.text('수락함 ✓'), findsOneWidget); // 제안서 카드에도 수락한 제안이라고 보인다
+    await tapText(tester, '결제하기', contains: false);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '02_checkout_from_chat');
+    expect(find.text('카카오페이'), findsOneWidget);
+    expect(find.text('채팅에서 결제 펜션'), findsOneWidget); // 이 방의 요청 예약
+    expect(payTarget.value, isNull);
+    writeQaReport();
+  });
 }

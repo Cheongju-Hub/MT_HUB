@@ -177,6 +177,16 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
                 )),
+                // 수락·거절 뒤에도 카드가 처음과 똑같아 아직 고르는 중처럼 보였다 — 상태를 붙인다
+                if (_quoteStatus == 'ACCEPTED' || _quoteStatus == 'REJECTED')
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: _quoteStatus == 'ACCEPTED' ? AppColors.green3 : AppColors.bg, borderRadius: BorderRadius.circular(8)),
+                    child: Text(
+                      _quoteStatus == 'ACCEPTED' ? '수락함 ✓' : (widget.room.isGuest ? '거절함' : '거절됨'),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _quoteStatus == 'ACCEPTED' ? AppColors.successGreen : AppColors.light),
+                    ),
+                  ),
               ]),
               const SizedBox(height: 10),
               Text(_quotePrice!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark)),
