@@ -165,6 +165,9 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     );
   }
 
+  /// 예산의 30% 이하이거나 5배 이상 — 자릿수를 잘못 넣었을 가능성이 크다
+  bool _suspicious(int v) => _budget > 0 && (v * 10 <= _budget * 3 || v >= _budget * 5);
+
   /// 입력한 금액 풀이 — 콤마 금액, 1인당, 예산 대비
   Widget? _priceHint() {
     final v = _priceValue;
@@ -175,10 +178,28 @@ class _QuoteSheetState extends State<_QuoteSheet> {
       final diff = ((v - _budget) * 100 / _budget).round();
       parts.add(TextSpan(
         text: diff < 0 ? ' · 예산보다 ${-diff}% 낮아요' : diff == 0 ? ' · 예산에 딱 맞아요' : ' · 예산보다 $diff% 높아요',
-        style: TextStyle(fontWeight: FontWeight.w800, color: diff <= 0 ? AppColors.green : AppColors.orange),
+        style: TextStyle(fontWeight: FontWeight.w800, color: diff <= 0 && !_suspicious(v) ? AppColors.green : AppColors.orange),
       ));
     }
     final line = Text.rich(TextSpan(children: parts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600));
+    // 자릿수 실수 — 150만원 예산에 300000(0 하나 빠짐)을 넣으면 "예산보다 80% 낮아요 · 가장 싼 제안" 초록 칭찬만 보였다
+    final typo = !_suspicious(v)
+        ? null
+        : v * 10 <= _budget * 3
+            ? '예산의 ${(v * 100 / _budget).round()}%예요 · 금액의 0 개수를 다시 확인해 주세요'
+            : v >= _budget * 5
+                ? '예산의 ${(v / _budget).toStringAsFixed(0)}배예요 · 금액의 0 개수를 다시 확인해 주세요'
+                : null;
+    if (typo != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          line,
+          const SizedBox(height: 2),
+          Text(keepWords(typo), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.orange)),
+        ],
+      );
+    }
     // 경쟁 상황 — 예산보다 10% 낮아도 다른 사장님 최저보다 비쌀 수 있다(운영 서버 시연: 108만원 vs 최저 80만원인데 초록 "낮아요"만 보였다)
     final others = _otherPrices;
     if (others.isEmpty) return line;

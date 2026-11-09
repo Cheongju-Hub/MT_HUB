@@ -244,6 +244,13 @@ void main() {
       await tester.enterText(price, '1100000');
       await settle(tester);
       expect(findTextLoose('지금 최저보다 ₩100,000 낮아요'), findsOneWidget);
+      expect(findTextLoose('0 개수를 다시 확인'), findsNothing);
+      // 0을 하나 빠뜨리면(150만원 예산에 13만원) "가장 싼 제안" 칭찬 대신 자릿수를 확인하라고 한다
+      await tester.enterText(price, '130000');
+      await settle(tester);
+      await shot(tester, '06b_quote_typo');
+      expect(findTextLoose('예산의 9%예요 · 금액의 0 개수를 다시 확인해 주세요'), findsOneWidget);
+      expect(findTextLoose('가장 싼 제안이 돼요'), findsNothing);
       await back(tester);
     }
     writeQaReport();
