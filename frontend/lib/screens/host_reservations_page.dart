@@ -239,7 +239,9 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
   Widget _buildRow(String label, String value) {
     return Row(
       children: [
-        SizedBox(width: 48, child: Text(label, style: const TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600))),
+        // 고정 폭(48)이면 큰 글씨에서 "예약자"가 폭을 넘어 값과 붙었다("예약자손님") — 라벨은 필요한 만큼, 최소 48
+        ConstrainedBox(constraints: const BoxConstraints(minWidth: 48), child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w600))),
+        const SizedBox(width: 8),
         Expanded(child: Text(value, style: const TextStyle(fontSize: 12, color: AppColors.dark, fontWeight: FontWeight.w700))),
       ],
     );

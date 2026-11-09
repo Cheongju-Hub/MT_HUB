@@ -662,7 +662,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: MarkerText(mark, style: headline),
+            child: MarkerText(keepWords(mark), style: headline), // 큰 글씨에서 "예약 1/건"처럼 끊기지 않게
           ),
           TextSpan(text: keepWords(post)), // 큰 글씨에서 "도착했/어요"로 끊기지 않게
         ],

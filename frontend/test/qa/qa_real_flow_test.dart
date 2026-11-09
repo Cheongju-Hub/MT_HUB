@@ -63,7 +63,7 @@ void main() {
       await settle(tester, const Duration(milliseconds: 500)); // 로그인은 끝났고 목록은 아직
       await shot(tester, '01_loading');
       expect(find.byType(SkeletonBox), findsWidgets);
-      expect(find.textContaining('어떤 모임'), findsNothing);
+      expect(findTextLoose('어떤 모임'), findsNothing);
       expect(find.text('진행 중  0'), findsNothing);
       await settle(tester, const Duration(seconds: 6));
       await shot(tester, '02_loaded');
@@ -203,8 +203,8 @@ void main() {
       await shot(tester, '00_host_home');
       expect(find.text('사장님 현황'), findsOneWidget);
       // 인사도 사장님 할 일로 (손님용 "어떤 모임을 준비해요?"가 아니라) · 손님용 "진행 중 0 · 이용 방법"은 없다
-      expect(find.textContaining('확정할 예약 1건'), findsOneWidget);
-      expect(find.textContaining('어떤 모임'), findsNothing);
+      expect(findTextLoose('확정할 예약 1건'), findsOneWidget);
+      expect(findTextLoose('어떤 모임'), findsNothing);
       expect(find.text('조건 올리기'), findsNothing);
       // 현황판 안에서 맞는 요청을 바로 연다 → 견적 보내기
       expect(find.text('제안하기 ›'), findsOneWidget);
@@ -969,7 +969,7 @@ void main() {
       await tab(tester, '홈');
       await settle(tester);
       await shot(tester, '03_home_after_reject');
-      expect(find.textContaining('제안 1개'), findsNothing);
+      expect(findTextLoose('제안 1개'), findsNothing);
       await scrollShot(tester, '04_home_matches', by: 700);
       expect(find.text('내 요청에 맞는 곳'), findsNothing); // 거절한 사장님만 맞던 요청이라 맞춤 추천 대신 일반 목록이 나온다
       expect(qaErrors, isEmpty);
