@@ -96,7 +96,8 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 | Q240 | b4c48c3 | 채팅방 제안서 카드에 상태 표시("수락함 ✓" 초록, 거절함/거절됨 회색) — 수락 뒤에도 처음과 같아 아직 고르는 중처럼 보였다. 테스트: 채팅방 결제 띠 → 결제 화면 바로(Q222 경로 3개 모두 테스트) |
 | Q241 | e88548d | 테스트: 견적 시트에 키보드(300dp)가 올라와도 제출 버튼이 키보드 위·넘침 없음(일반·작은 폰 큰 글씨·xl 확인) |
 | Q242 | de9b2bf | 키보드 검사 `expectAboveKeyboard`(qa_harness)를 시트·창 6곳에 적용 → 실제 버그 2개: 프로필 수정 시트가 작은 폰에서 키보드가 올라오면 26px 넘침(입력칸 스크롤·버튼 고정), 비밀번호 변경의 "변경하기"가 목록 안이라 입력 중 키보드에 가림(목록 밖 아래로). 요청 수정·새 서비스·옵션 추가·예약 취소 창은 이상 없음 |
-| Q243 | (이 커밋) | 키보드 검사를 로그인·요청서·AI 픽·가입·알림 키워드로 확대(`expectAboveKeyboard`에 focus 옵션) → 고침: 이메일 로그인 시트가 작은 폰·큰 글씨에서 157px 넘침(입력칸 스크롤, 로그인 버튼·가입 안내 고정), AI 픽은 키보드가 올라오면 1.4배에서 6px 넘침(남은 높이가 모자라면 안내 문구 접기). 실서버 경로 테스트를 작은 폰·xl에서도 돌려 고침: 결제 화면 아래 안내 10px·홈 진행 중 버튼 7px 가로 넘침 |
+| Q243 | 6e22977 | 키보드 검사를 로그인·요청서·AI 픽·가입·알림 키워드로 확대(`expectAboveKeyboard`에 focus 옵션) → 고침: 이메일 로그인 시트가 작은 폰·큰 글씨에서 157px 넘침(입력칸 스크롤, 로그인 버튼·가입 안내 고정), AI 픽은 키보드가 올라오면 1.4배에서 6px 넘침(남은 높이가 모자라면 안내 문구 접기). 실서버 경로 테스트를 작은 폰·xl에서도 돌려 고침: 결제 화면 아래 안내 10px·홈 진행 중 버튼 7px 가로 넘침 |
+| Q244 | (이 커밋) | GitHub Actions 프론트 CI(PR·수동)에 "작은 폰 + 가장 큰 글씨" 단계 추가(Mock QA + 실서버 경로, QA_DEVICE=xl), 제한 시간 20→30분. 인수인계 "테스트 방법"에 xl·실서버 작은 화면 실행법 |
 
 운영 서버 e2e (11/9):
 - 28개 통과, 그중 결제 승인·리뷰 2개는 Toss 연결이라 건너뜀(실제 결제창은 앱에서 테스트 키로 확인).
@@ -110,6 +111,7 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 - 작은 폰·큰 글씨 에뮬레이터 설정: `adb shell wm size 720x1280; adb shell wm density 320; adb shell settings put system font_scale 1.3` (되돌리기: `wm size reset; wm density reset; font_scale 1.0`). 에뮬레이터는 소프트 키보드가 안 떠서 키보드 상황은 위젯 테스트(`tester.view.viewInsets`)로 확인.
 - 다음 후보: 서버가 켜져 있을 때 시드 데이터로 실서버 시연 리허설(수락·결제는 하지 말 것). 작은 폰·큰 글씨 점검은 주요 화면을 다 봤음(요청 수정 시트는 마감 전 요청이 필요해 코드로만 고침).
 - 화면을 고친 뒤에는 기본 CI 두 명령에 더해 `flutter test test/qa --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=small_large --timeout 90s`도 돌리고 `build/qa/*_small_large/errors.txt`를 확인(릴리스 APK에서는 overflow가 줄무늬 없이 잘리기만 해서 눈으로 놓치기 쉬움).
+- 11/10부터 화면 검사 두 가지 더: (1) `QA_DEVICE=xl`(360×640, 시스템 글자 2배 → 앱이 1.4배로 제한) — `flutter test test/qa --dart-define=MOCK_MODE=true --dart-define=QA_DEVICE=xl --timeout 90s`. (2) 실서버 경로 테스트도 작은 화면에서 — `flutter test test/qa/qa_real_flow_test.dart test/qa/qa_error_states_test.dart --dart-define=QA_DEVICE=small_large --timeout 60s`(xl도). 둘 다 11/10에 실제 넘침을 찾았다. 키보드에 버튼이 가리는지는 테스트 안에서 `expectAboveKeyboard(tester, "버튼 글자", "샷 이름", focus: 입력칸)`로 본다(qa_harness)
 
 운영 서버 시연 데이터 (11/9):
 - 시드 스크립트(`test/tools/seed_demo_data_test.dart`)가 `TestWidgetsFlutterBinding` 때문에 실서버에 닿지 않던 것을 고치고 실행 → 서비스 15개, 요청 8개(제안 포함) 들어감. 다시 실행해도 같은 것은 건너뜀.
