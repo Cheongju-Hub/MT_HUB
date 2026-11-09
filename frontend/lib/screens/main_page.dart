@@ -1348,8 +1348,11 @@ class _Ticket extends StatelessWidget {
                                       border: Border.all(color: AppColors.surface, width: 2),
                                     ),
                                     alignment: Alignment.center,
-                                    child: Text(hosts[i].characters.first,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                                    // 제안한 사장님의 서비스 사진이 있으면 사진으로 — 이니셜 동그라미만 줄지어 있어 실제 가게가 제안한 느낌이 약했다
+                                    child: switch (hostPhotoOf(hosts[i], cat: post.cat)) {
+                                      final url? => ClipOval(child: SizedBox.expand(child: AppImage(url))),
+                                      _ => Text(hosts[i].characters.first, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Colors.white)),
+                                    },
                                   ),
                                 ),
                             ],
