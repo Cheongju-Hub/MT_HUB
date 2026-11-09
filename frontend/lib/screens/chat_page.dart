@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
+import '../models/reverse_data.dart' show hostPhotoOf;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
@@ -239,7 +240,12 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                     color: room.color.withAlpha(31),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Icon(room.icon, color: room.color, size: 24),
+                  // 손님에게는 사장님 서비스 사진을 — 같은 가게 아이콘만 줄지어 있어 누가 누구인지 한눈에 안 보였다
+                  clipBehavior: Clip.antiAlias,
+                  child: switch (room.isGuest ? hostPhotoOf(room.hostName, cat: room.hostType) : null) {
+                    final url? => AppImage(url),
+                    _ => Icon(room.icon, color: room.color, size: 24),
+                  },
                 ),
                 if (room.isOnline)
                   Positioned(

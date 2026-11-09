@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import '../core/korean_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
-import '../models/reverse_data.dart' show openChatRoomId, payTarget;
+import '../models/reverse_data.dart' show openChatRoomId, payTarget, hostPhotoOf;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
 import '../widgets/common.dart';
+import '../widgets/confetti.dart';
 import '../widgets/quote_sheet.dart';
 
 class ChatRoomPage extends StatefulWidget {
@@ -285,7 +286,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   Container(
                     width: 38, height: 38,
                     decoration: BoxDecoration(color: widget.room.color.withAlpha(31), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(widget.room.icon, color: widget.room.color, size: 18),
+                    clipBehavior: Clip.antiAlias,
+                    child: _avatar(18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -442,7 +444,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             const SizedBox(height: 20),
             Row(
               children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(color: widget.room.color.withAlpha(31), borderRadius: BorderRadius.circular(12)), child: Icon(widget.room.icon, color: widget.room.color, size: 20)),
+                Container(width: 40, height: 40, decoration: BoxDecoration(color: widget.room.color.withAlpha(31), borderRadius: BorderRadius.circular(12)), clipBehavior: Clip.antiAlias, child: _avatar(20)),
                 const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,6 +605,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
+  /// 상대 얼굴 자리 — 손님이 보는 방이면 사장님 서비스 사진, 없으면(사장님이 보는 손님 방 등) 아이콘
+  late final String? _hostPhoto = widget.room.isGuest ? hostPhotoOf(widget.room.hostName, cat: widget.room.hostType) : null;
+  Widget _avatar(double iconSize) => _hostPhoto != null ? AppImage(_hostPhoto) : Icon(widget.room.icon, size: iconSize, color: widget.room.color);
+
   bool _quoteBusy = false; // 수락·거절을 두 번 눌러도 한 번만 처리
 
   /// 수락한 게스트는 결제·취소가 있는 예약 내역으로 바로 간다
@@ -677,7 +683,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: const Column(
+        content: const ConfettiBurst(origin: Alignment(0, -0.7), child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.check_circle_rounded, size: 56, color: AppColors.green),
@@ -686,7 +692,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             SizedBox(height: 8),
             Text('결제하면 예약이 마무리돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
           ],
-        ),
+        )),
         actions: [
           Row(
             children: [
@@ -750,7 +756,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             Container(
               width: 32, height: 32,
               decoration: BoxDecoration(color: widget.room.color.withAlpha(31), borderRadius: BorderRadius.circular(10)),
-              child: Icon(widget.room.icon, size: 15, color: widget.room.color),
+              clipBehavior: Clip.antiAlias,
+              child: _avatar(15),
             ),
             const SizedBox(width: 8),
           ],

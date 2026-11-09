@@ -8,6 +8,7 @@ import '../widgets/post_edit_sheet.dart';
 import '../core/korean_text.dart';
 import '../widgets/quote_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/confetti.dart';
 import 'service_detail_page.dart';
 
 class PostDetailPage extends StatefulWidget {
@@ -181,7 +182,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onPopInvokedWithResult: (didPop, _) { if (!didPop && Visibility.of(context)) widget.onBack(); }, // 다른 탭에 가려져 있으면 닫지 않는다
       child: Scaffold(
       backgroundColor: AppColors.bg,
-      body: StatusBarScrim(showAfter: 140, title: post.title, onBack: widget.onBack, child: Stack( // 히어로(180)가 지나가면 상태 표시줄 뒤에 배경 + 뒤로가기 상단바
+      body: StatusBarScrim(showAfter: 160, title: post.title, onBack: widget.onBack, child: Stack( // 히어로(200)가 지나가면 상태 표시줄 뒤에 배경 + 뒤로가기 상단바
         children: [
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
@@ -193,19 +194,31 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   child: Stack(
                     children: [
                       Container(
-                        height: 180,
-                        // 카테고리 색 — 모든 요청이 같은 회색이라 무엇을 찾는 글인지 첫눈에 구분되지 않았다. 마감된 글은 회색으로 남겨 끝났다는 걸 보인다
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: post.isOpen ? [Color.lerp(catMeta(post.cat).color, AppColors.dark, 0.25)!, catMeta(post.cat).color] : const [AppColors.dark, AppColors.mid],
-                          ),
-                        ),
+                        height: 200,
+                        color: AppColors.dark,
                         child: Stack(
                           children: [
-                            Positioned(top: -30, right: -30, child: Container(width: 160, height: 160, decoration: BoxDecoration(color: Colors.white.withAlpha(13), shape: BoxShape.circle))),
-                            Positioned(bottom: -20, left: -20, child: Container(width: 100, height: 100, decoration: BoxDecoration(color: Colors.white.withAlpha(10), shape: BoxShape.circle))),
+                            // 카테고리 분위기 사진 위에 카테고리 색을 덮는다 — 색만 있던 머리가 밋밋해 "잘 만든 앱" 첫인상이 약했다.
+                            // 마감된 글은 사진을 흑백으로, 회색을 덮어 끝났다는 걸 보인다
+                            if (kCategoryPhotos[post.cat] case final photo?)
+                              Positioned.fill(
+                                child: post.isOpen
+                                    ? AppImage(photo)
+                                    : ColorFiltered(colorFilter: const ColorFilter.matrix([0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0.33, 0.33, 0.33, 0, 0, 0, 0, 0, 1, 0]), child: AppImage(photo)),
+                              ),
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: post.isOpen
+                                        ? [Color.lerp(catMeta(post.cat).color, AppColors.dark, 0.4)!.withAlpha(115), catMeta(post.cat).color.withAlpha(200)]
+                                        : [AppColors.dark.withAlpha(170), AppColors.mid.withAlpha(220)],
+                                  ),
+                                ),
+                              ),
+                            ),
                             SafeArea(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -681,12 +694,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final reviews = int.tryParse(service.reviewCount) ?? 0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
-        item: service,
-        onBack: () => Navigator.of(context).pop(),
-        onRequestQuote: () => Navigator.of(context).pop(),
-        onNavigateToChat: widget.onNavigateToChat,
-      ))),
+      onTap: () => _openBidService(bid),
       child: Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(
@@ -823,6 +831,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   /// 제안한 사장님의 서비스 — 이 요청과 같은 카테고리를 먼저 (펜션·버스를 둘 다 가진 사장님이면 펜션 요청엔 펜션)
+  void _openBidService(BidItem bid) {
+    final service = _bidService(bid);
+    if (service == null) return;
+    Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+      item: service,
+      onBack: () => Navigator.of(context).pop(),
+      onRequestQuote: () => Navigator.of(context).pop(),
+      onNavigateToChat: widget.onNavigateToChat,
+    )));
+  }
+
   ServiceItem? _bidService(BidItem bid) {
     final hosts = kServices.where((s) => bid.hostId != null ? s.hostId == bid.hostId : s.hostName == bid.hostName);
     return hosts.where((s) => s.category == _post.cat).firstOrNull ?? hosts.firstOrNull;
@@ -902,7 +921,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 // 가격 + 버튼 행
                 Row(
                   children: [
-                    Column(
+                    Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text('제안가', style: TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w600)),
@@ -920,7 +939,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           Text(_perPerson(bid)!, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w700)),
                         ],
                       ],
-                    ),
+                    )),
+                    // 어떤 곳인지 한눈에 — 사장님 서비스의 대표 사진 (글자만 있던 제안 카드가 실제 장소처럼 보인다). 누르면 서비스 상세
+                    if (_bidService(bid)?.imageUrl case final url?)
+                      GestureDetector(
+                        onTap: () => _openBidService(bid),
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          margin: const EdgeInsets.only(left: 10),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14)),
+                          child: AppImage(url),
+                        ),
+                      ),
                   ],
                 ),
                 _buildHostInfo(bid),
@@ -1082,7 +1114,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 20),
             Row(
               children: [
-                Container(width: 44, height: 44, decoration: BoxDecoration(color: bid.color.withAlpha(38), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.receipt_long_rounded, color: bid.color, size: 22)),
+                // 무엇을 수락하는지 — 사장님 서비스 사진이 있으면 그 사진(52), 없으면 제안서 아이콘
+                Container(width: 52, height: 52, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: bid.color.withAlpha(38), borderRadius: BorderRadius.circular(14)),
+                    child: switch (_bidService(bid)?.imageUrl) { final url? => AppImage(url), _ => Icon(Icons.receipt_long_rounded, color: bid.color, size: 22) }),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1207,7 +1241,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
+        content: ConfettiBurst(origin: const Alignment(0, -0.7), child: Column( // 수락은 이 앱에서 가장 큰 순간 — 색종이와 짧은 진동
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(width: 64, height: 64, decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(20)), child: const Icon(Icons.check_circle_rounded, color: AppColors.successGreen, size: 36)),
@@ -1216,7 +1250,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 8),
             Text(keepWords('결제하면 예약이 마무리돼요.\n${bid.hostName}님과 채팅으로 일정을 조율할 수도 있어요.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
           ],
-        ),
+        )),
         actions: [
           // 수락 다음 할 일은 결제 — 전에는 "마이 > 예약 내역" 길 안내만 있고 버튼은 목록·채팅뿐이었다
           SizedBox(

@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../core/korean_text.dart';
+import '../widgets/confetti.dart';
 import '../models/payment.dart';
 import '../services/api_service.dart';
 import '../services/payment_gateway.dart';
@@ -687,7 +688,8 @@ class _SuccessView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    // 결제 완료 — 체크 표시 근처에서 색종이와 짧은 진동 (수락과 함께 가장 기쁜 순간)
+    return ConfettiBurst(origin: const Alignment(0, -0.62), child: SafeArea(
       child: Column(
         children: [
           Expanded(
@@ -764,7 +766,7 @@ class _SuccessView extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _row(String label, String value, {bool last = false}) => Padding(

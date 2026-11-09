@@ -276,3 +276,21 @@ String closedLabel(PostData p) => p.isCompleted ? '완료' : p.bids.any((b) => b
 // 전에는 "가평 독채 펜션"·"단체 회식"처럼 눌러도 0건인 예시가 있었다 (test/search_keywords_test.dart가 지킨다)
 const kSearchExamples = ['대청호 펜션', '45인승 전세버스', '바비큐 펜션', '청주 파티룸', '청주 한우'];
 const kPopularKeywords = ['청주', '바비큐', '대청호', '45인승', '빔프로젝터', '루프탑', '파티룸'];
+
+/// 사장님의 대표 사진 — 그 사장님 서비스 중 [cat]과 같은 카테고리 사진이 먼저, 없으면 아무 서비스 사진, 사진이 없으면 null.
+/// 채팅 목록·채팅방 머리·제안 카드에서 아이콘 대신 실제 장소 사진을 보여 줄 때 쓴다
+String? hostPhotoOf(String hostName, {int? hostId, String? cat}) {
+  final withPhoto = kServices.where((s) => s.imageUrl != null && (hostId != null ? s.hostId == hostId : s.hostName == hostName)).toList();
+  if (withPhoto.isEmpty) return null;
+  return (cat == null ? null : withPhoto.where((s) => s.category == cat).firstOrNull?.imageUrl) ?? withPhoto.first.imageUrl;
+}
+
+/// 카테고리 분위기 사진 — 요청 상세 머리처럼 사진이 없는 요청 화면에 깐다(위에 카테고리 색을 덮어 장식임을 보인다).
+/// 시연 사진과 같은 Unsplash License 사진(assets/demo_photos/sources.txt)
+const kCategoryPhotos = {
+  '펜션': 'asset:assets/demo_photos/02.jpg',
+  '식당': 'asset:assets/demo_photos/04.jpg',
+  '전세버스': 'asset:assets/demo_photos/08.jpg',
+  '워크숍': 'asset:assets/demo_photos/10.jpg',
+  '파티룸': 'asset:assets/demo_photos/13.jpg',
+};
