@@ -124,6 +124,12 @@ void main() {
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);
     await tapText(tester, '사장님들께 제안 요청하기', last: true);
+    // 요청을 올린 순간: 누구에게 알렸는지 보여 주는 축하 창 → 좋아요
+    await settle(tester);
+    await shot(tester, '00a_request_sent');
+    expect(findTextLoose('요청이 올라갔어요!'), findsOneWidget);
+    expect(findTextLoose('사장님 '), findsWidgets);
+    await tapText(tester, '좋아요', contains: false);
     // 첫 제안(4초)이 오면 실서버처럼 위에서 "제안 도착" 배너가 내려온다 — 시연 2단계의 핵심 장면
     // (전에는 Mock 제안이 알림 목록에만 조용히 들어가 배너가 뜨지 않았다)
     await settle(tester, const Duration(seconds: 5));

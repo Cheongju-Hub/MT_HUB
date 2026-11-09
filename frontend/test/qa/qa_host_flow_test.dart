@@ -57,6 +57,12 @@ void main() {
     await tester.enterText(fields.last, '바비큐장 포함이에요');
     await tapText(tester, '제출하기', last: true);
     await settle(tester, const Duration(seconds: 3));
+    // 보낸 순간: 금액과 경쟁 위치, 열린 채팅방으로 가는 길을 보여 주는 창 → 확인
+    await shot(tester, '02a_quote_sent');
+    expect(findTextLoose('견적을 보냈어요!'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.text('₩700,000')), findsOneWidget);
+    expect(find.text('채팅방 열기'), findsOneWidget);
+    await tapText(tester, '확인', contains: false, last: true);
     await shot(tester, '02_after_submit');
     expect(find.textContaining('보낸 견적 ₩700,000'), findsOneWidget);
     expect(find.text('이 요청에 견적 보내기'), findsNothing);

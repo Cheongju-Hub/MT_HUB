@@ -1071,7 +1071,80 @@ class _PostDetailPageState extends State<PostDetailPage> {
   // ── 호스트: 이 요청에 견적 제출 바텀시트 ─────────────────────
   Future<void> _showSubmitQuoteSheet() async {
     final saved = await showQuoteSheet(context, postId: widget.post.id);
-    if (saved) await _afterQuoteSaved('견적을 제출했어요! 채팅방에서 대화를 이어가세요');
+    if (!saved) return;
+    try {
+      await _refreshPosts();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {});
+    _showQuoteSent();
+  }
+
+  /// 사장님이 견적을 보낸 순간 — 전에는 2초 스낵바뿐이었다(시연 2단계의 끝). 보낸 금액과 지금 경쟁 위치,
+  /// 손님에게 알림이 갔다는 것과 열린 채팅방으로 바로 가는 길을 보여 준다
+  void _showQuoteSent() {
+    final mine = _myBid(_post);
+    final others = _post.bids.where((b) => b != mine).map((b) => parseWon(b.price)).where((p) => p > 0).toList();
+    final myPrice = mine == null ? 0 : parseWon(mine.price);
+    final lowest = myPrice > 0 && (others.isEmpty || myPrice <= others.reduce((a, b) => a < b ? a : b));
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: ConfettiBurst(
+          origin: const Alignment(0, -0.8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64, height: 64,
+                decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(20)),
+                child: const Icon(Icons.send_rounded, color: AppColors.primary, size: 30),
+              ),
+              const SizedBox(height: 16),
+              const Text('견적을 보냈어요!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              if (mine != null) ...[
+                const SizedBox(height: 10),
+                Text(mine.price, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                if (lowest) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(8)),
+                    child: Text(others.isEmpty ? '첫 제안이에요' : '지금 가장 낮은 제안이에요', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 10),
+              Text(keepWords('손님에게 알림이 갔어요.\n열린 채팅방에서 일정을 맞춰 보세요.'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6)),
+            ],
+          ),
+        ),
+        actions: [
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: const Text('확인', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.mid)),
+              ),
+            ),
+            if (widget.onNavigateToChat != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    widget.onNavigateToChat?.call(_post.authorName, postId: _post.id);
+                  },
+                  style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                  child: const Text('채팅방 열기', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ]),
+        ],
+      ),
+    );
   }
 
   Future<void> _afterQuoteSaved(String message) async {

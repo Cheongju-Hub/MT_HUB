@@ -228,6 +228,9 @@ void main() {
       await tester.enterText(fields.last, '바비큐장 포함이에요');
       await tapText(tester, '제출하기', last: true);
       await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '02a_quote_sent');
+      expect(findTextLoose('견적을 보냈어요!'), findsOneWidget);
+      await tapText(tester, '확인', contains: false, last: true);
       await shot(tester, '02_submitted');
       expect(server.requests, contains('POST /quotes'));
       expect(find.textContaining('보낸 견적 ₩700,000'), findsOneWidget);
@@ -312,6 +315,9 @@ void main() {
       await settle(tester);
       await shot(tester, '01_form');
       await tapText(tester, '사장님들께 제안 요청하기', last: true);
+      await settle(tester);
+      expect(findTextLoose('요청이 올라갔어요!'), findsOneWidget);
+      await tapText(tester, '좋아요', contains: false);
       await settle(tester, const Duration(seconds: 3));
       await shot(tester, '02_created');
       expect(server.createdPost, isNotNull);

@@ -7,6 +7,8 @@ import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
 import '../widgets/common.dart';
+import '../widgets/confetti.dart';
+import '../core/korean_text.dart';
 import '../widgets/notif_banner.dart';
 import 'main_page.dart';
 import 'search_page.dart';
@@ -299,19 +301,76 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (ApiService.isMockMode) _simulateBids(post);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Row(children: [
-          Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-          SizedBox(width: 8),
-          Expanded(child: Text('요청이 올라갔어요. 사장님 제안을 기다려보세요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-        ]),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.dark,
-        duration: const Duration(seconds: 3),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ));
+      if (mounted) _showRequestSent(post);
     });
+  }
+
+  /// 요청을 올린 순간 — 전에는 3초짜리 스낵바뿐이라 이 앱의 첫 "보냈다" 순간이 그냥 지나갔다.
+  /// 색종이와 함께 누구에게 알렸는지(같은 카테고리 사장님 사진·수)와 다음에 무슨 일이 생기는지를 보여 준다
+  void _showRequestSent(PostData post) {
+    final hosts = <String, String?>{};
+    for (final s in kServices.where((s) => s.category == post.cat && !(UserSession.instance.userId != null && s.hostId == UserSession.instance.userId))) {
+      hosts.putIfAbsent(s.hostName, () => s.imageUrl);
+    }
+    final photos = hosts.values.whereType<String>().take(4).toList();
+    final meta = catMeta(post.cat);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: ConfettiBurst(
+          origin: const Alignment(0, -0.8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 64, height: 64,
+                decoration: BoxDecoration(color: meta.tint, borderRadius: BorderRadius.circular(20)),
+                child: Icon(Icons.campaign_rounded, color: meta.color, size: 34),
+              ),
+              const SizedBox(height: 16),
+              const Text('요청이 올라갔어요!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              const SizedBox(height: 8),
+              Text(
+                keepWords(hosts.isEmpty
+                    ? '${post.cat} 사장님들께 알렸어요.\n제안이 오면 바로 알려 드릴게요.'
+                    : '${post.cat} 사장님 ${hosts.length}곳에 알렸어요.\n제안이 오면 바로 알려 드릴게요.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6),
+              ),
+              // 알림을 받은 곳들 — 실제 가게 사진이 겹쳐 보이면 "누군가 보고 있다"가 실감 난다
+              if (photos.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: 36.0 + (photos.length - 1) * 26,
+                  height: 36,
+                  child: Stack(children: [
+                    for (var i = 0; i < photos.length; i++)
+                      Positioned(
+                        left: i * 26.0,
+                        child: Container(
+                          width: 36, height: 36,
+                          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.surface, width: 2.5)),
+                          child: ClipOval(child: AppImage(photos[i])),
+                        ),
+                      ),
+                  ]),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              child: const Text('좋아요', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // 🔄 Mock 모드 전용 — 실제 서버가 붙으면 호스트가 보내는 견적이 이 역할을 한다
