@@ -516,7 +516,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                   side: const BorderSide(color: AppColors.border, width: 1.5),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                 ),
-                                child: const Text('다시 요청', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
+                                child: const FittedBox(fit: BoxFit.scaleDown, child: Text('다시 요청', maxLines: 1, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid))), // 큰 글씨에서 "다시 요/청"으로 끊기지 않게
                               ),
                             ),
                             const SizedBox(width: 10),

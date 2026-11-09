@@ -739,8 +739,8 @@ class _SuccessView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Center(
-                  child: Text('예약 내역은 마이 > 예약 내역에서 언제든 볼 수 있어요', style: AppTextStyles.caption),
+                Center(
+                  child: Text(keepWords('예약 내역은 마이 > 예약 내역에서 언제든 볼 수 있어요'), textAlign: TextAlign.center, style: AppTextStyles.caption),
                 ),
               ],
             ),
