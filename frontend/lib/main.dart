@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/theme.dart';
@@ -10,6 +11,8 @@ import 'screens/main_navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 세로 고정 — 가로로 돌리면 높이가 360 남짓이라 거의 모든 화면이 넘친다(웹은 영향 없음)
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   final prefs = await SharedPreferences.getInstance();
   _hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
