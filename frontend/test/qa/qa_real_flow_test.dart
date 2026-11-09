@@ -68,7 +68,7 @@ void main() {
       await settle(tester, const Duration(seconds: 6));
       await shot(tester, '02_loaded');
       expect(find.byType(SkeletonBox), findsNothing);
-      expect(find.textContaining('가 도착했어요'), findsOneWidget);
+      expect(findTextLoose('가 도착했어요'), findsOneWidget);
     }, () => server.client);
     await _finish(tester);
   }, skip: skip);
@@ -110,7 +110,7 @@ void main() {
       // ignore: avoid_print
       print('로그인 직후 요청 ${server.requests.length}건: ${server.requests.toSet().join(', ')}');
       expect(UserSession.instance.userId, FakeBackend.guestId);
-      expect(find.textContaining('손님'), findsWidgets);
+      expect(findTextLoose('손님'), findsWidgets);
 
       await tab(tester, '탐색');
       await tapText(tester, '요청 보드');

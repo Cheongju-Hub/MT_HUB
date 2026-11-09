@@ -184,9 +184,12 @@ class _OnboardPage extends StatelessWidget {
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: gradient),
       ),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(32, 60, 32, 200),
-          child: Column(
+        // 아래 200은 점·버튼 자리. 작은 폰 + 큰 글씨에서는 글이 그 자리까지 넘쳐(18px) 위 여백을 줄이고 넘치면 스크롤한다
+        child: LayoutBuilder(builder: (context, c) => Padding(
+          padding: EdgeInsets.fromLTRB(32, c.maxHeight < 700 ? 28 : 60, 32, 200),
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
@@ -200,7 +203,8 @@ class _OnboardPage extends StatelessWidget {
               Text(keepWords(subtitle), style: TextStyle(color: Colors.white.withAlpha(204), fontSize: 16, height: 1.6, fontWeight: FontWeight.w500)),
             ],
           ),
-        ),
+          ),
+        )),
       ),
     );
   }

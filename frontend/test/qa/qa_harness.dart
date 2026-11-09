@@ -30,6 +30,7 @@ const qaSmall = QaDevice('small', Size(360, 640));
 const qaLargeText = QaDevice('large_text', Size(390, 844), textScale: 1.3);
 const qaSmallLarge = QaDevice('small_large', Size(360, 640), textScale: 1.3); // 작은 폰 + 큰 글씨 — 둘이 겹칠 때 가장 많이 깨졌다 (11/9 에뮬레이터)
 const qaWeb = QaDevice('web', Size(1280, 800)); // 노트북 웹 — 넓은 화면에서는 앱이 가운데 폰 폭으로 모인다(main.dart builder)
+const qaXl = QaDevice('xl', Size(360, 640), textScale: 2.0); // 안드로이드 14 최대 글자 크기 — 앱이 1.4배로 줄여 보여 준다(main.dart)
 
 /// 한글 글꼴·Material 아이콘을 실제처럼 불러온다 (안 하면 글자가 네모로 나온다)
 Future<void> loadQaFonts() async {
@@ -57,6 +58,7 @@ void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder
   if (_deviceOverride == 'large_text') device = qaLargeText;
   if (_deviceOverride == 'small_large') device = qaSmallLarge;
   if (_deviceOverride == 'web') device = qaWeb;
+  if (_deviceOverride == 'xl') device = qaXl;
   if (folder != null && _deviceOverride.isNotEmpty) folder = '${folder}_$_deviceOverride';
   tester.view.physicalSize = device.size * 3;
   tester.view.devicePixelRatio = 3;

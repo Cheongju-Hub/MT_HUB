@@ -658,13 +658,13 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
       TextSpan(
         style: headline,
         children: [
-          TextSpan(text: pre),
+          TextSpan(text: keepWords(pre)),
           WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
             child: MarkerText(mark, style: headline),
           ),
-          TextSpan(text: post),
+          TextSpan(text: keepWords(post)), // 큰 글씨에서 "도착했/어요"로 끊기지 않게
         ],
       ),
     );
@@ -686,7 +686,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   child: Icon(c.icon, size: 27, color: c.color),
                 ),
                 const SizedBox(height: 8),
-                Text(c.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
+                // 큰 글씨에서 "전세버/스"로 끊기지 않게 한 줄, 넘치면 살짝 줄인다
+                FittedBox(fit: BoxFit.scaleDown, child: Text(c.name, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark))),
               ],
             ),
           ),

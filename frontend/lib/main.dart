@@ -88,8 +88,12 @@ class SpaceHubApp extends StatelessWidget {
       // 웹·태블릿처럼 넓은 화면에서는 폰 화면이 가로로 늘어나 카드·버튼이 끝에서 끝까지 퍼졌다(발표 때 웹 시연).
       // 폭이 600을 넘으면 가운데 폰 폭으로 모으고, 시트·창도 그 폭 안에서 열리게 화면 크기 정보도 맞춘다. 폰은 그대로
       builder: (context, child) {
-        final mq = MediaQuery.of(context);
-        if (mq.size.width <= 600 || child == null) return child ?? const SizedBox.shrink();
+        // 글자 크기는 1.4배까지만 — 안드로이드 최대(2배)에서는 첫 화면부터 버튼이 화면 밖으로 밀렸다(QA_DEVICE=xl).
+        // 1.4배면 큰 글씨 사용자에게도 충분히 크고, 1.3배까지는 모든 흐름을 검사한다(small_large)
+        final outer = MediaQuery.of(context);
+        final mq = outer.copyWith(textScaler: outer.textScaler.clamp(maxScaleFactor: 1.4));
+        if (child == null) return const SizedBox.shrink();
+        if (mq.size.width <= 600) return MediaQuery(data: mq, child: child);
         const width = 480.0;
         return ColoredBox(
           color: const Color(0xFFE6E9F0),

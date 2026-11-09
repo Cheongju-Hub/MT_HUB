@@ -771,7 +771,9 @@ class _SuccessView extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 72, child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid))),
+            // 고정 폭(72)이면 큰 글씨에서 "결제 수/단"으로 끊겼다 — 라벨은 한 줄로 필요한 만큼, 값이 나머지
+            Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.mid)),
+            const SizedBox(width: 16),
             Expanded(
               child: Text(value,
                   textAlign: TextAlign.right,

@@ -38,6 +38,11 @@ void main() {
     }
     expect(find.bySemanticsLabel('전체보기'), findsWidgets);
     await scrollShot(tester, '01_home_scrolled', by: 900);
+    // 큰 글씨에서는 카드가 길어 한 번에 내린 거리로는 찜 버튼이 아직 아래다 — 보일 때까지 조금씩 더
+    for (var i = 0; i < 8 && find.bySemanticsLabel(RegExp(r'찜하기|찜 해제')).evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -200), warnIfMissed: false);
+      await settle(tester, const Duration(milliseconds: 300));
+    }
     expect(find.bySemanticsLabel(RegExp(r'찜하기|찜 해제')), findsWidgets);
 
     await tab(tester, '탐색');
