@@ -502,6 +502,7 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
   bool _pwVisible = false;
   bool _loading = false;
   String? _error;
+  String? _emailError; // 이메일 형식 오류는 이메일 칸 아래에 (전에는 비밀번호 칸이 빨개져 무엇을 고칠지 헷갈렸다)
 
   @override
   void dispose() {
@@ -516,7 +517,7 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
   Future<void> _login() async {
     if (_loading) return;
     if (!_emailValid) {
-      setState(() => _error = '이메일 형식을 확인해주세요');
+      setState(() => _emailError = '이메일 형식을 확인해주세요');
       return;
     }
     if (_pwCtrl.text.isEmpty) {
@@ -593,7 +594,12 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
           autofocus: true,
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: (_) => setState(() {
+            _error = null;
+            _emailError = null;
+          }),
+          status: _emailError != null ? FieldStatus.error : FieldStatus.idle,
+          helper: _emailError,
           onSubmitted: (_) => _pwFocus.requestFocus(),
         ),
         const SizedBox(height: 10),
@@ -623,6 +629,7 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
                   _emailCtrl.text = widget.demoEmail;
                   _pwCtrl.text = widget.demoPassword;
                   _error = null;
+                  _emailError = null;
                 }),
                 child: const Text('🧪 데모 계정 채우기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A6B00))),
               ),

@@ -73,6 +73,34 @@ void main() {
     await _finish(tester);
   }, skip: skip);
 
+  // 에뮬레이터에서 이메일을 잘못 넣었더니 비밀번호 칸이 빨개지고 그 아래에 "이메일 형식을 확인해주세요"가 떠서
+  // 무엇을 고칠지 헷갈렸다 → 이메일 오류는 이메일 칸 아래에
+  testWidgets('로그인: 이메일 형식 오류는 이메일 칸 아래에 보인다', (tester) async {
+    setUpQaView(tester, folder: 'real_login_error');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+      await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+      await settle(tester);
+      await skipOnboarding(tester);
+      await tapText(tester, '이메일로 로그인');
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'guest@test');
+      await tester.enterText(fields.at(1), 'password123');
+      await tapText(tester, '로그인', contains: false, last: true);
+      await settle(tester);
+      await shot(tester, '01_email_error');
+      final error = tester.getTopLeft(find.text('이메일 형식을 확인해주세요')).dy;
+      expect(error, greaterThan(tester.getTopLeft(fields.at(0)).dy));
+      expect(error, lessThan(tester.getTopLeft(fields.at(1)).dy), reason: '비밀번호 칸 위(이메일 칸 바로 아래)');
+      expect(server.requests.where((r) => r.startsWith('POST /auth')), isEmpty);
+      await tester.enterText(fields.at(0), 'guest@test.com'); // 고치면 바로 사라진다
+      await settle(tester);
+      expect(find.text('이메일 형식을 확인해주세요'), findsNothing);
+    }, () => server.client);
+    await _finish(tester);
+  }, skip: skip);
+
   testWidgets('로그인 → 제안 수락 → 채팅 → 결제 → 리뷰', (tester) async {
     setUpQaView(tester, folder: 'real_flow');
     final server = FakeBackend();
@@ -627,6 +655,41 @@ void main() {
       final tile = find.ancestor(of: find.text('맞는 새 요청'), matching: find.byType(Column)).first;
       expect(find.descendant(of: tile, matching: find.text('2')), findsOneWidget);
       await settle(tester, const Duration(seconds: 6));
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  // 서버는 이용일이 지난 요청도 RECRUITING으로 둔다 — 운영 서버에서 사장님 "맞는 요청" 맨 위에 마감 카드가
+  // "첫 제안을 보내보세요"와 함께 나오고 시연할 요청이 아래로 밀렸다
+  testWidgets('사장님: 이용일이 지난 요청은 맞는 새 요청으로 세지 않고 목록 맨 아래에 마감으로 보인다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true);
+    final past = DateTime.now().subtract(const Duration(days: 10)).toIso8601String().substring(0, 10);
+    server.createdPost = {
+      'postId': 101, 'userId': FakeBackend.guestId, 'userName': '손님', 'title': '지난달 펜션 요청', 'content': '바비큐',
+      'region': '충북 청주', 'startDate': past, 'endDate': past,
+      'headcount': 20, 'budget': 1000000, 'category': 'PENSION', 'status': 'RECRUITING', 'createdAt': DateTime.now().toIso8601String().substring(0, 19),
+    };
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      final tile = find.ancestor(of: find.text('맞는 새 요청'), matching: find.byType(Column)).first;
+      expect(find.descendant(of: tile, matching: find.text('1')), findsOneWidget); // 지난 요청은 세지 않는다
+      await tab(tester, '탐색');
+      await tapText(tester, '요청 보드');
+      await settle(tester);
+      expect(find.text('내 서비스에 맞는 요청 1건'), findsOneWidget);
+      await tapText(tester, '모아 보기'); // 맞는 요청만 — 지난 요청은 빠진다
+      await settle(tester);
+      expect(findTextLoose('지난달 펜션 요청'), findsNothing);
+      await tapText(tester, '전체 보기'); // 전체 요청
+      await settle(tester);
+      await shot(tester, '14_expired_request_last');
+      final open = tester.getTopLeft(findTextLoose('20명 펜션 찾아요').first).dy;
+      final expired = tester.getTopLeft(findTextLoose('지난달 펜션 요청').first).dy;
+      expect(expired, greaterThan(open), reason: '서버 목록에서는 먼저 왔지만 마감은 맨 아래');
+      expect(find.text('제안 없이 마감됐어요'), findsOneWidget); // 마감 카드에 "첫 제안을 보내보세요"를 권하지 않는다
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

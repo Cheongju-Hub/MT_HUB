@@ -359,7 +359,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     }
 
     final tasks = _tasks();
-    final others = kPosts.where((p) => p.isOpen && !isMyPost(p)).toList();
+    final others = kPosts.where((p) => acceptsBids(p) && !isMyPost(p)).toList();
 
     return ColoredBox(
       color: AppColors.surface,

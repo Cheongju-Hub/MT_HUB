@@ -178,7 +178,25 @@ class _QuoteSheetState extends State<_QuoteSheet> {
         style: TextStyle(fontWeight: FontWeight.w800, color: diff <= 0 ? AppColors.green : AppColors.orange),
       ));
     }
-    return Text.rich(TextSpan(children: parts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600));
+    final line = Text.rich(TextSpan(children: parts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600));
+    // 경쟁 상황 — 예산보다 10% 낮아도 다른 사장님 최저보다 비쌀 수 있다(운영 서버 시연: 108만원 vs 최저 80만원인데 초록 "낮아요"만 보였다)
+    final others = _otherPrices;
+    if (others.isEmpty) return line;
+    final low = others.reduce((a, b) => a < b ? a : b);
+    final gap = v - low;
+    final versus = gap < 0
+        ? '지금 최저보다 ₩${formatWon(-gap)} 낮아요 · 가장 싼 제안이 돼요'
+        : gap == 0
+            ? '지금 최저 제안과 같은 금액이에요'
+            : '지금 최저(₩${formatWon(low)})보다 ₩${formatWon(gap)} 높아요 · 설명에 차이를 적어 주세요';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        line,
+        const SizedBox(height: 2),
+        Text(keepWords(versus), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: gap <= 0 ? AppColors.green : AppColors.orange)),
+      ],
+    );
   }
 
   @override
@@ -214,7 +232,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               const SizedBox(height: 18),
               const Text('견적 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
               const SizedBox(height: 8),
-              TextField(controller: _price, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, onSubmitted: (_) => _descriptionFocus.requestFocus(), decoration: _deco('예: 350000', suffix: '원')),
+              TextField(controller: _price, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, onSubmitted: (_) => _descriptionFocus.requestFocus(), decoration: _deco(_budget > 0 ? '예: $_budget' : '예: 350000', suffix: '원')),
               if (hint != null) ...[
                 const SizedBox(height: 6),
                 hint,

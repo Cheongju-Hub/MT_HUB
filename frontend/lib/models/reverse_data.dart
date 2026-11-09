@@ -19,10 +19,13 @@ final myRejectedQuotePosts = <String>{};
 /// 내가(손님으로) 제안을 거절한 사장님 ID — 요청 상세의 "기다리는 동안 둘러보기"에 방금 거절한 사장님을 다시 추천하지 않게
 final myRejectedHostIds = <int>{};
 
+/// 아직 제안을 받는 요청 — 서버는 이용일이 지나도 "모집 중"으로 두므로 날짜도 본다 (카드에는 이미 "마감"으로 보인다)
+bool acceptsBids(PostData p) => p.isOpen && (daysLeftOf(p) ?? 0) >= 0;
+
 /// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것 (거절당한 글도 제외)
 bool matchesMyService(PostData p, Set<String> categories) {
   final me = UserSession.instance.userId;
-  return p.isOpen && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me) && !myRejectedQuotePosts.contains(p.id);
+  return acceptsBids(p) && !isMyPost(p) && categories.contains(p.cat) && !p.bids.any((b) => b.hostId != null && b.hostId == me) && !myRejectedQuotePosts.contains(p.id);
 }
 
 /// 지난 요청과 같은 조건으로 새 요청서를 열어 달라는 신호 — 어느 화면에서든 보내면 내비게이션이 연다

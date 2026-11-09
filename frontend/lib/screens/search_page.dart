@@ -263,7 +263,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     } else if (_sort == '이용일 임박순') {
       list.sort((a, b) => (daysLeftOf(a) ?? 9999).compareTo(daysLeftOf(b) ?? 9999));
     }
-    return list;
+    // 마감(이용일 지남 포함)은 정렬과 상관없이 맨 아래 — 날짜가 지난 요청이 "임박순" 맨 위나 사장님 목록 첫 줄에 오지 않게
+    return [...list.where(acceptsBids), ...list.where((p) => !acceptsBids(p))];
   }
 
   @override
@@ -1262,7 +1263,7 @@ class _RequestCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              _Offers(bids: bids, low: low, budget: budget, mine: mine, isHost: ApiService.myServiceCategories().contains(post.cat)),
+              _Offers(bids: bids, low: low, budget: budget, mine: mine, isHost: ApiService.myServiceCategories().contains(post.cat), closed: closed),
               // 다음 행동 — 내 요청에만. 다른 요청은 카드 자체를 눌러 둘러본다
               if (mine && !closed) ...[
                 const SizedBox(height: 12),
@@ -1310,7 +1311,8 @@ class _Offers extends StatelessWidget {
   final int budget;
   final bool mine;
   final bool isHost; // 이 카테고리 서비스가 있는 사장님 — 손님에게 할 수 없는 "제안 보내기"를 권하지 않는다
-  const _Offers({required this.bids, required this.low, required this.budget, this.mine = false, this.isHost = false});
+  final bool closed; // 이용일이 지났거나 마감 — "첫 제안을 보내보세요"를 권하지 않는다
+  const _Offers({required this.bids, required this.low, required this.budget, this.mine = false, this.isHost = false, this.closed = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1321,11 +1323,11 @@ class _Offers extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
         child: Row(
           children: [
-            mine
+            mine && !closed
                 ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light))
                 : const Icon(Icons.hourglass_empty_rounded, size: 14, color: AppColors.light),
             const SizedBox(width: 8),
-            Expanded(child: Text(mine ? '사장님들이 제안을 준비하고 있어요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
+            Expanded(child: Text(closed ? '제안 없이 마감됐어요' : mine ? '사장님들이 제안을 준비하고 있어요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid))),
           ],
         ),

@@ -235,6 +235,15 @@ void main() {
       await settle(tester);
       await shot(tester, '05_quote_sheet_lowest');
       expect(find.text('다른 사장님 제안 2개 · 지금 최저 ₩1,200,000'), findsOneWidget);
+      // 입력한 금액이 지금 최저보다 비싼지 싼지 바로 보인다 (예산보다 낮아도 최저보다 비쌀 수 있다)
+      final price = find.byType(TextField).first;
+      await tester.enterText(price, '1300000');
+      await settle(tester);
+      await shot(tester, '06_quote_above_lowest');
+      expect(findTextLoose('지금 최저(₩1,200,000)보다 ₩100,000 높아요'), findsOneWidget);
+      await tester.enterText(price, '1100000');
+      await settle(tester);
+      expect(findTextLoose('지금 최저보다 ₩100,000 낮아요'), findsOneWidget);
       await back(tester);
     }
     writeQaReport();
