@@ -1,5 +1,6 @@
 // 기능 흐름 확인 — 옵션 상세·예약 시트·호스트 옵션 폼 (Mock 모드 전용)
 // flutter test test/qa/qa_feature_test.dart --dart-define=MOCK_MODE=true --timeout 90s
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:space_hub/models/payment.dart';
@@ -54,7 +55,7 @@ void main() {
     await shot(tester, '01_reservation_paid');
     await tapText(tester, '예약 취소');
     await shot(tester, '02_refund_preview');
-    await expectAboveKeyboard(tester, '취소하기', '02b_refund_keyboard'); // 사유 입력 중에도 취소하기가 보인다
+    await expectAboveKeyboard(tester, '취소하기', '02b_refund_keyboard', focus: find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField))); // 사유를 쓰는 중에도 칸과 취소하기가 보인다
     await tapText(tester, '취소하기');
     await settle(tester, const Duration(seconds: 1));
     await shot(tester, '03_reservation_refunded');

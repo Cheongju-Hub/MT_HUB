@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -29,8 +31,12 @@ class _CancelDialog extends StatefulWidget {
   State<_CancelDialog> createState() => _CancelDialogState();
 }
 
-class _CancelDialogState extends State<_CancelDialog> {
+class _CancelDialogState extends State<_CancelDialog> with WidgetsBindingObserver {
   final _reasonCtrl = TextEditingController();
+  // 작은 폰에서 사유 칸을 누르면 키보드가 창을 줄여, 칸이 환불 안내 아래로 가려진 채 글을 쓰게 됐다 —
+  // 사유 칸에 포커스가 있는 동안 화면 크기가 바뀌면(키보드가 올라오면) 칸이 보이게 내린다
+  final _reasonFocus = FocusNode();
+  final _reasonKey = GlobalKey();
   RefundPreview? _preview;
   String? _loadError;
   String? _submitError;
@@ -40,11 +46,29 @@ class _CancelDialogState extends State<_CancelDialog> {
   void initState() {
     super.initState();
     _load();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // 키보드가 올라오는 동안 크기 변화가 여러 번 오고, 창(Dialog)도 키보드 위로 100ms 동안 움직이며 줄어든다 —
+  // 마지막 변화 뒤 창이 다 줄어든 다음에 한 번 내린다
+  Timer? _revealTimer;
+
+  @override
+  void didChangeMetrics() {
+    if (!_reasonFocus.hasFocus) return;
+    _revealTimer?.cancel();
+    _revealTimer = Timer(const Duration(milliseconds: 250), () {
+      final ctx = _reasonKey.currentContext;
+      if (mounted && ctx != null && ctx.mounted) Scrollable.ensureVisible(ctx, alignment: 1, duration: const Duration(milliseconds: 150));
+    });
   }
 
   @override
   void dispose() {
+    _revealTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _reasonCtrl.dispose();
+    _reasonFocus.dispose();
     super.dispose();
   }
 
@@ -137,6 +161,8 @@ class _CancelDialogState extends State<_CancelDialog> {
               _buildRefund(p),
               const SizedBox(height: 12),
               TextField(
+                key: _reasonKey,
+                focusNode: _reasonFocus,
                 controller: _reasonCtrl,
                 maxLines: 2,
                 decoration: InputDecoration(
