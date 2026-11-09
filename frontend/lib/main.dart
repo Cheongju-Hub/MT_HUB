@@ -98,14 +98,36 @@ class SpaceHubApp extends StatelessWidget {
         if (child == null) return const SizedBox.shrink();
         if (mq.size.width <= 600) return MediaQuery(data: mq, child: child);
         const width = 480.0;
-        return ColoredBox(
-          color: const Color(0xFFE6E9F0),
+        // 노트북·프로젝터처럼 넓고 높으면 폰 모양(둥근 모서리)으로 띄우고 왼쪽에 서비스 소개를 둔다 —
+        // 발표 화면에서 회색 빈 공간 가운데 앱만 떠 있어 미완성처럼 보였다
+        final wide = mq.size.width >= 1100;
+        final framed = mq.size.height >= 760;
+        final phoneHeight = framed ? mq.size.height - 48 : mq.size.height;
+        final phone = Container(
+          width: width,
+          height: phoneHeight,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.bg,
+            borderRadius: framed ? BorderRadius.circular(32) : null,
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 40, offset: Offset(0, 16))],
+          ),
+          child: MediaQuery(data: mq.copyWith(size: Size(width, phoneHeight)), child: child),
+        );
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFEEF1FF), Color(0xFFE6E9F0)]),
+          ),
           child: Center(
-            child: Container(
-              width: width,
-              clipBehavior: Clip.hardEdge,
-              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 24)]),
-              child: MediaQuery(data: mq.copyWith(size: Size(width, mq.size.height)), child: child),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (wide) ...[
+                  const _WebIntro(),
+                  const SizedBox(width: 72),
+                ],
+                phone,
+              ],
             ),
           ),
         );
@@ -115,6 +137,66 @@ class SpaceHubApp extends StatelessWidget {
           : _hasSeenOnboarding
               ? const LoginScreen()
               : const OnboardingScreen(),
+    );
+  }
+}
+
+/// 넓은 웹 화면 왼쪽의 서비스 소개 — 발표·전시 화면에서 앱 옆 빈자리를 채운다(앱 밖이라 눌러도 아무 일 없다)
+class _WebIntro extends StatelessWidget {
+  const _WebIntro();
+
+  static const _steps = [
+    (Icons.edit_note_rounded, '조건만 올리면', '날짜·인원·예산을 적으면 끝'),
+    (Icons.local_offer_rounded, '사장님이 먼저 제안', '여러 곳의 가격을 한 번에 비교'),
+    (Icons.verified_rounded, '골라서 수락·결제', '채팅으로 조율하고 앱에서 결제까지'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      type: MaterialType.transparency,
+      child: MediaQuery.withNoTextScaling(
+        child: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text.rich(TextSpan(children: [
+                TextSpan(text: 'SPACE ', style: TextStyle(color: AppColors.primary)),
+                TextSpan(text: 'HUB', style: TextStyle(color: AppColors.dark)),
+              ]), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+              const SizedBox(height: 28),
+              const Text('단체 모임 준비,\n이제 받아만 보세요',
+                  style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.25, letterSpacing: -1.5)),
+              const SizedBox(height: 14),
+              const Text('펜션·식당·전세버스·워크숍·파티룸\n조건을 올리면 사장님들이 먼저 가격을 보내요',
+                  style: TextStyle(fontSize: 16, color: AppColors.mid, height: 1.6, fontWeight: FontWeight.w500)),
+              const SizedBox(height: 36),
+              for (final (icon, title, sub) in _steps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(children: [
+                    Container(
+                      width: 48, height: 48,
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14),
+                          boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 12, offset: Offset(0, 4))]),
+                      child: Icon(icon, color: AppColors.primary, size: 24),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        const SizedBox(height: 2),
+                        Text(sub, style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w500)),
+                      ]),
+                    ),
+                  ]),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
