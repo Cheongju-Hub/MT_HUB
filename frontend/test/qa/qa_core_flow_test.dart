@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/models/models.dart';
+import 'package:space_hub/models/reverse_data.dart' show payTarget;
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
 
@@ -123,6 +124,42 @@ void main() {
     final reviewCard = find.ancestor(of: find.text('별점만 남겼어요'), matching: find.byType(Container)).first;
     expect(find.descendant(of: reviewCard, matching: find.text('청주 숲속펜션')), findsOneWidget);
     expect(find.descendant(of: reviewCard, matching: find.text('25명 펜션 찾아요')), findsOneWidget);
+    writeQaReport();
+  });
+
+  // 수락 다음 할 일은 결제 — "결제하러 가기"는 예약 목록이 아니라 그 예약의 결제 화면을 바로 연다
+  // (전에는 마이 > 예약 내역 목록에서 "결제하기"를 한 번 더 찾아 눌러야 했다)
+  testWidgets('제안 수락 → 결제하러 가기 → 결제 화면이 바로 열린다', (tester) async {
+    setUpQaView(tester, folder: 'core_flow_pay');
+    await startLoggedIn(tester);
+    final start = DateTime.now().add(const Duration(days: 12));
+    String day(DateTime d) => '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+    final post = PostData(
+      id: 'post-pay', title: '결제 바로 가기 펜션', cat: '펜션', catEmoji: '🏡', loc: '충북 청주', count: '20명', budget: '100만원',
+      bidCount: 1, authorName: UserSession.instance.name, authorBadge: '손님', detail: '바비큐 가능한 곳', deadline: day(start),
+      schedule: '${day(start)} — ${day(start)}', tags: const ['바비큐'],
+      bids: [BidItem(id: 'bp1', hostName: '청주 숲속펜션', badge: '사장님', price: '₩800,000', message: '가능해요', time: '방금', color: Colors.green)],
+    );
+    ApiService.mockPutPost(post);
+    kPosts.insert(0, post);
+
+    await tab(tester, '탐색');
+    await tapText(tester, '요청 보드');
+    await tapText(tester, '내 요청');
+    await tapText(tester, '결제 바로 가기 펜션');
+    await tapText(tester, '수락', last: true);
+    await tapText(tester, '제안 수락 ✓');
+    await settle(tester, const Duration(seconds: 2));
+    await tapText(tester, '결제하러 가기');
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '01_checkout_direct');
+    expect(find.text('카카오페이'), findsOneWidget); // 결제 수단이 보이는 결제 화면
+    expect(find.text('청주 숲속펜션'), findsWidgets);
+    expect(payTarget.value, isNull); // 한 번 쓰고 비운다 — 나중에 예약 내역을 열 때 결제 화면이 또 뜨지 않게
+    // 결제를 미루고 닫으면 예약 내역 목록이 남아 있다
+    await back(tester);
+    await settle(tester);
+    expect(find.text('결제 대기'), findsWidgets);
     writeQaReport();
   });
 }

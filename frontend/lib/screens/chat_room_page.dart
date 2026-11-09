@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/korean_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
-import '../models/reverse_data.dart' show openChatRoomId;
+import '../models/reverse_data.dart' show openChatRoomId, payTarget;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
@@ -299,7 +299,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           // 견적 알림 배너 — 견적 데이터 있는 방만 표시
           if (widget.room.quotePrice != null)
           GestureDetector(
-            onTap: () => _opensReservations ? widget.onOpenReservations!() : _showQuoteDetail(),
+            onTap: () {
+              if (!_opensReservations) return _showQuoteDetail();
+              payTarget.value = widget.room.postId;
+              widget.onOpenReservations!();
+            },
             child: Container(
             margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -670,7 +674,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             SizedBox(height: 16),
             Text('제안을 수락했어요! 🎉', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark)),
             SizedBox(height: 8),
-            Text('예약 내역에서 결제하면 예약이 마무리돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
+            Text('결제하면 예약이 마무리돼요.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.mid, height: 1.5)),
           ],
         ),
         actions: [
@@ -687,6 +691,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 child: ElevatedButton(
                   onPressed: () {
                     Navigator.pop(ctx);
+                    payTarget.value = widget.room.postId;
                     widget.onOpenReservations?.call();
                   },
                   child: const Text('결제하러 가기', style: TextStyle(fontWeight: FontWeight.w900)),

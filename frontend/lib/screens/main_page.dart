@@ -765,7 +765,7 @@ class _TaskCard extends StatelessWidget {
 
     // 지금 할 행동
     final (String label, IconData icon, bool primary, VoidCallback onTap) = switch (task.step) {
-      2 => ('${won(r?['price'] as int? ?? 0)} 결제하기', Icons.credit_card_rounded, true, onOpenReservations),
+      2 => ('${won(r?['price'] as int? ?? 0)} 결제하기', Icons.credit_card_rounded, true, () { payTarget.value = '${r?['reservationId']}'; onOpenReservations(); }),
       3 => ('예약 확인하기', Icons.event_available_rounded, false, onOpenReservations),
       1 => ('제안 ${task.bids}개 비교하고 고르기', Icons.compare_arrows_rounded, true, () => onOpenPost(p!)),
       _ => ('사장님들이 제안을 준비 중이에요', Icons.hourglass_top_rounded, false, () => onOpenPost(p!)),

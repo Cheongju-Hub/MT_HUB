@@ -159,6 +159,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (widget.initialSubPage != null) {
       _subPage = widget.initialSubPage;
     }
+    payTarget.addListener(_onPayTarget);
     _fetchReservations();
     _fetchReviews();
     _fetchMyPosts();
@@ -269,9 +270,30 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           }));
         _reservationsLoading = false;
       });
+      _payTargetIfReady();
     } catch (_) {
       if (mounted) setState(() { _reservationsLoading = false; _reservationsFailed = true; });
     }
+  }
+
+  // "결제하러 가기"·"결제하기"로 들어오면 목록에서 한 번 더 찾지 않게 그 예약의 결제 화면을 바로 연다.
+  // 방금 수락한 예약은 목록에 아직 없을 수 있어 신호가 오면 새로 불러온 뒤 찾는다. 결제 대기가 아니면 목록만 보여 준다
+  void _onPayTarget() {
+    if (payTarget.value != null) _fetchReservations();
+  }
+
+  void _payTargetIfReady() {
+    final key = payTarget.value;
+    if (key == null || !mounted) return;
+    final r = _reservations.where((r) => r['status'] == '결제 대기' && (r['postId']?.toString() == key || r['reservationId']?.toString() == key)).firstOrNull;
+    payTarget.value = null;
+    if (r != null) _payReservation(r);
+  }
+
+  @override
+  void dispose() {
+    payTarget.removeListener(_onPayTarget);
+    super.dispose();
   }
 
   // ── 결제하기 — 결제 화면(CheckoutPage)에서 수단 선택·결제·영수증까지 처리 ──

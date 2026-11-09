@@ -1224,6 +1224,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               onPressed: () {
                 Navigator.pop(ctx);
                 widget.onBack();
+                payTarget.value = widget.post.id;
                 openMySubPage.value = 'reservations';
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), elevation: 0),

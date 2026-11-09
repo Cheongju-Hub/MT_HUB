@@ -35,6 +35,9 @@ final requestAgain = ValueNotifier<({String category, Map<String, dynamic> prefi
 /// (reservations: 손님 예약 내역·결제, hostReservations: 사장님 받은 예약, hostBoard: 요청 보드의 내 서비스에 맞는 요청)
 final openMySubPage = ValueNotifier<String?>(null);
 
+/// 예약 내역을 열면서 이 예약(요청글 id 또는 예약 id)이 결제 대기면 결제 화면까지 바로 연다 — "결제하기"를 누르고 목록에서 한 번 더 찾지 않게
+final payTarget = ValueNotifier<String?>(null);
+
 /// 지난 요청글 → 요청서에 미리 채울 값 (인원, 예산, 지역). 맞지 않는 값은 요청서가 무시한다
 Map<String, dynamic> prefillFromPost(PostData p) {
   final people = int.tryParse(p.count.replaceAll(RegExp(r'[^\d]'), ''));

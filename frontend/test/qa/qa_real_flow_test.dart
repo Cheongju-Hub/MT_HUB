@@ -848,7 +848,7 @@ void main() {
   }, skip: skip);
 
   // 수락 다음 할 일은 결제 — 수락 완료 창에서 바로 예약 내역(결제)으로 간다
-  testWidgets('제안 수락 → 결제하러 가기 → 예약 내역', (tester) async {
+  testWidgets('제안 수락 → 결제하러 가기 → 결제 화면 (닫으면 예약 내역)', (tester) async {
     setUpQaView(tester, folder: 'real_flow');
     final server = FakeBackend();
     await http.runWithClient(() async {
@@ -865,7 +865,13 @@ void main() {
       await shot(tester, '04b_accepted_dialog');
       expect(await tapText(tester, '결제하러 가기'), isTrue);
       await settle(tester, const Duration(seconds: 2));
-      await shot(tester, '04c_to_reservations');
+      await shot(tester, '04c_checkout');
+      // 예약 목록에서 한 번 더 찾지 않게 그 예약의 결제 화면이 바로 열린다
+      expect(find.text('카카오페이'), findsOneWidget);
+      expect(find.text('20명 펜션 찾아요'), findsOneWidget);
+      await back(tester);
+      await settle(tester);
+      await shot(tester, '04d_reservations');
       expect(find.text('예약 내역'), findsWidgets);
       expect(find.text('결제 대기'), findsOneWidget); // 수락했지만 결제 전 — '확정'으로 보이면 헷갈린다
       expect(find.text('결제하기'), findsOneWidget);
