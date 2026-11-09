@@ -33,6 +33,7 @@ void main() {
     await tapText(tester, '비밀번호 변경');
     await settle(tester);
     await shot(tester, '01_change_pw');
+    await expectAboveKeyboard(tester, '변경하기', '01b_change_pw_keyboard');
     final fields = find.byType(TextField);
     expect(fields, findsNWidgets(3));
     // 키보드 "다음"으로 현재 → 새 비밀번호 칸으로 넘어간다

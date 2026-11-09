@@ -308,6 +308,7 @@ void main() {
     await tab(tester, '마이');
     if (await tapText(tester, '프로필 수정')) {
       await shot(tester, '01_edit_profile');
+      await expectAboveKeyboard(tester, '저장하기', '01b_edit_profile_keyboard');
       await back(tester);
     }
     // 설정 시트 (비밀번호 변경은 마이 메뉴로 옮겨 qa_account_flow_test에서 확인)
@@ -321,10 +322,12 @@ void main() {
     if (await tapText(tester, '내 서비스 관리')) {
       if (await tapText(tester, '새 서비스')) {
         await shot(tester, '04_new_service_form');
+        await expectAboveKeyboard(tester, '등록하기', '04b_new_service_keyboard');
         await back(tester);
       }
       if (await tapText(tester, '옵션 추가')) {
         await shot(tester, '05_new_option_form');
+        await expectAboveKeyboard(tester, '추가하기', '05b_new_option_keyboard');
         await back(tester);
       }
       await back(tester);

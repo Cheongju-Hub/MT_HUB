@@ -265,3 +265,20 @@ Future<void> back(WidgetTester tester) async {
 void writeQaReport() {
   File('${_outDir.path}/errors.txt').writeAsStringSync(qaErrors.isEmpty ? '(오류 없음)\n' : '${qaErrors.join('\n')}\n');
 }
+
+/// 키보드(300dp, 안드로이드 기본 키보드 높이 근처)가 올라와도 [label] 버튼이 키보드 위에 다 보이고 화면이 넘치지 않는지 본다.
+/// 확인 뒤 키보드를 내린다. 작은 폰에서는 화면의 절반이 키보드라 시트·창의 버튼이 가려지기 쉽다(11/9 리뷰 시트)
+Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotName) async {
+  const keyboard = 300.0;
+  final before = qaErrors.length;
+  tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+  await settle(tester);
+  await shot(tester, shotName);
+  final visibleBottom = (tester.view.physicalSize.height - keyboard * 3) / tester.view.devicePixelRatio;
+  final button = find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).last;
+  final rect = tester.getRect(button);
+  tester.view.resetViewInsets();
+  await settle(tester);
+  expect(qaErrors.skip(before).where((e) => e.contains('overflowed')), isEmpty, reason: '$shotName: 키보드가 올라오면 넘친다');
+  expect(rect.bottom, lessThanOrEqualTo(visibleBottom + 0.5), reason: '$shotName: "$label" 버튼이 키보드에 가린다');
+}

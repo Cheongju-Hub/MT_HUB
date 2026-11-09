@@ -62,11 +62,16 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
           color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 32),
+        // 작은 폰에서 키보드가 올라오면 시트가 넘쳤다(26px) — 입력칸은 스크롤, 저장 버튼은 늘 아래에 보이게.
+        // 키보드가 있을 때는 아래 여백(홈 바 자리)을 줄인다
+        padding: EdgeInsets.fromLTRB(18, 12, 18, MediaQuery.of(context).viewInsets.bottom > 0 ? 12 : 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Flexible(child: SingleChildScrollView(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
             Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 20),
             const Text('프로필 수정', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
@@ -78,6 +83,8 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
             const Text('이메일', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             const SizedBox(height: 6),
             _inputField(_emailCtrl, type: TextInputType.emailAddress, action: TextInputAction.done),
+              ],
+            ))),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -1993,51 +2000,54 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      AnimatedOpacity(
-                        opacity: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text ? 1.0 : 0.45,
-                        duration: const Duration(milliseconds: 200),
-                        child: ElevatedButton(
-                        onPressed: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text
-                            ? () async {
-                                try {
-                                  await ApiService.changePassword(
-                                    currentPassword: currentCtrl.text,
-                                    newPassword: newCtrl.text,
-                                  );
-                                } catch (e) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                      content: Text(ApiService.errorMessage(e, fallback: '비밀번호를 변경하지 못했어요')),
-                                      behavior: SnackBarBehavior.floating,
-                                      backgroundColor: AppColors.orange,
-                                      duration: const Duration(seconds: 2),
-                                    ));
-                                  }
-                                  return;
-                                }
-                                if (!context.mounted) return;
-                                setState(() => _subPage = null);
-                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                  content: Text('비밀번호가 변경됐어요! 🔐'),
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: AppColors.green,
-                                  duration: Duration(seconds: 2),
-                                ));
-                              }
-                            : null,
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                          backgroundColor: AppColors.primary,
-                          disabledBackgroundColor: AppColors.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        child: const Text('변경하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
-                      ), // ElevatedButton
-                      ), // AnimatedOpacity
                     ],
                   ),
                 ),
+              ),
+              // 변경하기는 목록 밖 아래에 — 목록 안에 있으면 키보드가 올라온 동안 버튼이 키보드에 가려 스크롤해야 보였다
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                child: AnimatedOpacity(
+                opacity: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text ? 1.0 : 0.45,
+                duration: const Duration(milliseconds: 200),
+                child: ElevatedButton(
+                onPressed: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text
+                    ? () async {
+                        try {
+                          await ApiService.changePassword(
+                            currentPassword: currentCtrl.text,
+                            newPassword: newCtrl.text,
+                          );
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(ApiService.errorMessage(e, fallback: '비밀번호를 변경하지 못했어요')),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: AppColors.orange,
+                              duration: const Duration(seconds: 2),
+                            ));
+                          }
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        setState(() => _subPage = null);
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text('비밀번호가 변경됐어요! 🔐'),
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: AppColors.green,
+                          duration: Duration(seconds: 2),
+                        ));
+                      }
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                  backgroundColor: AppColors.primary,
+                  disabledBackgroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text('변경하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+              ), // ElevatedButton
+              ), // AnimatedOpacity
               ),
             ],
           ),
