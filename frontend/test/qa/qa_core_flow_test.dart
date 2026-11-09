@@ -100,15 +100,18 @@ void main() {
     await shot(tester, '14_review_sheet');
     expect(find.textContaining(keepWords('이용은 어떠셨나요')), findsOneWidget); // 어느 사장님에 대한 리뷰인지 머리에 보인다
     expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('청주 숲속펜션')), findsOneWidget);
-    // 키보드가 화면 아래를 크게 가려도(작은 폰) 시트가 넘치지 않고, 등록 버튼까지 스크롤로 닿아야 한다
-    const keyboard = 500.0;
+    // 키보드가 화면 아래를 크게 가려도(작은 폰) 시트가 넘치지 않고, 등록 버튼은 스크롤하지 않아도 키보드 위에 다 보인다
+    // (전에는 버튼이 스크롤 안 맨 아래라 키보드 위로 윗부분만 보였다)
+    const keyboard = 300.0; // 안드로이드 기본 키보드 높이 근처(dp). 작은 폰(640)에서는 화면의 절반
     tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
     await settle(tester);
     await shot(tester, '14b_review_keyboard');
     expect(qaErrors.where((e) => e.contains('overflowed')), isEmpty);
-    await tester.ensureVisible(find.text('리뷰 등록하기'));
-    await settle(tester);
-    expect(tester.getRect(find.text('리뷰 등록하기')).bottom, lessThanOrEqualTo(tester.view.physicalSize.height / 3 - keyboard));
+    final button = find.ancestor(of: find.text('리뷰 등록하기'), matching: find.byType(ElevatedButton));
+    final dpr = tester.view.devicePixelRatio;
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo((tester.view.physicalSize.height - keyboard * 3) / dpr));
+    // 후기 입력칸도 키보드 위에 보인다 (버튼만 남고 입력칸이 사라지면 쓸 수가 없다)
+    expect(tester.getRect(find.byType(TextField).last).top, lessThan((tester.view.physicalSize.height - keyboard * 3) / dpr - 120));
     tester.view.resetViewInsets();
     await settle(tester);
     await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);

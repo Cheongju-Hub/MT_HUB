@@ -1446,9 +1446,15 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
               color: AppColors.surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
-            // 작은 폰에서 키보드가 올라오면 시트가 화면보다 길어져 등록 버튼이 가려졌다 — 넘치면 스크롤
-            child: SingleChildScrollView(child: Column(
+            // 키보드가 올라오면 아래 여백(홈 인디케이터 자리)을 줄여 입력칸이 한 줄이라도 더 보이게
+            padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).viewInsets.bottom > 0 ? 12 : 36),
+            // 작은 폰에서 키보드가 올라오면 시트가 화면보다 길어져 등록 버튼이 가려졌다 — 내용만 스크롤하고
+            // 등록 버튼은 스크롤 밖 아래에 고정 (스크롤 안에 두면 키보드 위로 버튼 윗부분만 보였다)
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              Flexible(child: SingleChildScrollView(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1513,6 +1519,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   const SizedBox(height: 10),
                   Text(reviewError!, style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700)),
                 ],
+              ],
+              ))),
                 const SizedBox(height: 16),
                 AnimatedOpacity(
                   opacity: rating > 0 ? 1.0 : 0.45,
@@ -1553,7 +1561,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   ),
                 ),
               ],
-            )),
+            ),
           ),
         ),
       ),
