@@ -360,6 +360,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
 
     final tasks = _tasks();
     final others = kPosts.where((p) => acceptsBids(p) && !isMyPost(p)).toList();
+    // 사장님(서비스 등록) — 내 서비스에 맞는 요청, 이용일이 가까운 순
+    final myCats = ApiService.myServiceCategories();
+    final isHost = myCats.isNotEmpty;
+    final hostRequests = isHost ? (kPosts.where((p) => matchesMyService(p, myCats)).toList()..sort((a, b) => (daysLeftOf(a) ?? 999).compareTo(daysLeftOf(b) ?? 999))) : <PostData>[];
 
     return ColoredBox(
       color: AppColors.surface,
@@ -383,8 +387,22 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.only(bottom: 0),
                 children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : _buildGreeting(tasks)),
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : _buildGreeting(tasks, hostRequests: isHost ? hostRequests.length : null)),
                   const SizedBox(height: 18),
+                  // 서비스를 등록한 사장님에게는 할 일을 검색창보다 먼저 — 맞는 요청 수·확정 대기와 가까운 요청 2건
+                  // (전에는 손님용 검색창 아래에 숫자만 있어, 시연 2단계에서 사장님이 무엇을 할지 바로 보이지 않았다)
+                  if (isHost)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      child: _HostDashboard(
+                        requests: hostRequests.length,
+                        pending: _hostPending,
+                        top: hostRequests.take(2).toList(),
+                        onOpenPost: (p) => setState(() => _selectedPost = p),
+                        onRequests: widget.onOpenHostRequests,
+                        onReservations: widget.onOpenHostReservations,
+                      ),
+                    ),
                   // 검색창 — 서비스명·지역으로 검색 → 탐색 > 서비스 예약 결과
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -410,17 +428,6 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                       ),
                     ),
                   ),
-                  // 서비스를 등록한 사장님에게는 할 일을 먼저 보여준다
-                  if (ApiService.myServiceCategories().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                      child: _HostDashboard(
-                        requests: kPosts.where((p) => matchesMyService(p, ApiService.myServiceCategories())).length,
-                        pending: _hostPending,
-                        onRequests: widget.onOpenHostRequests,
-                        onReservations: widget.onOpenHostReservations,
-                      ),
-                    ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
                     child: Text('무엇을 제안받을까요?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
@@ -431,6 +438,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   if (_loading) ...[
                     _sectionTitle('진행 중'),
                     const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 26), child: _TaskCardSkeleton()),
+                  ] else if (tasks.isEmpty && isHost) ...[
+                    // 사장님에게 손님용 "진행 중 0 · 이용 방법"은 할 일이 아니다 — 비워 둔다
                   ] else if (tasks.isEmpty) ...[
                     _sectionTitle('진행 중', count: 0, sub: '조건을 올리면 여기서 제안·예약·결제 상황을 볼 수 있어요'),
                     Padding(
@@ -592,21 +601,31 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     );
   }
 
-  Widget _buildGreeting(List<_Task> tasks) {
+  /// [hostRequests]: 사장님이면 내 서비스에 맞는 요청 수 (아니면 null)
+  Widget _buildGreeting(List<_Task> tasks, {int? hostRequests}) {
     const headline = TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.32, letterSpacing: -1.1);
     final name = UserSession.instance.name;
     final who = name.isEmpty ? '' : '$name님, ';
     final unpaid = tasks.where((t) => t.reserved && !t.paid).length;
     final offers = tasks.where((t) => t.step == 1).fold<int>(0, (s, t) => s + t.bids);
     final waiting = tasks.where((t) => t.step == 0).length;
+    // 사장님은 손님으로 할 일이 없으면 사장님 할 일로 인사한다 ("어떤 모임을 준비해요?"는 손님 말)
+    final hostWho = name.isEmpty ? '사장님, ' : '$name 사장님, ';
+    final hostIdle = hostRequests != null && unpaid == 0 && offers == 0 && waiting == 0;
 
-    final (String pre, String mark, String post) = unpaid > 0
-        ? ('$who\n', '결제할 예약 $unpaid건', '이 있어요')
-        : offers > 0
-            ? ('$who\n', '제안 $offers개', '가 도착했어요')
-            : waiting > 0
-                ? ('$who\n사장님들이 ', '제안을 준비', ' 중이에요')
-                : ('$who오늘은\n', '어떤 모임', '을 준비해요?');
+    final (String pre, String mark, String post) = hostIdle && _hostPending > 0
+        ? ('$hostWho\n', '확정할 예약 $_hostPending건', '이 있어요')
+        : hostIdle && hostRequests > 0
+            ? ('$hostWho\n', '맞는 요청 $hostRequests건', '이 기다려요')
+            : hostIdle
+                ? ('$hostWho\n', '새 요청', '을 기다리는 중이에요')
+                : unpaid > 0
+                    ? ('$who\n', '결제할 예약 $unpaid건', '이 있어요')
+                    : offers > 0
+                        ? ('$who\n', '제안 $offers개', '가 도착했어요')
+                        : waiting > 0
+                            ? ('$who\n사장님들이 ', '제안을 준비', ' 중이에요')
+                            : ('$who오늘은\n', '어떤 모임', '을 준비해요?');
 
     return Text.rich(
       TextSpan(
@@ -1664,9 +1683,63 @@ class _HowItWorks extends StatelessWidget {
 class _HostDashboard extends StatelessWidget {
   final int requests;
   final int pending;
+  final List<PostData> top; // 바로 제안할 수 있게 미리 보여 줄 맞는 요청 (최대 2건)
+  final ValueChanged<PostData> onOpenPost;
   final VoidCallback? onRequests;
   final VoidCallback? onReservations;
-  const _HostDashboard({required this.requests, required this.pending, this.onRequests, this.onReservations});
+  const _HostDashboard({required this.requests, required this.pending, required this.top, required this.onOpenPost, this.onRequests, this.onReservations});
+
+  // 요청 한 줄 — 무엇을(카테고리·제목), 어디서·몇 명·예산, 언제까지 + "제안하기"
+  Widget _request(PostData p) {
+    final meta = catMeta(p.cat);
+    final days = daysLeftOf(p);
+    final offered = p.bidCount > 0 ? ' · 제안 ${p.bidCount}' : '';
+    return Semantics(
+      button: true,
+      label: '${p.title} 요청에 제안하기',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onOpenPost(p),
+        child: Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: meta.tint, borderRadius: BorderRadius.circular(10)),
+                child: Icon(meta.icon, size: 18, color: meta.color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                    const SizedBox(height: 2),
+                    Text('${p.loc} · ${p.count} · ${p.budget}$offered', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (days != null)
+                    Text(days == 0 ? '오늘' : 'D-$days', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: days <= 3 ? AppColors.orange : AppColors.light)),
+                  const SizedBox(height: 2),
+                  const Text('제안하기 ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _tile(String label, int count, String unit, VoidCallback? onTap) => Expanded(
         child: GestureDetector(
@@ -1722,6 +1795,10 @@ class _HostDashboard extends StatelessWidget {
               _tile('확정 대기 예약', pending, '건', onReservations),
             ],
           ),
+          if (top.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            for (final p in top) _request(p),
+          ],
         ],
       ),
     );
