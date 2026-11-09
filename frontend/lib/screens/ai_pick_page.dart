@@ -324,6 +324,11 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
   Widget build(BuildContext context) {
     super.build(context);
     final empty = _ctrl.text.trim().isEmpty;
+    // 키보드가 올라오면 남은 높이가 절반이라 큰 글씨에서 제목·안내만으로 넘쳤다(6px) — 높이가 모자라면 안내 문구를 접는다.
+    // (Scaffold 안이라 키보드 높이는 0으로 보여, 남은 높이로 판단한다)
+    return LayoutBuilder(builder: (context, box) {
+    // 키보드 없을 때 작은 폰·1.4배는 약 540, 키보드가 올라오면 약 240 — 그 사이(글자 배율에 따라 400~480)를 기준으로
+    final typing = box.maxHeight < 200 + MediaQuery.textScalerOf(context).scale(200);
     return Container(
       decoration: _Ai.background,
       child: Padding(
@@ -333,15 +338,17 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
           children: [
             if (widget.onBack != null) ...[
               _CircleIconButton(icon: Icons.arrow_back_rounded, onTap: widget.onBack!),
-              const SizedBox(height: 22),
+              SizedBox(height: typing ? 12 : 22),
             ] else
               const SizedBox(height: 12),
             const Text('어떤 공간을 찾고\n계신가요?',
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: _Ai.text, height: 1.3, letterSpacing: -0.8)),
-            const SizedBox(height: 10),
-            const Text('지역, 날짜, 인원, 예산, 원하는 시설을\n자유롭게 적어주세요',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _Ai.sub, height: 1.45)),
-            const SizedBox(height: 18),
+            if (!typing) ...[
+              const SizedBox(height: 10),
+              const Text('지역, 날짜, 인원, 예산, 원하는 시설을\n자유롭게 적어주세요',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _Ai.sub, height: 1.45)),
+            ],
+            SizedBox(height: typing ? 12 : 18),
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -411,6 +418,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
         ),
       ),
     );
+    });
   }
 }
 

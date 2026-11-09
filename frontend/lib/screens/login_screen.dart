@@ -547,7 +547,9 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+        // 이메일 칸이 바로 포커스돼 키보드가 늘 올라온다. 작은 폰·큰 글씨에서는 시트가 키보드 위 남은 자리보다 커서 157px 넘쳤다 —
+        // 입력칸은 스크롤, 로그인 버튼·가입 안내는 늘 아래에 보이게. 키보드가 있으면 아래 여백도 줄인다
+        padding: EdgeInsets.fromLTRB(24, 12, 24, MediaQuery.of(context).viewInsets.bottom > 0 ? 8 : 28),
         child: SafeArea(
           top: false,
           child: AnimatedSize(
@@ -559,9 +561,25 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
               children: [
                 Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
                 const SizedBox(height: 22),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  child: _buildLogin(),
+                Flexible(child: SingleChildScrollView(child: _buildLogin())),
+                const SizedBox(height: 4),
+                AuthButton(
+                  label: '로그인',
+                  loading: _loading,
+                  onTap: _emailCtrl.text.isNotEmpty && _pwCtrl.text.isNotEmpty ? _login : null,
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop('signup'),
+                    child: const Text.rich(
+                      TextSpan(
+                        text: '아직 계정이 없나요?  ',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mid),
+                        children: [TextSpan(text: '회원가입', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary))],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -634,25 +652,6 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
                 child: const Text('🧪 데모 계정 채우기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF9A6B00))),
               ),
           ],
-        ),
-        const SizedBox(height: 4),
-        AuthButton(
-          label: '로그인',
-          loading: _loading,
-          onTap: _emailCtrl.text.isNotEmpty && _pwCtrl.text.isNotEmpty ? _login : null,
-        ),
-        const SizedBox(height: 10),
-        Center(
-          child: TextButton(
-            onPressed: () => Navigator.of(context).pop('signup'),
-            child: const Text.rich(
-              TextSpan(
-                text: '아직 계정이 없나요?  ',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mid),
-                children: [TextSpan(text: '회원가입', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary))],
-              ),
-            ),
-          ),
         ),
       ],
     );

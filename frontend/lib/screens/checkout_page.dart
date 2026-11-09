@@ -189,10 +189,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
           children: [
             const Icon(Icons.lock_rounded, size: 13, color: AppColors.light),
             const SizedBox(width: 4),
-            Text(
-              ApiService.isMockMode ? '테스트 모드 — 실제 결제가 이루어지지 않아요' : '결제 정보는 결제대행사를 통해 안전하게 처리돼요',
+            Flexible(child: Text( // 큰 글씨에서 한 줄을 넘쳐(10px) 두 줄로
+              keepWords(ApiService.isMockMode ? '테스트 모드 — 실제 결제가 이루어지지 않아요' : '결제 정보는 결제대행사를 통해 안전하게 처리돼요'),
+              textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light),
-            ),
+            )),
           ],
         ),
       ],

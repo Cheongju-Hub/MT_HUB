@@ -23,6 +23,7 @@ void main() {
     await skipOnboarding(tester);
     if (await tapText(tester, '이메일로 로그인')) {
       await shot(tester, '01_email_login');
+      await expectAboveKeyboard(tester, '로그인', '01b_email_login_keyboard');
       // 빈 칸으로 로그인 시도 → 안내가 나와야 한다
       await tapText(tester, '로그인', contains: false, last: true);
       await shot(tester, '02_email_login_empty_submit');
@@ -43,6 +44,7 @@ void main() {
     await shot(tester, '02_needs_form');
     await scrollShot(tester, '03_needs_form_scrolled');
     await scrollShot(tester, '04_needs_form_bottom', by: 1400);
+    await expectAboveKeyboard(tester, '사장님들께 제안 요청하기', '04b_needs_form_keyboard');
     // 아무것도 안 채우고 제출 → 무엇이 빠졌는지 알려줘야 한다
     await tapText(tester, '사장님들께 제안 요청하기');
     await shot(tester, '05_needs_form_empty_submit');
@@ -240,6 +242,7 @@ void main() {
     await tab(tester, 'AI픽');
     await typeInto(tester, '11월 20일~21일 1박, 가평에서 20명. 1인당 3~5만원, 바비큐랑 주차 되는 곳');
     await shot(tester, '01_aipick_filled');
+    await expectAboveKeyboard(tester, 'AI 매칭 시작하기', '01b_aipick_keyboard');
     await tapText(tester, 'AI 매칭 시작하기');
     await settle(tester, const Duration(seconds: 4));
     await shot(tester, '02_aipick_result');

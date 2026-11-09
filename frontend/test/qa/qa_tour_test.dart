@@ -118,6 +118,7 @@ Future<void> runTour(WidgetTester tester) async {
   await scrollToTop(tester);
   if (await tapIcon(tester, Icons.settings_outlined) && await tapText(tester, '알림 설정')) {
     await shot(tester, '21_alarm_settings');
+    await expectAboveKeyboard(tester, '추가', '21a_alarm_keyboard', focus: find.byType(TextField).first); // 키워드는 추가 즉시 저장 — 입력 중 필요한 버튼은 옆의 추가
     await tester.enterText(find.byType(TextField).first, '워크숍');
     await tapText(tester, '추가', contains: false);
     await shot(tester, '21b_alarm_keyword_added');

@@ -268,14 +268,23 @@ void writeQaReport() {
 
 /// 키보드(300dp, 안드로이드 기본 키보드 높이 근처)가 올라와도 [label] 버튼이 키보드 위에 다 보이고 화면이 넘치지 않는지 본다.
 /// 확인 뒤 키보드를 내린다. 작은 폰에서는 화면의 절반이 키보드라 시트·창의 버튼이 가려지기 쉽다(11/9 리뷰 시트)
-Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotName) async {
+/// [focus]를 주면 그 칸을 먼저 눌러 둔다 — 실제로는 칸을 눌러야 키보드가 뜨고, 목록 안의 칸이면 그 칸이 보이게 스크롤된다
+Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotName, {Finder? focus}) async {
   const keyboard = 300.0;
   final before = qaErrors.length;
+  if (focus != null) {
+    await tester.showKeyboard(focus);
+    await settle(tester);
+  }
   tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
   await settle(tester);
   await shot(tester, shotName);
   final visibleBottom = (tester.view.physicalSize.height - keyboard * 3) / tester.view.devicePixelRatio;
-  final button = find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)).last;
+  // 기본 버튼(Elevated 등)이면 버튼 전체, 직접 만든 버튼(로그인·AI 픽 등)이면 글자를 감싼 누름 영역, 그것도 없으면 글자 자체
+  final text = find.text(label, skipOffstage: false).last;
+  final styled = find.ancestor(of: text, matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
+  final tappable = find.ancestor(of: text, matching: find.byWidgetPredicate((w) => w is InkWell || w is GestureDetector));
+  final button = styled.evaluate().isNotEmpty ? styled.last : tappable.evaluate().isNotEmpty ? tappable.first : text;
   final rect = tester.getRect(button);
   tester.view.resetViewInsets();
   await settle(tester);

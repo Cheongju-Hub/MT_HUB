@@ -897,7 +897,8 @@ class _TaskCard extends StatelessWidget {
                 children: [
                   Icon(icon, size: 17, color: primary ? Colors.white : AppColors.mid),
                   const SizedBox(width: 6),
-                  Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: primary ? Colors.white : AppColors.mid)),
+                  // "₩1,200,000 결제하기"·"제안 2개 비교하고 고르기"가 큰 글씨에서 버튼 폭을 넘쳤다(7px) — 한 줄 유지하며 살짝 줄인다
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: primary ? Colors.white : AppColors.mid)))),
                 ],
               ),
             ),
