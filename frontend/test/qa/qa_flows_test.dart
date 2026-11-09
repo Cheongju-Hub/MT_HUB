@@ -97,6 +97,17 @@ void main() {
     await settle(tester);
     await shot(tester, '01_description_focused');
     expect(tester.widget<TextField>(fields.at(1)).focusNode!.hasFocus, isTrue);
+    // 키보드(300dp)가 올라와도 제출 버튼은 키보드 위에 다 보이고, 시트가 넘치지 않는다 (리뷰 시트에서 버튼이 반쯤 가렸던 것과 같은 검사)
+    const keyboard = 300.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboard * 3);
+    await settle(tester);
+    await shot(tester, '02_keyboard');
+    expect(qaErrors.where((e) => e.contains('overflowed')), isEmpty);
+    final visibleBottom = (tester.view.physicalSize.height - keyboard * 3) / tester.view.devicePixelRatio;
+    final submit = find.ancestor(of: find.text('제출하기'), matching: find.byType(ElevatedButton));
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(visibleBottom));
+    tester.view.resetViewInsets();
+    await settle(tester);
     writeQaReport();
   });
 
