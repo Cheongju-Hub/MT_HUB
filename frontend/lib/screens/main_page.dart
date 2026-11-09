@@ -848,7 +848,8 @@ class _TaskCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      // 무슨 요청인지가 카드의 핵심 — 큰 글씨에서 "경영학과 MT 30…"로 잘리지 않게 두 줄까지, 단어 단위로
+                      Text(keepWords(title), maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
                       const SizedBox(height: 2),
                       Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -874,7 +875,8 @@ class _TaskCard extends StatelessWidget {
                 children: [
                   const Text('최저 제안', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
                   const SizedBox(width: 6),
-                  Expanded(child: Text(won(low), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3))),
+                  // 큰 글씨·작은 폰에서 "₩800···"로 잘려 가장 중요한 금액이 안 보였다 — 잘리는 대신 살짝 줄여 다 보인다
+                  Expanded(child: Align(alignment: Alignment.centerLeft, child: FittedBox(fit: BoxFit.scaleDown, child: Text(won(low), maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3))))),
                   if (saved > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
