@@ -79,7 +79,7 @@ class ApiService {
       id: 'svc-1', hostId: 1, title: '청주 숲속 독채 펜션', location: '충북 청주',
       imageUrl: 'asset:assets/demo_photos/16.jpg', images: const [ImageItem(id: 'demo-img-own-1', url: 'asset:assets/demo_photos/16.jpg')],
       price: '₩150,000~', score: '4.7', reviewCount: '3',
-      tag: '인기', tagColor: AppColors.primary, cardColor: AppColors.primary3,
+      tag: '인기', tagColor: catMeta('펜션').color, cardColor: catMeta('펜션').tint,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
       hostName: '숲속스테이', hostBadge: '인증 사장님',
       description: '단체 모임에 적합한 넓은 독채 숙소입니다.',
@@ -448,15 +448,20 @@ class ApiService {
     }).toList();
   }
 
+  // 카테고리 색·아이콘은 홈 카테고리(kCategories)와 같게 — 전에는 따로 정해 홈의 초록 펜션이 서비스 화면에서는 파랑,
+  // 주황 식당이 노랑, 보라 워크숍이 주황, 분홍 파티룸이 초록이었다
   static (Color, Color, IconData) _categoryStyle(String backend) {
-    switch (backend) {
-      case 'ACCOMMODATION': case 'PENSION': return (AppColors.primary, AppColors.primary3, Icons.cabin_rounded);
-      case 'BUS': case 'CHARTER_BUS': return (AppColors.blue, AppColors.blue3, Icons.directions_bus_rounded);
-      case 'EQUIPMENT': case 'WORKSHOP': return (AppColors.orange, AppColors.orangeBg, Icons.groups_rounded);
-      case 'CATERING': case 'RESTAURANT': return (AppColors.yellow, AppColors.yellowBg, Icons.restaurant_rounded);
-      case 'ETC': case 'PARTY_ROOM': return (AppColors.green, AppColors.green3, Icons.celebration_rounded);
-      default: return (AppColors.green, AppColors.green3, Icons.category_rounded);
-    }
+    final name = switch (backend) {
+      'ACCOMMODATION' || 'PENSION' => '펜션',
+      'BUS' || 'CHARTER_BUS' => '전세버스',
+      'EQUIPMENT' || 'WORKSHOP' => '워크숍',
+      'CATERING' || 'RESTAURANT' => '식당',
+      'ETC' || 'PARTY_ROOM' => '파티룸',
+      _ => null,
+    };
+    if (name == null) return (AppColors.green, AppColors.green3, Icons.category_rounded);
+    final m = catMeta(name);
+    return (m.color, m.tint, m.icon);
   }
 
   // ── 인증 ──────────────────────────────────────
