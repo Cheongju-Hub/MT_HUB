@@ -34,6 +34,10 @@ class AppImage extends StatelessWidget {
       fit: fit,
       width: double.infinity,
       height: double.infinity,
+      // 불러오는 동안에도 빈칸(투명)이 아니라 옅은 사진 칸 — 느린 망에서 사진 자리가 사라진 것처럼 보였다
+      frameBuilder: (_, child, frame, sync) => sync || frame != null
+          ? child
+          : Container(color: AppColors.bg, alignment: Alignment.center, child: const Icon(Icons.image_outlined, size: 22, color: AppColors.border)),
       errorBuilder: (_, _, _) => Container(
         color: AppColors.bg,
         alignment: Alignment.center,
