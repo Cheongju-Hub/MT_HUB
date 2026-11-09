@@ -915,11 +915,15 @@ if (h.contains('주차')) {
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     Text(s.price, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                                    Row(children: [
-                                      const Icon(Icons.star_rounded, size: 11, color: AppColors.yellow),
-                                      const SizedBox(width: 2),
-                                      Text(s.score, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                                    ]),
+                                    // 리뷰 없는 서비스는 "★ 0.0" 대신 "신규" (다른 목록과 같게)
+                                    if ((int.tryParse(s.reviewCount) ?? 0) == 0)
+                                      const Text('신규', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary))
+                                    else
+                                      Row(children: [
+                                        const Icon(Icons.star_rounded, size: 11, color: AppColors.yellow),
+                                        const SizedBox(width: 2),
+                                        Text(s.score, style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                      ]),
                                   ],
                                 ),
                               ],

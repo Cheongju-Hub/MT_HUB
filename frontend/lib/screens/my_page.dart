@@ -1244,7 +1244,11 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(s.price, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.primary)),
-                                          Row(children: [const Icon(Icons.star_rounded, size: 12, color: AppColors.yellow), const SizedBox(width: 2), Text(s.score, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.dark))]),
+                                          // 리뷰 없는 서비스는 "★ 0.0"(나쁜 평점처럼 보임) 대신 "신규"
+                                          if ((int.tryParse(s.reviewCount) ?? 0) == 0)
+                                            const Text('신규', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary))
+                                          else
+                                            Row(children: [const Icon(Icons.star_rounded, size: 12, color: AppColors.yellow), const SizedBox(width: 2), Text(s.score, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.dark))]),
                                         ],
                                       ),
                                     ],

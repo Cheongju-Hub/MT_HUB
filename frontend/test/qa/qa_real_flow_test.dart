@@ -507,6 +507,8 @@ void main() {
       await settle(tester);
       await shot(tester, '05_wishlist');
       expect(find.text('청주 숲속 펜션'), findsOneWidget);
+      expect(find.text('0.0'), findsNothing); // 리뷰 없는 서비스는 나쁜 평점처럼 보이는 0.0 대신 신규
+      expect(find.text('신규'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await settle(tester);
 
