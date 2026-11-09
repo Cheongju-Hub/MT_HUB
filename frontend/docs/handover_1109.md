@@ -93,3 +93,5 @@ flutter test test/api_contract_test.dart test/toss_result_test.dart test/qa --da
 - 리뷰를 시도하다 생긴 결제 대기 예약 1건(`demo-reviewer-1` → 대청호 호수뷰 단체펜션)이 `demo-host-1`의 받은 예약 요청에 보인다. 시연 경로(host-2)와는 무관, 필요하면 앱에서 거절.
 - 서비스 사진은 없음(회색 아이콘). 사진이 생기면 사장님 계정으로 앱에서 올리거나 시드에 추가.
 - (같은 날) 서비스 사진: Unsplash License(상업 이용 가능, 출처 표기 불필요) 사진 17장을 `frontend/assets/demo_photos/`에 두고(출처는 `sources.txt`), 실서버 시드 서비스 15곳에 `test/tools/seed_demo_photos_test.dart`로 대표 사진을 올림(사진 있는 서비스는 건너뜀). Mock 데모 서비스도 같은 사진(`asset:` 주소 → `appImageProvider`가 AssetImage로). 앱 크기 22.5→24.2MB.
+- 운영 서버에 e2e 테스트 데이터가 시연 화면에 보인다(서비스 "e2e 펜션·파티룸·전세버스·워크숍" 각 3개, 요청 "e2e 알림 문구·e2e 거절 요청·e2e 요청 …·20명 펜션 찾아요" 등). DB 없이 앱 API로 치우는 스크립트: `flutter test test/tools/cleanup_e2e_api_test.dart --dart-define=CLEANUP=true --dart-define-from-file=config/prod.json` — e2e-guest/host-<번호>@test.com 계정 것만 대상(요청은 마감, 서비스는 삭제). 지우는 작업이라 사람이 직접 실행. 완전 삭제는 DB에서 `test/cleanup_e2e.sql`.
+- 실서버 화면 확인(11/9, 에뮬레이터 + 운영 APK): 로그인 직후 스켈레톤 → "정하늘님, 제안 2개가 도착했어요", 추천 카드 사진, 요청 상세 제안 목록 바로 이동까지 대본대로. 에뮬레이터는 새로 켜면 DNS가 잠깐 안 되니 `-dns-server 8.8.8.8` 주고 1분쯤 뒤에 확인.
