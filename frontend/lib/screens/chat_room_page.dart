@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/korean_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart' show openChatRoomId;
@@ -105,13 +106,23 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     final suggestions = widget.room.isGuest
         ? const ['안녕하세요! 제안 잘 받았어요', '주차는 몇 대까지 가능한가요?', '인원이 조금 늘 수 있는데 괜찮을까요?', '입실·퇴실 시간이 궁금해요']
         : const ['안녕하세요! 요청 보고 연락드려요', '원하시는 시간대가 있으신가요?', '추가로 필요하신 게 있으면 말씀해주세요', '견적 금액은 조정 가능해요'];
+    // 견적으로 열린 방은 대화가 없어도 제안서를 대화 첫머리에 보여 준다 — 채팅 목록 미리보기에는 견적 설명이 보이는데
+    // 방에 들어가면 "첫 메시지를 보내…"만 있어 빈 방처럼 보였다(에뮬레이터 시연 3단계에서 발견)
+    final hasQuote = _quotePrice != null;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('첫 메시지를 보내 일정을 조율해보세요', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+            if (hasQuote) ...[
+              _quoteCard(),
+              const SizedBox(height: 22),
+            ],
+            Text(
+              hasQuote && widget.room.isGuest ? '궁금한 점을 물어보고 일정을 맞춰보세요' : '첫 메시지를 보내 일정을 조율해보세요',
+              style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 14),
             Wrap(
               alignment: WrapAlignment.center,
@@ -131,6 +142,65 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 빈 방 첫머리의 제안서 카드 — 금액·인원·기간·사장님 설명, 누르면 자세히 보고 수락·거절
+  Widget _quoteCard() {
+    final facts = [widget.room.quotePeople, widget.room.quotePeriod].whereType<String>().where((s) => s.isNotEmpty && s != '-').join(' · ');
+    final description = (_quoteDescription ?? '').trim();
+    final pending = _quoteStatus == null || _quoteStatus == 'PENDING';
+    return Semantics(
+      button: true,
+      label: '${widget.room.isGuest ? '받은 제안' : '보낸 견적'} $_quotePrice, 자세히 보기',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: _showQuoteDetail,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.primary.withAlpha(51), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const Icon(Icons.receipt_long_rounded, size: 16, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Expanded(child: Text(
+                  widget.room.isGuest ? '${widget.room.hostName}님의 제안서' : '보낸 견적서',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
+                )),
+              ]),
+              const SizedBox(height: 10),
+              Text(_quotePrice!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              if (facts.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(keepWords(facts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+              ],
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(description, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.dark, height: 1.5)),
+              ],
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  widget.room.isGuest && pending ? '자세히 보고 수락하기' : '자세히 보기',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -25,4 +25,24 @@ void main() {
     expect(opened, 1);
     writeQaReport();
   });
+
+  // 견적으로 열린 방은 대화가 없어도 제안서가 대화 첫머리에 보인다 — 목록 미리보기에는 견적 설명이 있는데
+  // 방에 들어가면 "첫 메시지를 보내…"만 있어 빈 방처럼 보였다(에뮬레이터 시연 3단계)
+  testWidgets('제안으로 열린 빈 채팅방에 제안서 카드가 보이고 누르면 수락 창이 열린다', (tester) async {
+    setUpQaView(tester, folder: 'chat_quote_card');
+    await startLoggedIn(tester);
+    await tab(tester, '채팅');
+    expect(await tapText(tester, '대청호스테이'), isTrue);
+    await settle(tester);
+    await shot(tester, '01_quote_card');
+    expect(find.text('대청호스테이님의 제안서'), findsOneWidget);
+    expect(find.text('₩950,000'), findsOneWidget);
+    expect(find.text('첫 메시지를 보내 일정을 조율해보세요'), findsNothing);
+    expect(await tapText(tester, '자세히 보고 수락하기'), isTrue);
+    await settle(tester);
+    await shot(tester, '02_quote_sheet');
+    expect(find.text('받은 제안'), findsOneWidget);
+    expect(qaErrors, isEmpty);
+    writeQaReport();
+  });
 }
