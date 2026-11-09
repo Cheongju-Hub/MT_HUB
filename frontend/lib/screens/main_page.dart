@@ -142,6 +142,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     }
   }
 
+  bool _homeFailed = false; // 마지막 홈 불러오기가 실패 — 진행 중이 비어 보여도 "없음"이 아니라 "못 불러옴"
+
   Future<void> _fetchHomeData() async {
     await ApiService.loadNotiPrefs();
     try {
@@ -154,6 +156,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
       ]);
       if (!mounted) return;
       setState(() {
+        _homeFailed = false;
         kPosts
           ..clear()
           ..addAll(results[0] as List<PostData>);
@@ -171,9 +174,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     } catch (e) {
       // 화면은 이전 데이터로 계속 동작하되, 불러오지 못했다는 사실은 알린다
       if (!mounted) return;
+      setState(() => _homeFailed = true);
       // 서버 원문("서버 오류가 발생했습니다.")은 앱 말투와 달라 쓰지 않는다.
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(e is ApiException ? '홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.' : '홈 정보를 불러오지 못했어요. 네트워크 상태를 확인해주세요.'),
+        content: Text(keepWords(e is ApiException ? '홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.' : '홈 정보를 불러오지 못했어요. 네트워크 상태를 확인해주세요.')),
         action: SnackBarAction(label: '다시 시도', onPressed: _fetchHomeData),
       ));
     }
@@ -442,6 +446,24 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                   if (_loading) ...[
                     _sectionTitle('진행 중'),
                     const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 26), child: _TaskCardSkeleton()),
+                  ] else if (tasks.isEmpty && _homeFailed) ...[
+                    // 불러오기 실패를 "진행 중 0 · 첫 조건 올리기"로 보이면 이미 요청한 사람에게 요청이 사라진 것처럼 보인다
+                    _sectionTitle('진행 중'),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+                        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.wifi_off_rounded, size: 20, color: AppColors.light),
+                            const SizedBox(width: 10),
+                            const Expanded(child: Text('진행 상황을 불러오지 못했어요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid))),
+                            TextButton(onPressed: _fetchHomeData, child: const Text('다시 시도', style: TextStyle(fontWeight: FontWeight.w900))),
+                          ],
+                        ),
+                      ),
+                    ),
                   ] else if (tasks.isEmpty && isHost) ...[
                     // 사장님에게 손님용 "진행 중 0 · 이용 방법"은 할 일이 아니다 — 비워 둔다
                   ] else if (tasks.isEmpty) ...[
@@ -486,9 +508,9 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                             ),
                           )
                         else if (others.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(20, 0, 20, 28),
-                            child: Text('아직 올라온 요청이 없어요', style: TextStyle(fontSize: 13, color: AppColors.mid)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                            child: Text(_homeFailed ? '요청을 불러오지 못했어요' : '아직 올라온 요청이 없어요', style: const TextStyle(fontSize: 13, color: AppColors.mid)),
                           )
                         else
                           SizedBox(

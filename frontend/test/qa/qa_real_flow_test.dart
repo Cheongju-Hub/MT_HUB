@@ -913,11 +913,16 @@ void main() {
     await http.runWithClient(() async {
       await _login(tester);
       await shot(tester, '10_home_failed');
-      expect(find.text('홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.'), findsOneWidget); // 서버 원문 대신 앱 말투
+      expect(findTextLoose('홈 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.'), findsOneWidget); // 서버 원문 대신 앱 말투
+      // 진행 중 칸도 "0 · 첫 조건 올리기"가 아니라 못 불러왔다고 보인다 (이미 요청한 사람에게 요청이 사라진 것처럼 보이지 않게)
+      expect(find.text('진행 상황을 불러오지 못했어요'), findsOneWidget);
+      expect(find.text('첫 조건 올리고 제안 받기'), findsNothing);
+      expect(find.text('아직 올라온 요청이 없어요'), findsNothing);
+      expect(find.text('요청을 불러오지 못했어요'), findsOneWidget);
       await tab(tester, '채팅');
       await settle(tester);
       await shot(tester, '11_chat_failed');
-      expect(find.textContaining('홈 정보를'), findsNothing); // 탭을 옮기면 홈 안내는 닫힌다 (채팅은 자체 오류 안내가 있다)
+      expect(findTextLoose('홈 정보를'), findsNothing); // 탭을 옮기면 홈 안내는 닫힌다 (채팅은 자체 오류 안내가 있다)
       expect(find.text('채팅 목록을 불러오지 못했어요'), findsOneWidget);
       expect(find.text('다시 시도'), findsWidgets);
       await tab(tester, '마이');
