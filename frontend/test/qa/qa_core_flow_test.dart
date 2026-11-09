@@ -41,7 +41,7 @@ void main() {
 
     await tapText(tester, '요청 수정');
     await shot(tester, '03_edit_sheet');
-    await expectAboveKeyboard(tester, '저장하기', '03b_edit_sheet_keyboard');
+    await expectAboveKeyboard(tester, '저장하기', '03b_edit_sheet_keyboard', focus: find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).last);
     expect(find.textContaining('이미 받은 제안 2개는 바꾸기 전 조건 기준'), findsOneWidget); // 제안이 있는 글을 고칠 때 알려 준다
     expect(find.textContaining(' — '), findsNothing); // 하루짜리 일정은 날짜 하나
     await tester.enterText(find.byType(TextField).first, '25명 펜션 찾아요');

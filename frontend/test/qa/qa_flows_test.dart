@@ -44,7 +44,7 @@ void main() {
     await shot(tester, '02_needs_form');
     await scrollShot(tester, '03_needs_form_scrolled');
     await scrollShot(tester, '04_needs_form_bottom', by: 1400);
-    await expectAboveKeyboard(tester, '사장님들께 제안 요청하기', '04b_needs_form_keyboard');
+    await expectAboveKeyboard(tester, '사장님들께 제안 요청하기', '04b_needs_form_keyboard', focus: find.byType(TextField).last);
     // 아무것도 안 채우고 제출 → 무엇이 빠졌는지 알려줘야 한다
     await tapText(tester, '사장님들께 제안 요청하기');
     await shot(tester, '05_needs_form_empty_submit');
@@ -311,7 +311,7 @@ void main() {
     await tab(tester, '마이');
     if (await tapText(tester, '프로필 수정')) {
       await shot(tester, '01_edit_profile');
-      await expectAboveKeyboard(tester, '저장하기', '01b_edit_profile_keyboard');
+      await expectAboveKeyboard(tester, '저장하기', '01b_edit_profile_keyboard', focus: find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).last);
       await back(tester);
     }
     // 설정 시트 (비밀번호 변경은 마이 메뉴로 옮겨 qa_account_flow_test에서 확인)
@@ -325,12 +325,12 @@ void main() {
     if (await tapText(tester, '내 서비스 관리')) {
       if (await tapText(tester, '새 서비스')) {
         await shot(tester, '04_new_service_form');
-        await expectAboveKeyboard(tester, '등록하기', '04b_new_service_keyboard');
+        await expectAboveKeyboard(tester, '등록하기', '04b_new_service_keyboard', focus: find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).last);
         await back(tester);
       }
       if (await tapText(tester, '옵션 추가')) {
         await shot(tester, '05_new_option_form');
-        await expectAboveKeyboard(tester, '추가하기', '05b_new_option_keyboard');
+        await expectAboveKeyboard(tester, '추가하기', '05b_new_option_keyboard', focus: find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).last);
         await back(tester);
       }
       await back(tester);

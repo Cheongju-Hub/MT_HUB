@@ -286,8 +286,12 @@ Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotN
   final tappable = find.ancestor(of: text, matching: find.byWidgetPredicate((w) => w is InkWell || w is GestureDetector));
   final button = styled.evaluate().isNotEmpty ? styled.last : tappable.evaluate().isNotEmpty ? tappable.first : text;
   final rect = tester.getRect(button);
+  final focusRect = focus == null ? null : tester.getRect(focus);
   tester.view.resetViewInsets();
   await settle(tester);
   expect(qaErrors.skip(before).where((e) => e.contains('overflowed')), isEmpty, reason: '$shotName: 키보드가 올라오면 넘친다');
   expect(rect.bottom, lessThanOrEqualTo(visibleBottom + 0.5), reason: '$shotName: "$label" 버튼이 키보드에 가린다');
+  if (focusRect != null) {
+    expect(focusRect.top, lessThan(visibleBottom - 24), reason: '$shotName: 쓰고 있는 칸이 키보드에 가린다');
+  }
 }
