@@ -160,6 +160,18 @@ void main() {
     await back(tester);
     await settle(tester);
     expect(find.text('결제 대기'), findsWidgets);
+    // 나중에 홈의 진행 중 카드 "₩… 결제하기"로 돌아와도 결제 화면이 바로 열린다
+    await tab(tester, '홈');
+    await settle(tester);
+    final payCard = find.textContaining('800,000 결제하기');
+    await tester.scrollUntilVisible(payCard, 120, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
+    await shot(tester, '02_home_pay_card');
+    await tester.tap(payCard);
+    await settle(tester, const Duration(seconds: 2));
+    await shot(tester, '03_checkout_from_home');
+    expect(find.text('카카오페이'), findsOneWidget);
+    expect(payTarget.value, isNull);
     writeQaReport();
   });
 }
