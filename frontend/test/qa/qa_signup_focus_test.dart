@@ -21,17 +21,21 @@ void main() {
     expect(await tapText(tester, '이메일로 가입하고 시작하기'), isTrue);
     await settle(tester);
 
+    // 단계마다 키보드가 올라온 채로 "다음" 버튼과 쓰는 칸이 보인다 (작은 폰·큰 글씨)
+    await expectAboveKeyboard(tester, '다음', '00a_name_keyboard', focus: find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, '김포커스');
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await settle(tester);
     expect(find.textContaining('이메일을 알려주세요'), findsOneWidget);
     expect(focused(tester), isTrue, reason: '2단계 이메일 칸');
+    await expectAboveKeyboard(tester, '다음', '00b_email_keyboard', focus: find.byType(TextField).first);
 
     await tester.enterText(find.byType(TextField).first, 'focus@test.com');
     await tester.testTextInput.receiveAction(TextInputAction.next);
     await settle(tester);
     await shot(tester, '01_password_step');
     expect(focused(tester), isTrue, reason: '3단계 비밀번호 칸');
+    await expectAboveKeyboard(tester, '다음', '01b_password_keyboard', focus: find.byType(TextField).last);
     writeQaReport();
   });
 }

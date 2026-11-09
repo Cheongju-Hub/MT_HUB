@@ -35,6 +35,7 @@ void main() {
     await shot(tester, '01_host_services');
     await tapText(tester, '독채 전체 (복층)');
     await shot(tester, '02_option_edit_form');
+    await expectAboveKeyboard(tester, '수정하기', '02b_option_edit_keyboard', focus: find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField)).last);
     await scrollShot(tester, '03_option_edit_form_bottom', by: 500);
     writeQaReport();
   });
