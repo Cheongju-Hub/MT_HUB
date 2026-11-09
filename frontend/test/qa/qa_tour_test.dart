@@ -66,6 +66,8 @@ Future<void> runTour(WidgetTester tester) async {
 
   await tab(tester, '채팅');
   await shot(tester, '15_chat');
+  // 목록에서 방마다 제안 금액이 보인다 (어느 사장님이 얼마였는지 방에 들어가지 않아도)
+  expect(find.text('제안 ₩950,000'), findsOneWidget);
   // 실서버처럼 제안을 보낸 사장님마다 방이 있다 (빈 채팅 화면은 qa_chat_empty_test)
   expect(find.text('대청호스테이'), findsOneWidget);
   expect(find.text('의림지황토'), findsOneWidget);

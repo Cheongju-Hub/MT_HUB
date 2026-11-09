@@ -207,6 +207,19 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
     );
   }
 
+  Widget _quoteChip(ChatRoom room) {
+    final (String label, Color fg, Color bg) = switch (room.quoteStatus) {
+      'ACCEPTED' => ('수락 ${room.quotePrice}', AppColors.successGreen, AppColors.green3),
+      'REJECTED' => (room.isGuest ? '거절함' : '거절됨', AppColors.light, AppColors.bg),
+      _ => ('제안 ${room.quotePrice}', AppColors.primary, AppColors.primary3),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      child: Text(label, maxLines: 1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg)),
+    );
+  }
+
   Widget _buildRoomTile(ChatRoom room) {
     return GestureDetector(
       onTap: () => _openChatRoom(room),
@@ -253,6 +266,11 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(child: Text(room.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: (_unreadCounts[room.id] ?? 0) > 0 ? FontWeight.w900 : FontWeight.w700, color: AppColors.dark))),
+                      // 이 방의 제안 금액·상태 — 같은 요청에 사장님이 여럿이면 목록만 보고 어느 방이 얼마였는지, 수락한 방이 어디인지 알 수 있게
+                      if (room.quotePrice != null) ...[
+                        _quoteChip(room),
+                        const SizedBox(width: 6),
+                      ],
                       Text(room.time, style: TextStyle(fontSize: 11, color: (_unreadCounts[room.id] ?? 0) > 0 ? AppColors.primary : AppColors.light, fontWeight: FontWeight.w600)),
                     ],
                   ),
