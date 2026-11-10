@@ -218,7 +218,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
       return [
         _sectionTitle('내 요청에 맞는 곳',
             sub: '${basis.cat} · ${basis.count} · 예산 ${basis.budget} 기준 — 바로 예약해도 돼요'),
-        _serviceList(matches.take(8).toList(), height: 292),
+        _serviceList(matches.take(8).toList(), height: 292, section: 'match'),
         const SizedBox(height: 26),
       ];
     }
@@ -275,12 +275,12 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
           child: Text('이 카테고리에 등록된 서비스가 아직 없어요', style: TextStyle(fontSize: 13, color: AppColors.mid)),
         )
       else
-        _serviceList(list.take(8).map((s) => _SvcMatch(s)).toList(), height: 262),
+        _serviceList(list.take(8).map((s) => _SvcMatch(s)).toList(), height: 262, section: 'book'),
       const SizedBox(height: 26),
     ];
   }
 
-  Widget _serviceList(List<_SvcMatch> items, {required double height}) {
+  Widget _serviceList(List<_SvcMatch> items, {required double height, required String section}) {
     // 사진(120) 아래 글자 영역만 시스템 글씨 크기에 맞춰 늘린다
     final textArea = MediaQuery.textScalerOf(context).scale(height - 120);
     return SizedBox(
@@ -292,17 +292,18 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (_, i) => _Pressable(
-          onTap: () => _openService(items[i].item),
-          child: _ServiceCard(match: items[i]),
+          onTap: () => _openService(items[i].item, heroTag: 'home_${section}_${items[i].item.id}'),
+          child: _ServiceCard(match: items[i], heroTag: 'home_${section}_${items[i].item.id}'),
         ),
       ),
     );
   }
 
-  void _openService(ServiceItem item) {
+  void _openService(ServiceItem item, {String? heroTag}) {
     Navigator.of(context).push(SlideRoute(
       page: ServiceDetailPage(
         item: item,
+        heroTag: heroTag,
         onBack: () => Navigator.of(context).pop(),
         onRequestQuote: () {
           Navigator.of(context).pop();
@@ -1030,9 +1031,11 @@ class _SvcMatch {
 
 class _ServiceCard extends StatelessWidget {
   final _SvcMatch match;
-  const _ServiceCard({required this.match});
+  final String? heroTag; // 누르면 이 사진이 서비스 상세 머리 사진으로 커지며 이어진다
+  const _ServiceCard({required this.match, this.heroTag});
 
   ServiceItem get item => match.item;
+  Widget _heroWrap(Widget photo) => heroTag == null ? photo : Hero(tag: heroTag!, child: photo);
 
   Future<void> _toggleWish(bool wished) async {
     final next = Set<String>.from(wishedServiceIds.value);
@@ -1070,7 +1073,7 @@ class _ServiceCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-                  Image(image: ResizeImage.resizeIfNeeded(720, null, appImageProvider(item.imageUrl!)), fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(meta))
+                  _heroWrap(Image(image: ResizeImage.resizeIfNeeded(720, null, appImageProvider(item.imageUrl!)), fit: BoxFit.cover, errorBuilder: (_, _, _) => _placeholder(meta)))
                 else
                   _placeholder(meta),
                 if (item.tag.isNotEmpty)

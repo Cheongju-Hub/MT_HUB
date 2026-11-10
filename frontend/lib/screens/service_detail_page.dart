@@ -17,6 +17,8 @@ class ServiceDetailPage extends StatefulWidget {
   final VoidCallback onRequestQuote;
   final void Function(String hostName, {String? postId})? onNavigateToChat; // ✅ 채팅 탭 + 호스트명
   final bool isOwnerView; // ✅ 호스트가 서비스관리에서 내 서비스를 볼 때 — 찜/예약 버튼 숨김
+  /// 누른 카드 사진과 이어지는 전환 이름 — 같은 서비스가 한 화면 여러 곳(홈의 두 목록 등)에 있어 화면마다 다르게 준다
+  final String? heroTag;
 
   const ServiceDetailPage({
     super.key,
@@ -25,6 +27,7 @@ class ServiceDetailPage extends StatefulWidget {
     required this.onRequestQuote,
     this.onNavigateToChat,
     this.isOwnerView = false,
+    this.heroTag,
   });
 
   @override
@@ -405,7 +408,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               // 히어로 헤더
               SliverToBoxAdapter(
                 child: Hero(
-                  tag: 'service_thumb_${item.id}',
+                  tag: widget.heroTag ?? 'service_thumb_${item.id}',
+                  // 날아가는 동안은 사진 한 장만 — 사진 넘기기·아이콘까지 함께 커지면 어색하다
+                  flightShuttleBuilder: (_, anim, _, _, _) => item.imageUrl == null
+                      ? Container(color: item.tagColor)
+                      : AppImage(item.imageUrl!),
                   child: Container(
                   height: 240,
                   decoration: BoxDecoration(

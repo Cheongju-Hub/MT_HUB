@@ -217,11 +217,12 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     return list;
   }
 
-  void _openService(ServiceItem s) {
+  void _openService(ServiceItem s, {String? heroTag}) {
     FocusScope.of(context).unfocus();
     Navigator.of(context).push(SlideRoute(
       page: ServiceDetailPage(
         item: s,
+        heroTag: heroTag,
         onBack: () => Navigator.of(context).pop(),
         onRequestQuote: () {
           Navigator.of(context).pop();
@@ -435,7 +436,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
             builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 12), child: child)),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: _ServiceRow(item: results[i], query: _svcQuery, onTap: () => _openService(results[i])),
+              child: _ServiceRow(item: results[i], query: _svcQuery, onTap: () => _openService(results[i], heroTag: 'search_svc_${results[i].id}'), heroTag: 'search_svc_${results[i].id}'),
             ),
           ),
     ];
@@ -783,7 +784,9 @@ class _ServiceRow extends StatelessWidget {
   final ServiceItem item;
   final String query;
   final VoidCallback onTap;
-  const _ServiceRow({required this.item, required this.query, required this.onTap});
+  final String? heroTag; // 누르면 이 사진이 서비스 상세 머리 사진으로 커지며 이어진다
+  const _ServiceRow({required this.item, required this.query, required this.onTap, this.heroTag});
+  Widget _heroWrap(Widget photo) => heroTag == null ? photo : Hero(tag: heroTag!, child: photo);
 
   Future<void> _toggleWish(bool wished) async {
     final next = Set<String>.from(wishedServiceIds.value);
@@ -831,7 +834,7 @@ class _ServiceRow extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-                      Image(image: ResizeImage.resizeIfNeeded(720, null, appImageProvider(item.imageUrl!)), fit: BoxFit.cover, errorBuilder: (_, _, _) => _thumb(meta))
+                      _heroWrap(Image(image: ResizeImage.resizeIfNeeded(720, null, appImageProvider(item.imageUrl!)), fit: BoxFit.cover, errorBuilder: (_, _, _) => _thumb(meta)))
                     else
                       _thumb(meta),
                     if (item.tag.isNotEmpty)
