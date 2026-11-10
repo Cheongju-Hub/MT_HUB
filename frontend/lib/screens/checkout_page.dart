@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
@@ -371,6 +372,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
             Text('₩${formatWon(_amount)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primary)),
           ],
         ),
+        // 단체 예약은 총무가 결제하고 회비를 나눠 걷는다 — 1인당 금액을 바로 보여 준다
+        if (perPersonDues(_amount, widget.order.headcount) case final each?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text('${widget.order.headcount}명 · 1인 약 ₩${formatWon(each)}',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+            ),
+          ),
       ],
     );
   }
@@ -676,6 +687,26 @@ class _ProcessingOverlay extends StatelessWidget {
 }
 
 // ── 결제 완료 ───────────────────────────────────
+/// 1인 회비 — 모자라지 않게 100원 단위로 올림. 1명 이하이거나 인원을 모르면 null
+int? perPersonDues(int amount, int? headcount) {
+  if (headcount == null || headcount < 2 || amount <= 0) return null;
+  return ((amount / headcount) / 100).ceil() * 100;
+}
+
+/// 결제 완료 후 단톡방에 붙여 넣는 회비 안내 문구
+String duesNotice(CheckoutOrder order, int amount) {
+  final each = perPersonDues(amount, order.headcount);
+  return [
+    '[${order.title}] 예약 완료!',
+    if (order.optionName != null) '· 상품: ${order.optionName}',
+    if (order.hostName != null) '· 업체: ${order.hostName}',
+    if (order.schedule != null) '· 일정: ${order.schedule}',
+    '· 총액: ₩${formatWon(amount)}${order.headcount != null ? ' (${order.headcount}명)' : ''}',
+    if (each != null) '→ 1인 ₩${formatWon(each)}씩 보내 주세요',
+    '(SPACE HUB로 예약했어요)',
+  ].join('\n');
+}
+
 class _SuccessView extends StatelessWidget {
   final PaymentReceipt receipt;
   final CheckoutOrder order;
@@ -741,6 +772,44 @@ class _SuccessView extends StatelessWidget {
                     ],
                   ),
                 ),
+                // 총무가 결제한 뒤 바로 하는 일 = 단톡방에 회비 공지 — 붙여 넣을 문구를 만들어 준다
+                if (perPersonDues(receipt.amount, order.headcount) case final each?) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
+                    decoration: BoxDecoration(color: AppColors.primary.a08, borderRadius: BorderRadius.circular(16)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${order.headcount}명이 나누면', style: AppTextStyles.caption),
+                              const SizedBox(height: 2),
+                              Text('1인 ₩${formatWon(each)}',
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3)),
+                            ],
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: duesNotice(order, receipt.amount)));
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                              content: Text('회비 안내를 복사했어요. 단톡방에 붙여 넣어 보세요'),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: AppColors.primary,
+                              duration: Duration(seconds: 2),
+                            ));
+                          },
+                          style: TextButton.styleFrom(minimumSize: const Size(48, 48), foregroundColor: AppColors.primary),
+                          icon: const Icon(Icons.content_copy_rounded, size: 18),
+                          label: const Text('회비 안내 복사', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Center(
                   child: Text(keepWords('예약 내역은 마이 > 예약 내역에서 언제든 볼 수 있어요'), textAlign: TextAlign.center, style: AppTextStyles.caption),

@@ -1,6 +1,7 @@
 // 핵심 시연 흐름 — 내 요청글 수정 → 제안 수락 → 채팅 → 결제 → 리뷰 (Mock 모드 전용)
 // flutter test test/qa/qa_core_flow_test.dart --dart-define=MOCK_MODE=true --timeout 60s
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/models/models.dart';
@@ -83,12 +84,27 @@ void main() {
     await shot(tester, '10_checkout');
     expect(find.text('청주 숲속펜션'), findsWidgets); // 누구에게 결제하는지 주문 정보에 보인다
     await tapText(tester, '카카오페이');
+    // 총무가 나눠 걷을 1인 금액 — 작은 폰에서는 금액 칸이 아래라 보일 때까지 내린다
+    await tester.scrollUntilVisible(find.text('20명 · 1인 약 ₩40,000'), 120, scrollable: find.byType(Scrollable).first);
+    expect(find.text('20명 · 1인 약 ₩40,000'), findsOneWidget);
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -900), warnIfMissed: false);
     await settle(tester);
     await tapText(tester, '주문 내용을 확인했으며');
     await tapText(tester, '결제', last: true);
     await settle(tester, const Duration(seconds: 4));
     await shot(tester, '11_paid');
+    // 결제 완료 → 단톡방에 붙여 넣을 회비 안내 복사
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+      return null;
+    });
+    await tapText(tester, '회비 안내 복사'); // 작은 화면에서는 아래로 내려 찾는다
+    expect(find.text('1인 ₩40,000'), findsOneWidget);
+    expect(copied, contains('1인 ₩40,000씩'));
+    expect(findTextLoose('회비 안내를 복사했어요'), findsOneWidget);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    await settle(tester, const Duration(seconds: 3)); // 안내가 사라진 뒤 확인 버튼을 누른다
     // 결제 후 → 예약 내역 → 리뷰 작성
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);

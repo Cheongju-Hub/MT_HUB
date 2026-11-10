@@ -506,6 +506,37 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
     );
   }
 
+  /// 슬라이더 옆 한 칸 이동 버튼 (끝값이면 흐리게)
+  Widget _stepButton(IconData icon, String label, VoidCallback? onTap) {
+    final on = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: label,
+      excludeSemantics: true,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 24,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: on ? _meta.color.a12 : AppColors.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: on ? _meta.color : AppColors.border, width: 1.5),
+              ),
+              child: Icon(icon, size: 18, color: on ? _meta.color : AppColors.light),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _chip(String label, bool on, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
@@ -600,20 +631,29 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: _meta.color,
-                  thumbColor: _meta.color,
-                  overlayColor: _meta.color.a12,
-                  inactiveTrackColor: AppColors.border,
-                ),
-                child: Slider(
-                  value: val.toDouble(),
-                  min: f.min.toDouble(),
-                  max: f.max.toDouble(),
-                  divisions: (f.max - f.min) ~/ f.step,
-                  onChanged: (d) => setState(() => _v[f.key] = _snap(f, d.round())),
-                ),
+              // 슬라이더만으로는 "32명"처럼 정확한 값을 맞추기 어려워 양옆에 한 칸씩 움직이는 −/+ 버튼
+              Row(
+                children: [
+                  _stepButton(Icons.remove_rounded, '${f.label} 줄이기', val > f.min ? () => setState(() => _v[f.key] = _snap(f, val - f.step)) : null),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: _meta.color,
+                        thumbColor: _meta.color,
+                        overlayColor: _meta.color.a12,
+                        inactiveTrackColor: AppColors.border,
+                      ),
+                      child: Slider(
+                        value: val.toDouble(),
+                        min: f.min.toDouble(),
+                        max: f.max.toDouble(),
+                        divisions: (f.max - f.min) ~/ f.step,
+                        onChanged: (d) => setState(() => _v[f.key] = _snap(f, d.round())),
+                      ),
+                    ),
+                  ),
+                  _stepButton(Icons.add_rounded, '${f.label} 늘리기', val < f.max ? () => setState(() => _v[f.key] = _snap(f, val + f.step)) : null),
+                ],
               ),
               if (isBudget && f.perPerson)
                 Padding(

@@ -137,6 +137,14 @@ void main() {
     await startLoggedIn(tester);
     await tapText(tester, '식당', contains: false); // 넓은 웹에서는 왼쪽 소개 글("펜션·식당·…")에도 들어 있어 정확히 찾는다
     await shot(tester, '01_category_restaurant');
+    // 인원은 −/+로 한 명씩 정확히 맞출 수 있다 (슬라이더만으로는 31명 같은 값을 맞추기 어려웠다)
+    final plus = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '인원 늘리기', skipOffstage: false);
+    await tester.ensureVisible(plus);
+    await settle(tester);
+    await tester.tap(plus);
+    await settle(tester);
+    expect(find.text('31명'), findsOneWidget);
+    await shot(tester, '01b_people_plus');
     await scrollShot(tester, '02_category_scrolled');
     // 기본 예산(1인 3만원)은 평균 시세(약 3.9만원)와 비슷해 경고가 없고, 1만원으로 내리면 제안이 적을 수 있다고 알린다
     const lowBudget = '예산이 평균 시세보다 많이 낮아 제안이 적을 수 있어요';
