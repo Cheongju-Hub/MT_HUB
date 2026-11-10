@@ -497,3 +497,26 @@ class _StatusBarScrimState extends State<StatusBarScrim> {
     );
   }
 }
+
+/// 화면이 처음 채워질 때 카드가 차례로 살짝 올라오며 나타난다 — 한꺼번에 툭 바뀌던 첫 화면에 생기를 준다.
+/// [playUntil] 전에 처음 그려질 때만 움직이고, 그 뒤에(목록을 내렸다 올려 다시 그려질 때 등)는 그대로 보인다
+class EntranceFade extends StatelessWidget {
+  final Widget child;
+  final int order; // 0, 1, 2… 순서대로 70ms씩 늦게
+  final DateTime? playUntil;
+  const EntranceFade({super.key, required this.child, this.order = 0, this.playUntil});
+
+  @override
+  Widget build(BuildContext context) {
+    final until = playUntil;
+    if (until == null || DateTime.now().isAfter(until) || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) return child;
+    final delay = order * 70;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 420 + delay),
+      curve: Interval(delay / (420 + delay), 1, curve: Curves.easeOutCubic),
+      builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 18), child: c)),
+      child: child,
+    );
+  }
+}

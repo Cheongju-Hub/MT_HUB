@@ -131,6 +131,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
 
   // 홈 + 탐색·마이·알림이 쓰는 전역 데이터를 여기서 채운다
   int _hostPending = 0; // 사장님이 확정해야 할 예약 수
+  DateTime? _entranceUntil; // 첫 데이터가 온 직후 잠깐 — 인사·현황·진행 중 카드가 차례로 올라오며 나타난다
 
   Future<void> _loadHostSummary() async {
     if (ApiService.myServiceCategories().isEmpty) return;
@@ -181,7 +182,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         action: SnackBarAction(label: '다시 시도', onPressed: _fetchHomeData),
       ));
     }
-    if (mounted && _loading) setState(() => _loading = false); // 실패해도 자리 표시는 거둔다(빈 홈 + 다시 시도 안내)
+    if (mounted && _loading) setState(() { _loading = false; _entranceUntil = DateTime.now().add(const Duration(milliseconds: 1200)); }); // 실패해도 자리 표시는 거둔다(빈 홈 + 다시 시도 안내)
     await _loadReservations();
   }
 
@@ -373,7 +374,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     final guestBusy = tasks.any((t) => t.step == 1 || t.step == 2);
     final hostDashboard = !isHost
         ? null
-        : Padding(
+        : EntranceFade(playUntil: _entranceUntil, order: 1, child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: _HostDashboard(
               requests: hostRequests.length,
@@ -383,7 +384,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
               onRequests: widget.onOpenHostRequests,
               onReservations: widget.onOpenHostReservations,
             ),
-          );
+          ));
 
     return ColoredBox(
       color: AppColors.surface,
@@ -407,7 +408,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.only(bottom: 0),
                 children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : _buildGreeting(tasks, hostRequests: isHost ? hostRequests.length : null)),
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : EntranceFade(playUntil: _entranceUntil, child: _buildGreeting(tasks, hostRequests: isHost ? hostRequests.length : null))),
                   const SizedBox(height: 18),
                   // 서비스를 등록한 사장님에게는 할 일을 검색창보다 먼저 — 맞는 요청 수·확정 대기와 가까운 요청 2건
                   // (전에는 손님용 검색창 아래에 숫자만 있어, 시연 2단계에서 사장님이 무엇을 할지 바로 보이지 않았다)
@@ -475,15 +476,15 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                     ),
                   ] else ...[
                     _sectionTitle('진행 중', count: tasks.length, onMore: widget.onNavigateToSearch),
-                    for (final t in tasks.take(3))
-                      Padding(
+                    for (final (i, t) in tasks.take(3).indexed)
+                      EntranceFade(playUntil: _entranceUntil, order: 2 + i, child: Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                         child: _TaskCard(
                           task: t,
                           onOpenPost: (p) => setState(() => _selectedPost = p),
                           onOpenReservations: widget.onOpenReservations ?? widget.onNavigateToMyPage,
                         ),
-                      ),
+                      )),
                     const SizedBox(height: 14),
                     if (hostDashboard != null && guestBusy) hostDashboard,
                   ],
