@@ -214,12 +214,17 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       );
       return day == null ? null : DateTimeRange(start: day, end: day);
     }
+    // 펜션은 퇴실일 밤을 쓰지 않으니, 시작일을 고른 뒤에는 다른 손님의 입실일도 퇴실일로 고를 수 있다
+    // (전에는 막혀서 연달아 예약할 수 없었다 — 서버 DateAvailability는 허용)
+    final lastDayFree = !occupiesLastDay(widget.item.category);
     final range = await showDateRangePicker(
       context: ctx,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
       helpText: '이용 날짜 선택 (최대 $_maxBookingDays일)',
-      selectableDayPredicate: booked == null ? null : (day, _, _) => !booked.isBooked(day),
+      selectableDayPredicate: booked == null
+          ? null
+          : (day, start, end) => !booked.isBooked(day) || (lastDayFree && start != null && end == null && day.isAfter(start)),
     );
     // 한 번에 너무 긴 기간은 받지 않는다 — 단체 모임 기준 최대 7박
     if (range != null && range.end.difference(range.start).inDays + 1 > _maxBookingDays) {
@@ -227,12 +232,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       return null;
     }
     if (range == null || booked == null || !ctx.mounted) return range;
-    // 시작·끝은 비어 있어도 사이에 예약된 날이 끼면 안 된다
-    for (var d = range.start; !d.isAfter(range.end); d = d.add(const Duration(days: 1))) {
-      if (booked.isBooked(d)) {
-        onError('선택한 기간에 이미 예약된 날이 있어요. 다른 날짜를 골라주세요');
-        return null;
-      }
+    // 시작·끝은 비어 있어도 사이에 예약된 날이 끼면 안 된다 (펜션은 묵는 밤만 — 퇴실일은 빼고)
+    if (booked.overlapsBooked(range.start, range.end, lastDayFree: lastDayFree)) {
+      onError('선택한 기간에 이미 예약된 날이 있어요. 다른 날짜를 골라주세요');
+      return null;
     }
     return range;
   }

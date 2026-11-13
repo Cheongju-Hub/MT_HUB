@@ -137,7 +137,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     if (ApiService.myServiceCategories().isEmpty) return;
     try {
       final list = await ApiService.fetchHostReservations();
-      if (mounted) setState(() => _hostPending = list.where((r) => r['reservationStatus'] == 'PENDING').length);
+      // 받은 예약 화면과 같은 기준 — 이용일이 지난 대기 예약은 확정할 일이 아니다
+      if (mounted) setState(() => _hostPending = list.where((r) => r['reservationStatus'] == 'PENDING' && !reservationStarted(r['startDate'] as String?)).length);
     } catch (_) {
       // 실패해도 홈은 그대로 — 요청 수만 보여준다
     }
@@ -371,7 +372,11 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
 
   /// 내 요청 + 예약을 "할 일" 목록으로 묶는다 (예약은 제안 수락으로 생긴 경우 해당 요청에 붙인다)
   List<_Task> _tasks() {
-    final active = _reservations.where((r) => r['reservationStatus'] != 'CANCELLED').toList();
+    // 이용일이 지났는데 결제 안 한 예약은 이제 결제할 수 없다 — "결제할 예약"으로 맨 위에 올리지 않는다
+    final active = _reservations
+        .where((r) => r['reservationStatus'] != 'CANCELLED')
+        .where((r) => r['paymentStatus'] == 'PAID' || !reservationStarted(r['startDate'] as String?))
+        .toList();
     final used = <Map<String, dynamic>>{};
     final out = <_Task>[];
     for (final p in kPosts.where(isMyPost)) {

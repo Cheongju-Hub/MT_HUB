@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../core/korean_text.dart';
 import '../widgets/confetti.dart';
 import '../models/payment.dart';
+import '../models/reverse_data.dart' show postsRevision;
 import '../services/api_service.dart';
 import '../services/payment_gateway.dart';
 import '../widgets/common.dart';
@@ -78,9 +79,30 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return '$_cardCompany카드 · ${_installment == 0 ? '일시불' : '$_installment개월'}';
   }
 
+  /// 결제가 실패한 것처럼 보여도 서버에서는 끝났을 수 있다 — 승인 응답이 오는 길에 끊겼거나(타임아웃),
+  /// 그 뒤 다시 누르면 "이미 결제된 예약"이 된다. 예약 상태를 한 번 더 보고 결제됐으면 완료로 처리한다
+  Future<PaymentReceipt?> _paidOnServer(PayMethod method, String? paymentId) async {
+    try {
+      final list = await ApiService.fetchMyReservations();
+      final r = list.where((e) => '${e['reservationId']}' == widget.order.reservationId).firstOrNull;
+      if (r == null || r['paymentStatus'] != 'PAID') return null;
+      return PaymentReceipt(
+        paymentId: paymentId ?? '',
+        reservationId: widget.order.reservationId,
+        method: method,
+        methodDetail: _methodDetail,
+        amount: (r['price'] as num?)?.toInt() ?? _amount,
+        approvedAt: DateTime.now(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _pay() async {
     if (!_canPay || _step != null) return;
     final method = _method!;
+    PaymentPrepare? prepared;
     try {
       setState(() => _step = _Step.prepare);
       final prepare = await ApiService.preparePayment(
@@ -93,6 +115,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       if (prepare.amount != _amount) {
         throw const PaymentException('결제 금액이 변경됐어요. 예약 내역에서 금액을 확인해주세요.');
       }
+      prepared = prepare;
 
       if (!mounted) return;
       setState(() => _step = _Step.pg);
@@ -120,8 +143,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _step = null);
+      final failedAt = _step;
       final canceled = e is PaymentException && e.canceled;
+      // 준비(이미 결제됨)·승인 단계에서 실패하면 서버 결과를 다시 확인한다. 결제창을 닫은 경우는 결제가 없다
+      if (!canceled && failedAt != _Step.pg) {
+        final recovered = await _paidOnServer(method, prepared?.paymentId);
+        if (!mounted) return;
+        if (recovered != null) {
+          _saveLastMethod(method);
+          postsRevision.value++;
+          setState(() {
+            _step = null;
+            _receipt = recovered;
+          });
+          return;
+        }
+      }
+      setState(() => _step = null);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(canceled
             ? '결제를 취소했어요'

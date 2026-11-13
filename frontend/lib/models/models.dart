@@ -21,6 +21,15 @@ String reservationPeriod(String? start, String? end) {
   return s == e ? s : '$s — $e';
 }
 
+/// 이용 시작일이 오늘보다 앞이면 이미 시작했거나 지난 예약 — 서버도 이런 예약은 취소를 막는다(시작일 당일은 아직 아님).
+/// 날짜가 없으면(일정 협의) false
+bool reservationStarted(String? startDate, {DateTime? now}) {
+  final s = DateTime.tryParse(startDate ?? '');
+  if (s == null) return false;
+  final n = now ?? DateTime.now();
+  return DateTime(s.year, s.month, s.day).isBefore(DateTime(n.year, n.month, n.day));
+}
+
 /// 결제 상태 표시 문구. 환불 금액이 0이면 PAID로 남고 예약만 취소된다
 String paymentStatusLabel(String? status) => switch (status) {
   'PAID' => '결제완료',
@@ -256,6 +265,10 @@ String? bookingTotalBreakdown(String category, int headcount, DateTime start, Da
 /// 하루만 이용하는 카테고리 — 식당은 날짜 하나만 고른다 (팀 테스트 11/11: 식당을 7박 8일로 고를 수 있었다)
 bool isSingleDayCategory(String category) => category == '식당';
 
+/// 숙박(펜션)은 퇴실일 밤을 쓰지 않는다 — 백엔드 DateAvailability와 같은 규칙.
+/// 10/17에 다른 손님이 입실해도 10/15~10/17(2박)은 예약할 수 있다. 차량·대관은 마지막 날까지 쓴다
+bool occupiesLastDay(String category) => category != '펜션';
+
 // ── OptionDetail — 옵션 상세 페이지 (GET /services/{id}/options/{optionId})
 class OptionDetail {
   final ServiceOptionData option;
@@ -268,6 +281,15 @@ class OptionDetail {
   bool isBooked(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
     return bookedPeriods.any((p) => !d.isBefore(p.start) && !d.isAfter(p.end));
+  }
+
+  /// [start]~[end] 사이에 이미 예약된 날이 끼는지. [lastDayFree](펜션)면 묵는 밤만 본다 — 퇴실일은 빼고, 당일 1박이면 시작일
+  bool overlapsBooked(DateTime start, DateTime end, {bool lastDayFree = false}) {
+    final last = lastDayFree && end.isAfter(start) ? end.subtract(const Duration(days: 1)) : end;
+    for (var d = start; !d.isAfter(last); d = d.add(const Duration(days: 1))) {
+      if (isBooked(d)) return true;
+    }
+    return false;
   }
 }
 

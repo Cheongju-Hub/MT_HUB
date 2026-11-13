@@ -335,7 +335,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
   // ── 결제하기 — 결제 화면(CheckoutPage)에서 수단 선택·결제·영수증까지 처리 ──
   Future<void> _payReservation(Map<String, dynamic> r) async {
-    final receipt = await openCheckout(context, CheckoutOrder(
+    // 이용일이 지난 예약은 결제하면 취소·환불도 못 한다(서버가 시작된 예약 취소를 막음) — 결제 화면으로 보내지 않는다
+    if (reservationStarted(r['startDate'] as String?)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('이용일이 지난 예약이라 결제할 수 없어요'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.dark,
+        duration: Duration(seconds: 2),
+      ));
+      return;
+    }
+    await openCheckout(context, CheckoutOrder(
       reservationId: r['reservationId'] as String,
       title: r['title'] as String,
       // 누구에게 결제하는지 — 결제 화면 주문 정보·완료 화면("○○님께 예약이 전달됐어요")에 쓰인다. 전에는 넘기지 않아 업체 이름이 빠졌다
@@ -344,7 +354,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       headcount: int.tryParse('${r['people']}'.replaceAll(RegExp(r'[^\d]'), '')),
       amount: r['priceRaw'] as int,
     ));
-    if (receipt == null || !mounted) return;
+    // 결제 없이 나와도 다시 받는다 — 승인 응답만 끊겨 서버에서는 결제가 끝났을 수 있다
+    if (!mounted) return;
     await _fetchReservations();
   }
 
@@ -1834,7 +1845,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               ),
                             ],
                           ),
-                              if (r['paymentStatus'] == 'PENDING' && r['reservationStatus'] != 'CANCELLED') ...[
+                              if (r['paymentStatus'] == 'PENDING' && r['reservationStatus'] != 'CANCELLED' && reservationStarted(r['startDate'] as String?)) ...[
+                                const SizedBox(height: 10),
+                                const Text('이용일이 지나 결제할 수 없는 예약이에요', style: TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w700)),
+                              ] else if (r['paymentStatus'] == 'PENDING' && r['reservationStatus'] != 'CANCELLED') ...[
                                 const SizedBox(height: 10),
                                 SizedBox(
                                   width: double.infinity,

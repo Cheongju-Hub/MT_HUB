@@ -43,16 +43,23 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
     }
   }
 
+  final _confirming = <String>{}; // 확정을 두 번 눌러도 한 번만 보낸다 (두 번째는 "대기 아님"으로 실패 안내가 떴다)
+
   Future<void> _confirm(Map<String, dynamic> r) async {
-    final ok = await ApiService.confirmReservation('${r['reservationId']}');
+    final id = '${r['reservationId']}';
+    if (!_confirming.add(id)) return;
+    final ok = await ApiService.confirmReservation(id);
+    _confirming.remove(id);
     if (!mounted) return;
     if (!ok) {
+      // 그사이 손님이 결제(자동 확정)·취소했을 수 있다 — 카드를 최신 상태로
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('예약 확정에 실패했어요'),
+        content: Text('예약 확정에 실패했어요. 예약 상태를 다시 불러왔어요'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: Duration(seconds: 2),
       ));
+      await _load();
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -72,8 +79,10 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = _reservations.where((r) => r['reservationStatus'] == 'PENDING').toList();
-    final others = _reservations.where((r) => r['reservationStatus'] != 'PENDING').toList();
+    // 이용일이 지난 대기 예약은 확정하면 손님이 취소·환불도 못 하는 예약이 된다 — 확정 대기에서 빼고 "기간 지남"으로 (통합테스트 I-07)
+    bool actionable(Map<String, dynamic> r) => r['reservationStatus'] == 'PENDING' && !reservationStarted(r['startDate'] as String?);
+    final pending = _reservations.where(actionable).toList();
+    final others = _reservations.where((r) => !actionable(r)).toList();
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -147,8 +156,9 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
     final status = r['reservationStatus'] as String? ?? 'PENDING';
     // 견적 수락으로 확정됐어도 손님이 아직 결제하지 않았으면 "결제 대기" — "확정됨"이면 준비를 시작해 버릴 수 있다
     final awaitingPay = status == 'CONFIRMED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING';
-    final statusColor = awaitingPay ? AppColors.orange : _kStatusColor[status] ?? AppColors.mid;
-    final statusLabel = awaitingPay ? '손님 결제 대기' : _kStatusLabel[status] ?? status;
+    final lapsed = status == 'PENDING' && reservationStarted(r['startDate'] as String?);
+    final statusColor = lapsed ? AppColors.light : awaitingPay ? AppColors.orange : _kStatusColor[status] ?? AppColors.mid;
+    final statusLabel = lapsed ? '기간 지남' : awaitingPay ? '손님 결제 대기' : _kStatusLabel[status] ?? status;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),

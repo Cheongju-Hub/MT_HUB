@@ -1,5 +1,6 @@
 // 팀 테스트(11/11)에서 나온 규칙 — 바로 예약 총액(백엔드 PriceEstimator와 같아야 결제 준비에서 금액이 맞는다), 이름·전화번호 입력 규칙
 // flutter test test/booking_profile_rules_test.dart
+import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/core/profile_rules.dart';
 import 'package:space_hub/models/models.dart';
@@ -67,6 +68,41 @@ void main() {
       expect(formatPhone('01053498719'), '010-5349-8719');
       expect(formatPhone('0161234567'), '016-123-4567');
       expect(formatPhone('0105'), '010-5');
+    });
+  });
+
+  // 11/14 로직 점검 — 백엔드 DateAvailability와 같은 겹침 규칙, 이용일이 지난 예약
+  group('예약 날짜 겹침', () {
+    // 다른 손님이 12/22 입실 · 12/24 퇴실(2박) — 서버는 묵는 밤 12/22·12/23만 예약된 날로 준다
+    const option = ServiceOptionData(id: '1', name: '독채', price: 680000, capacity: 40);
+    final detail = OptionDetail(option: option, priceUnit: '1박', bookedPeriods: [DateTimeRange(start: DateTime(2026, 12, 22), end: DateTime(2026, 12, 23))]);
+
+    test('펜션은 다른 손님 입실일에 퇴실할 수 있다', () {
+      expect(detail.overlapsBooked(d, DateTime(2026, 12, 22), lastDayFree: !occupiesLastDay('펜션')), isFalse);
+      expect(detail.overlapsBooked(DateTime(2026, 12, 24), DateTime(2026, 12, 26), lastDayFree: true), isFalse); // 퇴실일 입실
+    });
+
+    test('펜션도 묵는 밤이 겹치면 막는다', () {
+      expect(detail.overlapsBooked(d, DateTime(2026, 12, 23), lastDayFree: true), isTrue);
+      expect(detail.overlapsBooked(DateTime(2026, 12, 23), DateTime(2026, 12, 23), lastDayFree: true), isTrue); // 당일 1박
+    });
+
+    test('차량·대관은 마지막 날까지 쓴다', () {
+      expect(occupiesLastDay('전세버스'), isTrue);
+      expect(detail.overlapsBooked(d, DateTime(2026, 12, 22), lastDayFree: !occupiesLastDay('워크숍')), isTrue);
+    });
+  });
+
+  group('이용일이 지난 예약', () {
+    final today = DateTime(2026, 11, 14, 23, 50);
+    test('시작일이 오늘보다 앞이면 지난 예약, 오늘은 아직 아님', () {
+      expect(reservationStarted('2026-11-13', now: today), isTrue);
+      expect(reservationStarted('2026-11-14', now: today), isFalse);
+      expect(reservationStarted('2026-11-15', now: today), isFalse);
+    });
+    test('날짜가 없으면(일정 협의) 막지 않는다', () {
+      expect(reservationStarted(null, now: today), isFalse);
+      expect(reservationStarted('', now: today), isFalse);
     });
   });
 }
