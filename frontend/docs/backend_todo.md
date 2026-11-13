@@ -317,6 +317,7 @@ Mock 모드는 기본으로 꺼져 있어서 옵션 없이 실행하면 실제 �
 
 ## 11/14 팀 테스트·통합테스트 후속 (프론트 Claude)
 
-- **I-03 이용 전 리뷰 (서버)**: `ReviewService.createReview`가 CONFIRMED만 확인 → 결제(PAID)했고 이용 마지막 날(`endDate`, 없으면 `startDate`)이 오늘 이전·당일인 예약만 받도록. 앱은 Q267로 이미 막았지만 API 직접 호출은 열려 있다. 통합 테스트(`ReviewByService`, `ReviewPostKeyword`, `NotificationTarget`)가 미래 날짜 예약에 리뷰를 쓰므로 날짜를 과거로 바꿔야 함.
+- **I-03 이용 전 리뷰 (서버)**: `ReviewService.createReview`가 CONFIRMED만 확인 → 결제(PAID)했고 이용 마지막 날(`endDate`, 없으면 `startDate`)이 오늘 이전·당일인 예약만 받도록. 앱은 Q267로 이미 막았지만 API 직접 호출은 열려 있다. 통합 테스트(`ReviewByService`, `ReviewPostKeyword`, `NotificationTarget`)가 미래 날짜 예약에 리뷰를 쓰므로 날짜를 과거로 바꿔야 함. 시연 데이터 도구(`frontend/test/tools/seed_demo_data_test.dart`)도 60일 뒤 예약에 리뷰를 넣으니 함께 과거 날짜로.
 - **로컬 커밋 대기(백엔드)**: I-01/I-02/I-11 수정 + `V27__add_reservation_total_price.sql`. 이 PC에는 DB가 없어 통합 테스트는 못 돌렸고, 컴파일·단위 테스트(`ReservationPriceTest`, `PriceEstimatorTest`, `RefundPolicyTest`)만 통과. 배포 전 `./gradlew test`(DB 있는 곳) 부탁.
 - **이름·전화번호 서버 검증**: `UserUpdateRequest`에 규칙이 없다 — 앱 규칙(완성 한글·영문 2~20자, 휴대폰 01X 10~11자리)과 같게 `@Pattern` 추가 권장.
+- **배포 순서 주의 (I-02)**: 서버가 총액을 받기 시작하면, 예전 웹·예전 APK는 바로 예약 결제 화면에 옵션 1회 가격을 띄웠다가 결제 준비에서 "결제 금액이 변경됐어요"로 멈춘다(2박 이상 펜션, 2명 이상 식당, 2일 이상 파티룸·워크숍·버스). 1박 펜션은 금액이 같아 영향 없음. → 백엔드 배포와 **같은 때** 웹 재배포(Vercel은 김민석 님 커밋으로만 배포됨, 11/14 확인: 배포본에 11/11 커밋 "회비 안내"가 없음)와 새 APK가 필요.

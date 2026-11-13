@@ -2,13 +2,16 @@ import 'package:flutter/services.dart';
 
 /// 회원정보 입력 규칙 — 이름·전화번호 (팀 테스트 11/11: "조한서;ㅏㅏㅏ", "010-5349-8719ㄹㅇㄴㄹㄴㅇ"가 그대로 저장됐다)
 
-/// 이름: 2~20자, 완성된 한글·영문·공백만. 틀리면 안내 문구, 맞으면 null
-String? nameError(String raw) {
+/// 이름: 2~20자, 완성된 한글·영문·숫자·공백만. 틀리면 안내 문구, 맞으면 null
+/// [before]와 같으면(이름을 안 바꿨으면) 검사하지 않는다 — 소셜 로그인 닉네임처럼 규칙 밖의 기존 이름이어도
+/// 전화번호만 바꾸는 저장이 막히면 안 된다
+String? nameError(String raw, {String? before}) {
   final name = raw.trim();
+  if (before != null && name == before.trim()) return null;
   if (name.isEmpty) return '이름을 입력해주세요';
   if (name.length < 2 || name.length > 20) return '이름은 2~20자로 입력해주세요';
   if (RegExp(r'[ㄱ-ㅎㅏ-ㅣ]').hasMatch(name)) return '이름에 완성되지 않은 글자(ㄱ, ㅏ 등)가 있어요';
-  if (!RegExp(r'^[가-힣a-zA-Z ]+$').hasMatch(name)) return '이름은 한글·영문만 쓸 수 있어요';
+  if (!RegExp(r'^[가-힣a-zA-Z0-9 ]+$').hasMatch(name)) return '이름은 한글·영문·숫자만 쓸 수 있어요';
   return null;
 }
 

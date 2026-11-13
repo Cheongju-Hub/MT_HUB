@@ -106,7 +106,7 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  final error = nameError(_nameCtrl.text);
+                  final error = nameError(_nameCtrl.text, before: widget.initialName);
                   if (error != null) {
                     setState(() => _nameError = error);
                     return;
@@ -1969,7 +1969,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                     ElevatedButton(
                       onPressed: () async {
                         // 이름·전화번호 규칙 — 틀리면 저장하지 않고 무엇이 틀렸는지 알린다
-                        final problem = nameError(nameCtrl.text) ?? phoneError(phoneCtrl.text);
+                        final problem = nameError(nameCtrl.text, before: UserSession.instance.name) ?? phoneError(phoneCtrl.text);
                         if (problem != null) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                             content: Text(problem),

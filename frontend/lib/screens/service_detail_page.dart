@@ -393,16 +393,15 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  const Text('결제 예정 금액', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                  const Spacer(),
+                // 큰 글씨·좁은 폰에서도 넘치지 않게 계산식은 둘째 줄에
+                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Row(children: [
+                    const Expanded(child: Text('결제 예정 금액', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
+                    Text('₩${formatWon(estimateBookingTotal(item.category, selectedOption.price, selectedOption.capacity, headcount, startDate!, endDate!))}',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                  ]),
                   if (bookingTotalBreakdown(item.category, headcount, startDate!, endDate!) case final how?)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Text('₩${formatWon(selectedOption.price)} $how', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                    ),
-                  Text('₩${formatWon(estimateBookingTotal(item.category, selectedOption.price, selectedOption.capacity, headcount, startDate!, endDate!))}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                    Text('₩${formatWon(selectedOption.price)} $how', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
                 ]),
               ),
             ],

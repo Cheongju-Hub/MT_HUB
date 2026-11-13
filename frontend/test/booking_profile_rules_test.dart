@@ -44,6 +44,12 @@ void main() {
       expect(nameError('조ㅏ'), contains('완성되지 않은'));
       expect(nameError('가'), isNotNull);
       expect(nameError('   '), isNotNull);
+      expect(nameError('hans123'), isNull); // 닉네임 숫자는 된다
+    });
+
+    test('이름을 안 바꿨으면 검사하지 않는다 — 규칙 밖의 기존 이름이어도 전화번호 저장이 막히지 않게', () {
+      expect(nameError('조한서🙂', before: '조한서🙂'), isNull);
+      expect(nameError('조한서;ㅏ', before: '조한서'), isNotNull);
     });
   });
 
