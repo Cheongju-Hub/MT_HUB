@@ -104,15 +104,14 @@ public class QuoteService {
         }
 
         // 요청 하나에는 견적 하나만 수락된다 — 이미 마감(다른 견적 수락·작성자 마감)된 글이면 막는다 (통합테스트 I-01)
-        // 글 행을 잠가서, 두 견적을 동시에 수락해도 뒤에 온 요청은 마감된 글을 보게 한다
-        Post post = postRepository.findByIdForUpdate(quote.getPost().getPostId())
-                .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
-        if (post.getStatus() != PostStatus.RECRUITING) {
+        // "모집 중이면 마감"을 DB의 조건부 UPDATE 한 번으로 해서, 두 견적을 동시에 수락해도 하나만 통과한다
+        Post post = quote.getPost();
+        if (postRepository.closeIfRecruiting(post.getPostId(), PostStatus.RECRUITING, PostStatus.CLOSED) == 0) {
             throw new CustomException(ErrorCode.POST_ALREADY_CLOSED);
         }
 
         quote.accept();
-        post.close();
+        post.close(); // 위 UPDATE와 같은 값 — 이 트랜잭션 안의 엔티티 상태도 맞춘다
 
         // ✅ 채팅방은 견적 제출 시 이미 생성됨 — 여기서는 상태 변경만 처리
 
