@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/confetti.dart';
 import '../core/korean_text.dart';
 import '../widgets/notif_banner.dart';
+import '../widgets/nudge_hosts_sheet.dart';
 import 'main_page.dart';
 import 'search_page.dart';
 import 'ai_pick_page.dart';
@@ -19,6 +20,10 @@ import 'needs_form_page.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
 import '../models/reverse_data.dart';
+
+/// Mock 제안이 도착하는 시각(초) — 테스트가 "제안 기다리는 화면"을 보려면 늦출 수 있다
+@visibleForTesting
+List<int> debugMockBidDelays = const [4, 9, 16];
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -320,6 +325,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // 사진 없는 곳(실서버 시드 대부분, imageUrl ''/null)은 깨진 사진 동그라미가 되므로 뺀다
     final photos = hosts.values.whereType<String>().where((u) => u.trim().isNotEmpty).take(4).toList();
     final meta = catMeta(post.cat);
+    final canNudge = nudgeCandidates(post).isNotEmpty;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -339,9 +345,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               Text(
                 // 실제로 알림이 가는 건 키워드를 등록한 사장님뿐이라 "N곳에 알렸어요"는 사실과 달랐다 (통합테스트 I-28)
                 // — 요청 보드에서 볼 수 있는 사장님 수로 말한다
-                keepWords(hosts.isEmpty
-                    ? '${post.cat} 사장님들이 요청 보드에서 볼 수 있어요.\n제안이 오면 바로 알려 드릴게요.'
-                    : '${post.cat} 사장님 ${hosts.length}곳이 요청 보드에서 볼 수 있어요.\n제안이 오면 바로 알려 드릴게요.'),
+                keepWords('${hosts.isEmpty ? '${post.cat} 사장님들이' : '${post.cat} 사장님 ${hosts.length}곳이'} 요청 보드에서 볼 수 있어요.\n'
+                    '${canNudge ? '맞는 사장님께 직접 보내면 제안이 더 빨리 와요.' : '제안이 오면 바로 알려 드릴게요.'}'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6),
               ),
@@ -368,13 +373,39 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
         ),
         actions: [
+          // 실서버에서는 키워드를 등록한 사장님에게만 새 요청 알림이 간다 — 올린 그 자리에서 맞는 사장님께 직접 보내게 한다
+          if (canNudge)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  final n = await showNudgeHostsSheet(context, post);
+                  if (n == null || !mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(n > 0 ? '사장님 $n곳에 내 요청을 보냈어요. 제안이 오면 바로 알려 드릴게요' : '알림을 받을 수 있는 사장님이 없었어요. 요청 보드에서는 계속 보여요'),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: n > 0 ? AppColors.green : AppColors.orange,
+                  ));
+                },
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: const Text('맞는 사장님께 바로 보내기', style: TextStyle(fontWeight: FontWeight.w900)),
+                style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              ),
+            ),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(ctx),
-              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: const Text('좋아요', style: TextStyle(fontWeight: FontWeight.w900)),
-            ),
+            child: canNudge
+                ? TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: TextButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                    child: const Text('좋아요', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.mid)),
+                  )
+                : ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    child: const Text('좋아요', style: TextStyle(fontWeight: FontWeight.w900)),
+                  ),
           ),
         ],
       ),
@@ -390,7 +421,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }.take(3).toList();
     if (names.isEmpty) return;
     const factors = [0.92, 0.84, 0.97];
-    const delays = [4, 9, 16];
+    final delays = debugMockBidDelays;
     final budget = parseWon(post.budget);
     final base = budget > 0 ? budget : 500000;
     for (var i = 0; i < names.length; i++) {
@@ -470,7 +501,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       setState(() => kNotifs.insert(0, n));
     }
     // 제안 도착·수락·거절·새 요청·예약 결제·취소는 화면의 데이터도 바뀐 것 — 배너만 띄우면 홈의 "제안 N개"·"확정 대기 예약"이 그대로 남는다
-    const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED', 'RESERVATION_CONFIRMED', 'RESERVATION_CANCELLED'};
+    const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED', 'AI_PICK_REQUEST', 'RESERVATION_CONFIRMED', 'RESERVATION_CANCELLED'};
     if (dataChanging.contains(n.kind)) {
       _searchPageKey.currentState?.refreshOnVisit(force: true);
       if (n.kind == 'QUOTE_RECEIVED') _chatPageKey.currentState?.refreshRooms(); // 제안과 함께 생긴 채팅방

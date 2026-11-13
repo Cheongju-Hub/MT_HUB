@@ -9,6 +9,7 @@ import '../core/korean_text.dart';
 import '../widgets/quote_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/confetti.dart';
+import '../widgets/nudge_hosts_sheet.dart';
 import 'service_detail_page.dart';
 
 class PostDetailPage extends StatefulWidget {
@@ -42,6 +43,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
     super.initState();
     _wishListener = () { if (mounted) setState(() {}); };
     wishedPostIds.addListener(_wishListener);
+    // 제안을 기다리며 이 화면을 보고 있는데 제안이 도착하면(소켓 알림 → 목록 새로고침) 바로 바뀌어야 한다.
+    // 전에는 배너만 뜨고 이 화면은 "아직 제안이 없어요"로 남았다 (전시 시연의 핵심 장면)
+    postsRevision.addListener(_wishListener);
+    nudgedServices.addListener(_wishListener);
     // 홈의 "제안 N개 비교하고 고르기"로 들어왔는데 첫 화면은 그림·내가 쓴 조건뿐이고 제안은 스크롤해야 보였다.
     // 모집 중인 내 요청에 제안이 있으면 제안 목록으로 바로 내려 준다 (조건은 위로 올리면 그대로 있다)
     if (_isOwner && _post.isOpen && _post.bids.isNotEmpty) {
@@ -60,6 +65,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   @override
   void dispose() {
     wishedPostIds.removeListener(_wishListener);
+    postsRevision.removeListener(_wishListener);
+    nudgedServices.removeListener(_wishListener);
     super.dispose();
   }
 
@@ -418,7 +425,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       ),
                       SizedBox(height: post.bids.length > 1 ? 0 : 12),
                       if (post.bids.isNotEmpty) _buildBudgetBar(post),
-                      if (post.bids.isEmpty)
+                      if (post.bids.isEmpty && _isOwner && post.isOpen)
+                        _buildWaitingPanel(post)
+                      else if (post.bids.isEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Column(
@@ -431,11 +440,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
                               const SizedBox(height: 12),
                               const Text('아직 제안이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                               const SizedBox(height: 4),
-                              Text(_isOwner ? '사장님들이 요청 보드에서 내 조건을 보고 있어요' : '첫 제안을 보내보세요',
+                              // 모집 중인 내 요청은 위의 진행 상황 패널 — 여기는 남의 요청이거나 마감된 내 요청
+                              Text(_isOwner ? '제안 없이 마감된 요청이에요' : '첫 제안을 보내보세요',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
-                              // 기다리기만 하지 않게 — 같은 카테고리 서비스를 바로 둘러보고 예약·찜할 수 있다
-                              if (_isOwner && post.isOpen) _buildWhileWaiting(post),
                             ],
                           ),
                         )
@@ -678,13 +686,23 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             ),
                           );
                         })
-                      // ── 내 게시글 + 입찰 없을 때: 대기 안내 ──────────
-                      : Container(
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
-                          child: const Text('사장님의 제안을 기다리는 중이에요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
-                        ),
+                      // ── 내 게시글 + 입찰 없을 때: 아직 아무에게도 직접 안 보냈으면 보내기, 보냈으면 대기 안내 ──
+                      : nudgedFor(post.id).isEmpty && nudgeRemaining(post) > 0
+                          ? ElevatedButton.icon(
+                              onPressed: () => _nudgeHosts(post),
+                              icon: const Icon(Icons.send_rounded, size: 18),
+                              label: const Text('맞는 사장님께 내 요청 보내기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                              style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                            )
+                          : Container(
+                              height: 52,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
+                              child: Text(
+                                nudgedFor(post.id).isEmpty ? '사장님의 제안을 기다리는 중이에요' : '사장님 ${nudgedFor(post.id).length}곳에 보냈어요 · 제안을 기다리는 중',
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
+                              ),
+                            ),
                   ),
                 ],
               ),
@@ -742,6 +760,102 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 맞는 사장님께 요청 보내기 시트 → 보냈으면 알려 준다
+  Future<void> _nudgeHosts(PostData post) async {
+    final n = await showNudgeHostsSheet(context, post);
+    if (n == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(n > 0 ? '사장님 $n곳에 내 요청을 보냈어요. 제안이 오면 바로 알려 드릴게요' : '알림을 받을 수 있는 사장님이 없었어요. 요청 보드에서는 계속 보여요'),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: n > 0 ? AppColors.green : AppColors.orange,
+    ));
+  }
+
+  /// 제안을 기다리는 내 요청 — 전에는 모래시계와 "사장님들이 보고 있어요" 한 줄뿐이라,
+  /// 실서버에서 첫 제안을 기다리는 몇 분이 멈춘 화면처럼 보였다. 지금 어디까지 왔는지와
+  /// 손님이 할 수 있는 일(맞는 사장님께 직접 보내기)을 보여 준다
+  Widget _buildWaitingPanel(PostData post) {
+    final me = UserSession.instance.userId;
+    final hostCount = {
+      for (final s in kServices)
+        if (s.category == post.cat && (me == null || s.hostId != me)) s.hostId ?? s.hostName,
+    }.length;
+    final sent = nudgedFor(post.id).length;
+    final left = nudgeRemaining(post);
+    Widget step(bool done, String title, String sub, {bool now = false}) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24, height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: done ? AppColors.green : (now ? AppColors.primary3 : AppColors.surface),
+                  border: Border.all(color: done ? AppColors.green : (now ? AppColors.primary : AppColors.border), width: 1.5),
+                ),
+                child: done
+                    ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+                    : now
+                        ? const Icon(Icons.more_horiz_rounded, size: 15, color: AppColors.primary)
+                        : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: done || now ? AppColors.dark : AppColors.mid)),
+                    const SizedBox(height: 2),
+                    Text(keepWords(sub), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600, height: 1.4)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+            decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                step(true, '요청을 올렸어요',
+                    hostCount > 0 ? '${post.cat} 사장님 $hostCount곳이 요청 보드에서 볼 수 있어요' : '${post.cat} 사장님들이 요청 보드에서 볼 수 있어요'),
+                if (sent > 0)
+                  step(true, '사장님 $sent곳에 직접 보냈어요', '사장님 폰에 내 요청 알림이 갔어요')
+                else if (left > 0)
+                  step(false, '맞는 사장님께 직접 보내기', '기다리기만 하는 것보다 제안이 빨리 와요', now: true),
+                step(false, '첫 제안 기다리는 중', '제안이 오면 알림과 함께 이 화면에 바로 나타나요', now: sent > 0 || left == 0),
+                // 처음 보내기는 아래 고정 버튼 — 보낸 뒤에는 남은 곳에 더 보낼 수 있게 여기에
+                if (left > 0 && sent > 0) ...[
+                  const SizedBox(height: 2),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _nudgeHosts(post),
+                      icon: const Icon(Icons.send_rounded, size: 18),
+                      label: Text('다른 사장님께도 보내기 · $left곳', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // 기다리기만 하지 않게 — 같은 카테고리 서비스를 바로 둘러보고 예약·찜할 수 있다
+          _buildWhileWaiting(post),
+        ],
       ),
     );
   }

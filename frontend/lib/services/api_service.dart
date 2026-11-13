@@ -674,13 +674,16 @@ class ApiService {
     String? category,
     required Map<String, dynamic> conditions,
     required List<String> serviceIds,
+    String? postId, // 이미 올린 요청을 보여 줄 때 — 서버가 알림 대상을 이 요청으로 잡으면 사장님이 누르자마자 요청이 열린다 (backend_todo "요청 보여 주기")
   }) async {
     if (isMockMode) {
       await Future.delayed(const Duration(milliseconds: 600));
-      _mockIncomingAiPick();
+      // 요청 보여 주기는 손님 폰 장면 — 사장님 알림(내가 받는 흉내)은 AI 픽 화면에서만 흘린다
+      if (postId == null) _mockIncomingAiPick();
       return serviceIds.length;
     }
     final data = await _request('POST', '/ai-pick/notifications', body: {
+      'postId': ?int.tryParse(postId ?? ''),
       'query': query,
       'category': ?_categoryToBackend[category],
       'conditions': _jsonSafe(conditions),

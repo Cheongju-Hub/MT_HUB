@@ -321,3 +321,21 @@ Mock 모드는 기본으로 꺼져 있어서 옵션 없이 실행하면 실제 �
 - **로컬 커밋 대기(백엔드)**: I-01/I-02/I-11 수정 + `V27__add_reservation_total_price.sql`. 이 PC에는 DB가 없어 통합 테스트는 못 돌렸고, 컴파일·단위 테스트(`ReservationPriceTest`, `PriceEstimatorTest`, `RefundPolicyTest`)만 통과. 배포 전 `./gradlew test`(DB 있는 곳) 부탁.
 - **이름·전화번호 서버 검증**: `UserUpdateRequest`에 규칙이 없다 — 앱 규칙(완성 한글·영문 2~20자, 휴대폰 01X 10~11자리)과 같게 `@Pattern` 추가 권장.
 - **배포 순서 주의 (I-02)**: 서버가 총액을 받기 시작하면, 예전 웹·예전 APK는 바로 예약 결제 화면에 옵션 1회 가격을 띄웠다가 결제 준비에서 "결제 금액이 변경됐어요"로 멈춘다(2박 이상 펜션, 2명 이상 식당, 2일 이상 파티룸·워크숍·버스). 1박 펜션은 금액이 같아 영향 없음. → 백엔드 배포와 **같은 때** 웹 재배포(Vercel은 김민석 님 커밋으로만 배포됨, 11/14 확인: 배포본에 11/11 커밋 "회비 안내"가 없음)와 새 APK가 필요.
+
+## 요청 보여 주기 — 손님이 맞는 사장님께 "내 요청 봐 주세요" (11/14 · 전시 핵심)
+
+손님이 요청을 올린 뒤(등록 축하 창 "맞는 사장님께 바로 보내기", 요청 상세 아래 "맞는 사장님께 내 요청 보내기") 같은 카테고리 서비스 최대 5곳을 골라 알림을 보낸다. 새 API 없이 **기존 `POST /ai-pick/notifications`를 그대로** 쓰고, 본문에 `postId`(숫자)를 더 보낸다. 지금 서버는 모르는 필드라 무시하고, 알림은 대상 없이 가서 사장님이 누르면 앱이 "내 서비스에 맞는 요청" 보드로 보낸다(동작은 함).
+
+```json
+{ "postId": 123, "query": "20명 펜션 찾아요", "category": "PENSION",
+  "conditions": { "postId": "123", "title": "...", "region": "...", "headcount": 20, "budget": 1000000, "schedule": "..." },
+  "serviceIds": [11, 12, 13] }
+```
+
+서버에서 바꿀 것 (작음, `AiPickNotifyRequest` + `AiPickService.notifyHosts`):
+1. `AiPickNotifyRequest`에 `Long postId`(선택) 추가.
+2. `postId`가 있으면: 글이 있고 **작성자 = 요청한 손님**이고 모집 중인지 확인(아니면 403/400). 알림은 `notificationService.send(host, AI_PICK_REQUEST, message, NotificationTarget.POST, postId)` — 대상이 붙으면 앱은 고칠 것 없이 누르는 즉시 그 요청 상세(견적 보내기 버튼)로 간다.
+3. 문구: `"'" + post.getTitle() + "' 요청을 보고 제안해 달라고 손님이 보냈어요"` 정도(지금 "AI 픽 요청이 도착했어요. … 게스트와 매칭을 시작해보세요"는 어디로 가야 할지 모름).
+4. 남용 막기(권장): 같은 글·같은 사장님에게는 한 번만(이미 보낸 사장님은 건너뛰고 `sentCount`에서 뺌), 이미 이 글에 견적을 낸 사장님 제외. 앱도 한 번에 5곳, 같은 곳 두 번은 막지만 API 직접 호출은 열려 있다.
+
+`postId`가 없으면(AI 픽 화면) 지금과 같게 동작하면 된다.

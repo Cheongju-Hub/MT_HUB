@@ -728,9 +728,9 @@ class _DemoAccountSheetState extends State<_DemoAccountSheet> {
     String guest(int n) => demoRequests.length >= n ? demoRequests[n - 1].author : '손님 $n';
     String host(int n) => hosts.length >= n ? hosts[n - 1] : '사장님 $n';
     return [
-      _DemoAccount('손님', guest(1), 'demo-guest-1@spacehub.test', '발표용 · 제안 2개 받은 요청'),
+      _DemoAccount('손님', guest(1), 'demo-guest-1@spacehub.test', '대표 · 제안 2개 받은 요청'),
       _DemoAccount('손님', guest(2), 'demo-guest-2@spacehub.test', '예비'),
-      _DemoAccount('사장님', host(2), 'demo-host-2@spacehub.test', '발표용 · 견적 보낼 사장님'),
+      _DemoAccount('사장님', host(2), 'demo-host-2@spacehub.test', '대표 · 견적 보낼 사장님'),
       _DemoAccount('사장님', host(1), 'demo-host-1@spacehub.test', '예비 · 이미 제안함'),
       _DemoAccount('사장님', host(3), 'demo-host-3@spacehub.test', '예비 · 이미 제안함'),
     ];
