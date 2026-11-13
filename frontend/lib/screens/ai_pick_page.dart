@@ -81,7 +81,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     ('cat', '무엇', ['펜션', '식당', '전세버스', '워크숍', '파티룸']),
     ('people', '인원', ['10명', '20명', '30명', '50명']),
     ('stay', '일정', ['당일', '1박', '2박']),
-    ('region', '지역', ['청주', '충주', '제천', '대전']),
+    ('region', '지역', ['청주·충북', '충남·대전', '경기', '강원']), // 요청서 지역 칸과 같은 말 (충주·제천은 요청서 지역으로 읽히지 않았다)
   ];
   final _quick = <String, String>{};
   String _lastQuick = '';

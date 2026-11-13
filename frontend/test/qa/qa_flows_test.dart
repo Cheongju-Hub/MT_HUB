@@ -242,12 +242,12 @@ void main() {
     await tapText(tester, '펜션');
     await tapText(tester, '30명');
     await tapText(tester, '1박');
-    await tapText(tester, '청주');
+    await tapText(tester, '청주·충북');
     await settle(tester);
     await shot(tester, '01_quick_picked');
-    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주에서 1박, 30명이 갈 펜션 찾아요');
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주·충북에서 1박, 30명이 갈 펜션 찾아요');
     await tapText(tester, '식당'); // 식당으로 바꾸면 "1박"은 빠진다(펜션으로 읽히지 않게)
-    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주에서 30명이 갈 식당 찾아요');
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주·충북에서 30명이 갈 식당 찾아요');
     await tapText(tester, '펜션');
     await tester.tap(find.text('AI 매칭 시작하기'));
     await settle(tester, const Duration(seconds: 5));
