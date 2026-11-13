@@ -294,7 +294,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ],
             ),
             const SizedBox(height: 18),
-            const Text('옵션 선택', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+            Text(_optionHeading(item.category), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
             const SizedBox(height: 8),
             ...item.options.map((o) => GestureDetector(
               onTap: () => setSheetState(() {
@@ -336,7 +336,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       ],
                     ),
                   ),
-                  Text('₩${o.price.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                  // 상세의 옵션 카드와 같은 표기 — "₩680,000 / 1박" (총액은 아래 결제 예정 금액에)
+                  Text('₩${formatWon(o.price)}${priceUnitOf(item.category).isEmpty ? '' : ' / ${priceUnitOf(item.category)}'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
                 ]),
               ),
             )),
