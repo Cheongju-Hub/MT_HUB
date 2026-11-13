@@ -46,17 +46,79 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   String _reviewSort = '최신순'; // ✅ 리뷰 정렬 방식
   static const _reviewSorts = ['최신순', '별점 높은순', '별점 낮은순'];
 
-  /// 서비스 이름·지역을 클립보드로 복사 (앱 내 링크가 없어서 글자로 공유한다)
-  Future<void> _shareService() async {
+  static const _webBase = String.fromEnvironment('WEB_BASE_URL', defaultValue: 'https://mthubtest.vercel.app');
+
+  /// 단톡방에 붙여 넣을 소개 글 — 이름·지역·가격·평점·인원을 줄마다 (전에는 한 줄로 이어 붙인 글이라 읽기 어려웠다, 팀 테스트 11/11)
+  String _shareText() {
     final item = widget.item;
-    await Clipboard.setData(ClipboardData(text: 'SPACE HUB · ${item.title}${item.location.isEmpty ? '' : ' (${item.location})'} ${item.price}'));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('서비스 정보를 복사했어요'),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: AppColors.primary,
-      duration: Duration(seconds: 2),
-    ));
+    final unit = priceUnitOf(item.category);
+    final prices = item.options.map((o) => o.price).where((p) => p > 0).toList()..sort();
+    final most = item.options.isEmpty ? 0 : item.options.map((o) => o.capacity).reduce((a, b) => a > b ? a : b);
+    return [
+      '[SPACE HUB] ${item.title}',
+      [
+        if (item.location.isNotEmpty) item.location,
+        if (prices.isNotEmpty) '${unit.isEmpty ? '' : '$unit '}₩${formatWon(prices.first)}부터' else '가격은 요청으로 제안 받기',
+      ].join(' · '),
+      if (_reviews.isNotEmpty) '★ $_score (리뷰 ${_reviews.length}개)',
+      if (most > 0) '최대 $most명까지',
+      '',
+      'SPACE HUB에서 "${item.title}"을(를) 검색해 보세요',
+      _webBase,
+    ].join('\n');
+  }
+
+  /// 공유 — 보낼 글을 미리 보여 주고 복사한다 (앱 안 링크가 없어서 글로 공유한다)
+  Future<void> _shareService() async {
+    final text = _shareText();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 18),
+            const Text('친구에게 공유하기', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            const SizedBox(height: 4),
+            const Text('아래 글을 복사해 단톡방에 붙여 넣어 보세요', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+              child: Text(text, style: const TextStyle(fontSize: 13, color: AppColors.dark, height: 1.6, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: text));
+                if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('공유할 글을 복사했어요. 단톡방에 붙여 넣어 보세요'),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: AppColors.primary,
+                  duration: Duration(seconds: 2),
+                ));
+              },
+              icon: const Icon(Icons.copy_rounded, size: 18, color: Colors.white),
+              label: const Text('글 복사하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                elevation: 0,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   bool get _hasSimilar => kServices.any((s) => s.category == widget.item.category && s.id != widget.item.id);
@@ -68,7 +130,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       if (byDate != 0) return byDate;
       return (int.tryParse(b.id) ?? 0).compareTo(int.tryParse(a.id) ?? 0);
     }
-    final list = List<ReviewItem>.from(widget.item.reviews);
+    final list = List<ReviewItem>.from(_reviews);
     switch (_reviewSort) {
       case '별점 높은순':
         list.sort((a, b) { final c = b.rating.compareTo(a.rating); return c != 0 ? c : newer(a, b); });
@@ -80,11 +142,24 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     return list;
   }
 
+  // 리뷰는 열 때마다 서버에서 다시 받는다 — 목록에 담아 둔 것은 홈을 처음 불러올 때의 것이라 방금 쓴 리뷰가 빠져 있었다
+  List<ReviewItem>? _freshReviews;
+  List<ReviewItem> get _reviews => _freshReviews ?? widget.item.reviews;
+  String get _score => _reviews.isEmpty
+      ? widget.item.score
+      : (_reviews.map((r) => r.rating).reduce((a, b) => a + b) / _reviews.length).toStringAsFixed(1);
+
+  Future<void> _refreshReviews() async {
+    final list = await ApiService.fetchServiceReviews(widget.item.id);
+    if (list != null && mounted) setState(() => _freshReviews = list);
+  }
+
   @override
   void initState() {
     super.initState();
     _wishListener = () { if (mounted) setState(() {}); };
     wishedServiceIds.addListener(_wishListener);
+    _refreshReviews();
   }
 
   @override
@@ -122,6 +197,23 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     if (!ctx.mounted) return null;
     final now = DateTime.now();
     final booked = detail;
+    // 식당처럼 하루만 이용하는 곳은 날짜 하나만 고른다 (기간 달력이면 7박 8일도 골라졌다 — 팀 테스트 11/11)
+    if (isSingleDayCategory(widget.item.category)) {
+      final today = DateTime(now.year, now.month, now.day);
+      var initial = today;
+      while (booked != null && booked.isBooked(initial) && initial.isBefore(today.add(const Duration(days: 364)))) {
+        initial = initial.add(const Duration(days: 1));
+      }
+      final day = await showDatePicker(
+        context: ctx,
+        firstDate: today,
+        initialDate: initial,
+        lastDate: today.add(const Duration(days: 365)),
+        helpText: '이용 날짜 선택',
+        selectableDayPredicate: booked == null ? null : (d) => !booked.isBooked(d),
+      );
+      return day == null ? null : DateTimeRange(start: day, end: day);
+    }
     final range = await showDateRangePicker(
       context: ctx,
       firstDate: now,
@@ -129,7 +221,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       helpText: '이용 날짜 선택 (최대 $_maxBookingDays일)',
       selectableDayPredicate: booked == null ? null : (day, _, _) => !booked.isBooked(day),
     );
-    // 금액은 옵션 1회분이라(Q24) 긴 기간을 고르면 그 기간 전체가 1회 가격에 묶인다 — 단체 모임 기준 최대 7박으로
+    // 한 번에 너무 긴 기간은 받지 않는다 — 단체 모임 기준 최대 7박
     if (range != null && range.end.difference(range.start).inDays + 1 > _maxBookingDays) {
       if (ctx.mounted) onError('한 번에 최대 $_maxBookingDays일(${_maxBookingDays - 1}박)까지 예약할 수 있어요');
       return null;
@@ -266,7 +358,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   const SizedBox(width: 10),
                   Text(
                     (startDate != null && endDate != null)
-                        ? '${startDate!.year}.${startDate!.month.toString().padLeft(2, '0')}.${startDate!.day.toString().padLeft(2, '0')} — ${endDate!.year}.${endDate!.month.toString().padLeft(2, '0')}.${endDate!.day.toString().padLeft(2, '0')}'
+                        ? (startDate == endDate
+                            ? '${startDate!.year}.${startDate!.month.toString().padLeft(2, '0')}.${startDate!.day.toString().padLeft(2, '0')}'
+                            : '${startDate!.year}.${startDate!.month.toString().padLeft(2, '0')}.${startDate!.day.toString().padLeft(2, '0')} — ${endDate!.year}.${endDate!.month.toString().padLeft(2, '0')}.${endDate!.day.toString().padLeft(2, '0')}')
                         : '날짜를 선택해주세요',
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark),
                   ),
@@ -293,6 +387,25 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 child: Container(width: 36, height: 36, decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.primary, width: 1.5)), child: const Icon(Icons.add, size: 16, color: AppColors.primary)),
               ),
             ]),
+            // 결제할 총액 — 박수·인원을 고르면 바로 바뀐다 (가격은 "1박", "1인" 같은 단위 가격이라 총액을 따로 보여 준다)
+            if (startDate != null && endDate != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
+                child: Row(children: [
+                  const Text('결제 예정 금액', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                  const Spacer(),
+                  if (bookingTotalBreakdown(item.category, headcount, startDate!, endDate!) case final how?)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text('₩${formatWon(selectedOption.price)} $how', style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                    ),
+                  Text('₩${formatWon(estimateBookingTotal(item.category, selectedOption.price, selectedOption.capacity, headcount, startDate!, endDate!))}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                ]),
+              ),
+            ],
             if (sheetError != null) ...[
               const SizedBox(height: 14),
               Row(children: [
@@ -316,9 +429,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     return;
                   }
                   setSheetState(() { isSubmitting = true; sheetError = null; });
-                  final String reservationId;
+                  final ({String id, int? price}) created;
                   try {
-                    reservationId = await ApiService.createReservation(
+                    created = await ApiService.createReservationWithPrice(
                       optionId: selectedOption.id,
                       startDate: startDate!,
                       endDate: endDate!,
@@ -333,13 +446,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   if (!mounted) return;
                   String d(DateTime v) => '${v.year}.${v.month.toString().padLeft(2, '0')}.${v.day.toString().padLeft(2, '0')}';
                   final receipt = await openCheckout(context, CheckoutOrder(
-                    reservationId: reservationId,
+                    reservationId: created.id,
                     title: item.title,
                     optionName: selectedOption.name,
                     hostName: item.hostName,
                     schedule: startDate == endDate ? d(startDate!) : '${d(startDate!)} — ${d(endDate!)}',
                     headcount: headcount,
-                    amount: selectedOption.price,
+                    // 서버가 정한 금액 그대로 — 결제 준비에서 서버가 같은 금액인지 확인한다
+                    amount: created.price ?? estimateBookingTotal(item.category, selectedOption.price, selectedOption.capacity, headcount, startDate!, endDate!),
                   ));
                   if (!mounted) return;
                   if (receipt == null) {
@@ -556,13 +670,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                           const SizedBox(width: 3),
                           Text(item.location, style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
                           const SizedBox(width: 12),
-                          if (item.reviews.isEmpty)
+                          if (_reviews.isEmpty)
                             const Text('아직 리뷰가 없어요', style: TextStyle(fontSize: 12, color: AppColors.light))
                           else ...[
                             const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
                             const SizedBox(width: 3),
-                            Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
-                            Text(' (${item.reviewCount}개 리뷰)', style: const TextStyle(fontSize: 12, color: AppColors.light)),
+                            Text(_score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                            Text(' (${_reviews.length}개 리뷰)', style: const TextStyle(fontSize: 12, color: AppColors.light)),
                           ],
                         ],
                       ),
@@ -619,55 +733,64 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 
                       const SizedBox(height: 18),
 
-                      // ── 옵션(세부 서비스) — 눌러서 사진·인원·편의시설을 예약 전에 확인 ──────────────
+                      // ── 옵션(세부 서비스) — 고르는 곳이라는 게 보이게: 제목에 무엇을 고르는지, 카드마다 "선택" 버튼 ──────────────
+                      // (팀 테스트 11/11: "옵션"이라는 말과 화살표만으로는 눌러서 예약하는 곳인지 알기 어려웠다)
                       if (item.options.isNotEmpty) ...[
-                        const Text('옵션', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(_optionHeading(item.category), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                            const SizedBox(width: 6),
+                            Text('${item.options.length}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _ownerView ? '손님에게 이렇게 보여요' : '카드를 누르면 사진·편의시설을 보고, 선택을 누르면 바로 날짜를 골라요',
+                          style: const TextStyle(fontSize: 11.5, color: AppColors.light, fontWeight: FontWeight.w600),
+                        ),
                         const SizedBox(height: 12),
                         ...item.options.map(_buildOptionCard),
                         const SizedBox(height: 10),
                       ],
 
-                      // ── 주요 시설/특징 ──────────────
+                      // ── 주요 시설/특징 — 같은 크기의 두 줄 타일로 (글자 길이마다 크기가 달랐던 알약 모양은 들쭉날쭉해 보였다, 팀 테스트 11/11) ──
                       if (item.highlights.isNotEmpty) ...[
                       const Text('주요 시설 및 특징', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                       const SizedBox(height: 12),
-                      // 글자 길이만큼의 칩을 줄바꿈해 늘어놓는다. (전에는 GridView라 상태 표시줄 높이만큼 위 여백이 생기고 칩이 반 폭으로 늘어났다)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: item.highlights.map((h) {
-                          IconData ico;
-if (h.contains('주차')) {
-    ico = Icons.local_parking_rounded;
-  } else if (h.contains('바비큐') || h.contains('바베큐') || h.contains('취사')) {
-    ico = Icons.outdoor_grill_rounded;
-  } else if (h.contains('수영') || h.contains('풀')) {
-    ico = Icons.pool_rounded;
-  } else if (h.contains('와이파이') || h.contains('WiFi')) {
-    ico = Icons.wifi_rounded;
-  } else if (h.contains('버스') || h.contains('픽업')) {
-    ico = Icons.directions_bus_rounded;
-  } else if (h.contains('명') || h.contains('인원')) {
-    ico = Icons.group_rounded;
-  } else if (h.contains('단독') || h.contains('전용')) {
-    ico = Icons.lock_rounded;
-  } else {
-    ico = Icons.check_circle_rounded;
-  }
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(color: item.tagColor.withAlpha(26), borderRadius: BorderRadius.circular(20)),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(ico, size: 14, color: item.tagColor),
-                                const SizedBox(width: 6),
-                                Flexible(child: Text(h, style: TextStyle(fontSize: 12.5, color: item.tagColor, fontWeight: FontWeight.w700))),
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
+                      LayoutBuilder(builder: (context, box) {
+                        final tileWidth = (box.maxWidth - 8) / 2;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final h in item.highlights)
+                              Container(
+                                width: tileWidth,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppColors.border, width: 1.5),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 30, height: 30,
+                                      decoration: BoxDecoration(color: item.tagColor.withAlpha(26), borderRadius: BorderRadius.circular(9)),
+                                      child: Icon(_highlightIcon(h), size: 16, color: item.tagColor),
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      child: Text(h, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 12.5, color: AppColors.dark, fontWeight: FontWeight.w700, height: 1.3)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
 
                       ],
                       const SizedBox(height: 18),
@@ -735,23 +858,23 @@ if (h.contains('주차')) {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(10)),
-                                child: Text('${item.reviews.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                                child: Text('${_reviews.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.primary)),
                               ),
                             ],
                           ),
-                          if (item.reviews.isNotEmpty)
+                          if (_reviews.isNotEmpty)
                             Row(
                               children: [
                                 const Icon(Icons.star_rounded, size: 14, color: AppColors.yellow),
                                 const SizedBox(width: 3),
-                                Text(item.score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                                Text(_score, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
                               ],
                             ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       // ✅ 리뷰가 없을 때 빈 칸 대신 안내
-                      if (item.reviews.isEmpty)
+                      if (_reviews.isEmpty)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 22),
@@ -767,8 +890,8 @@ if (h.contains('주차')) {
                           ),
                         ),
                       // ✅ 별점 평균 + 분포 바
-                      if (item.reviews.isNotEmpty) Builder(builder: (ctx) {
-                        final avg = item.reviews.map((r) => r.rating).reduce((a, b) => a + b) / item.reviews.length;
+                      if (_reviews.isNotEmpty) Builder(builder: (ctx) {
+                        final avg = _reviews.map((r) => r.rating).reduce((a, b) => a + b) / _reviews.length;
                         return Container(
                           padding: const EdgeInsets.all(14),
                           margin: const EdgeInsets.only(bottom: 14),
@@ -782,7 +905,7 @@ if (h.contains('주차')) {
                                   const SizedBox(height: 4),
                                   Row(children: List.generate(5, (i) => Icon(i < avg.floor() ? Icons.star_rounded : (i < avg ? Icons.star_half_rounded : Icons.star_border_rounded), size: 14, color: AppColors.yellow))),
                                   const SizedBox(height: 2),
-                                  Text('${item.reviews.length}개', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                  Text('${_reviews.length}개', style: const TextStyle(fontSize: 10, color: AppColors.light, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                               const SizedBox(width: 16),
@@ -791,8 +914,8 @@ if (h.contains('주차')) {
                                 child: Column(
                                   children: List.generate(5, (i) {
                                     final star = 5 - i;
-                                    final cnt = item.reviews.where((r) => r.rating.round() == star).length;
-                                    final ratio = item.reviews.isEmpty ? 0.0 : cnt / item.reviews.length;
+                                    final cnt = _reviews.where((r) => r.rating.round() == star).length;
+                                    final ratio = _reviews.isEmpty ? 0.0 : cnt / _reviews.length;
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 2),
                                       child: Row(
@@ -825,7 +948,7 @@ if (h.contains('주차')) {
                         );
                       }),
                       // ✅ 리뷰 정렬 탭
-                      if (item.reviews.length > 1)
+                      if (_reviews.length > 1)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: Row(
@@ -977,6 +1100,29 @@ if (h.contains('주차')) {
                   const SizedBox(width: 10),
                   // ✅ 즉시예약은 협상/채팅이 필요 없어 예약 버튼만 노출
                   // (채팅은 견적 제출 시에만 자동 생성되므로 즉시예약 서비스엔 채팅방이 없음)
+                  // 가격 옵션이 없는 곳은 바로 예약할 수 없다 — 누르면 막히는 "예약하기" 대신, 할 수 있는 일(요청 올리고 제안 받기)을 버튼으로
+                  // (팀 테스트 11/11: 예약하기를 누르면 "옵션이 아직 등록되지 않았어요"만 떴다)
+                  if (widget.item.options.isEmpty)
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: widget.onRequestQuote,
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                          backgroundColor: AppColors.dark,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                        child: const Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('요청 올리고 제안 받기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                            SizedBox(height: 1),
+                            Text('아직 바로 예약 가격이 없는 곳이에요', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white70)),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
                   Expanded(
                     child: ElevatedButton(
                       onPressed: _isBooked ? null : () => _showBookingSheet(),
@@ -1041,11 +1187,55 @@ if (h.contains('주차')) {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.light),
+            // 손님에게는 바로 이 옵션으로 날짜를 고르는 버튼, 사장님(내 서비스 보기)에게는 자세히 보기 화살표
+            if (_ownerView)
+              const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.light)
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: ElevatedButton(
+                  onPressed: () => _showBookingSheet(preselected: o),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    minimumSize: const Size(0, 36),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 0,
+                  ),
+                  child: const Text('선택', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
+                ),
+              ),
           ],
         ),
       ),
     );
+  }
+
+  /// 옵션 목록 제목 — 무엇을 고르는지 카테고리 말로
+  static String _optionHeading(String category) => switch (category) {
+    '펜션' => '객실 선택',
+    '전세버스' => '차량 선택',
+    '식당' => '메뉴·자리 선택',
+    '워크숍' || '파티룸' => '공간 선택',
+    _ => '옵션 선택',
+  };
+
+  /// 시설·특징 이름에 맞는 아이콘
+  static IconData _highlightIcon(String h) {
+    if (h.contains('주차')) return Icons.local_parking_rounded;
+    if (h.contains('바비큐') || h.contains('바베큐') || h.contains('취사') || h.contains('그릴')) return Icons.outdoor_grill_rounded;
+    if (h.contains('수영') || h.contains('풀')) return Icons.pool_rounded;
+    if (h.contains('족구') || h.contains('운동') || h.contains('축구') || h.contains('체육')) return Icons.sports_soccer_rounded;
+    if (h.contains('노래') || h.contains('음향') || h.contains('마이크')) return Icons.mic_rounded;
+    if (h.contains('빔') || h.contains('프로젝터') || h.contains('스크린') || h.contains('TV')) return Icons.tv_rounded;
+    if (h.contains('와이파이') || h.contains('WiFi') || h.contains('wifi')) return Icons.wifi_rounded;
+    if (h.contains('버스') || h.contains('픽업')) return Icons.directions_bus_rounded;
+    if (h.contains('뷰') || h.contains('전망') || h.contains('호수') || h.contains('바다') || h.contains('계곡')) return Icons.landscape_rounded;
+    if (h.contains('명') || h.contains('인원') || h.contains('단체')) return Icons.group_rounded;
+    if (h.contains('단독') || h.contains('전용') || h.contains('프라이빗')) return Icons.lock_rounded;
+    if (h.contains('반려')) return Icons.pets_rounded;
+    if (h.contains('주방') || h.contains('식사') || h.contains('조식')) return Icons.restaurant_rounded;
+    return Icons.check_circle_rounded;
   }
 
   Widget _buildReviewCard(ReviewItem review, Color accentColor) {

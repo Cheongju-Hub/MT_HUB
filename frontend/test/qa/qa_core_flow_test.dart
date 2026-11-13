@@ -109,7 +109,17 @@ void main() {
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);
     await shot(tester, '12_reservation_paid');
+    // 결제 완료 창을 닫은 뒤에도 예약 내역에서 회비 안내를 다시 복사할 수 있다
+    await tester.scrollUntilVisible(find.text('회비 안내').first, 120, scrollable: find.byType(Scrollable).first);
+    expect(find.text('회비 안내'), findsWidgets);
+    // 이용 전에는 리뷰를 쓸 수 없다 (팀 테스트 11/11 "예약만 해도 리뷰 쓰기 가능")
+    expect(find.text('리뷰 쓰기'), findsNothing);
     await back(tester);
+    // 이용이 끝난 뒤 마이 탭에 다시 오면 리뷰 작성 대기에 나타난다
+    ApiService.debugEndMockStays();
+    await tab(tester, '홈');
+    await tab(tester, '마이');
+    await settle(tester, const Duration(seconds: 1));
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -500), warnIfMissed: false);
     await settle(tester);
     await tapText(tester, '리뷰 작성 대기');

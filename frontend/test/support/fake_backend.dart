@@ -47,6 +47,14 @@ class FakeBackend {
     _post['status'] = 'CLOSED';
   }
 
+  /// 시간이 흘러 손님의 예약 이용이 모두 끝났다 — 이용 날짜를 어제·오늘로 옮긴다 (리뷰는 이용이 끝나야 쓸 수 있다)
+  void endStays() {
+    for (final r in _reservations) {
+      r['startDate'] = _day(-1);
+      r['endDate'] = _day(0);
+    }
+  }
+
   /// 사장님이 보낸 견적을 손님이 거절한 상태로 시작한다 (글은 아직 모집 중)
   void markHostQuoteRejected() {
     _quoteSent = true;

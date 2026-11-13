@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/korean_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
-import '../models/reverse_data.dart' show openChatRoomId, payTarget, hostPhotoOf;
+import '../models/reverse_data.dart' show openChatRoomId, payTarget, hostPhotoOf, parseWon;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/chat_socket_service.dart';
@@ -148,6 +148,13 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
+  String? _perPersonText() {
+    final people = int.tryParse((widget.room.quotePeople ?? '').replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
+    final price = parseWon(_quotePrice ?? '');
+    if (people < 2 || price <= 0) return null;
+    return '1인 약 ₩${formatWon(((price / people) / 100).round() * 100)}';
+  }
+
   /// 빈 방 첫머리의 제안서 카드 — 금액·인원·기간·사장님 설명, 누르면 자세히 보고 수락·거절
   Widget _quoteCard() {
     final facts = [widget.room.quotePeople, widget.room.quotePeriod].whereType<String>().where((s) => s.isNotEmpty && s != '-').join(' · ');
@@ -190,7 +197,19 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   ),
               ]),
               const SizedBox(height: 10),
-              Text(_quotePrice!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              // 요청 상세의 제안 카드처럼 1인당 금액을 같이 — 단체 모임은 n분의 1로 비교한다
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 8,
+                children: [
+                  Text(_quotePrice!, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                  if (_perPersonText() case final each?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(each, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                    ),
+                ],
+              ),
               if (facts.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(keepWords(facts), style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),

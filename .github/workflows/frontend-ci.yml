@@ -25,7 +25,7 @@ jobs:
       - name: 정적 분석
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: 연동 형식 + 화면 흐름 (Mock)
-        run: flutter test test/api_contract_test.dart test/toss_result_test.dart test/search_keywords_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
+        run: flutter test test/api_contract_test.dart test/toss_result_test.dart test/search_keywords_test.dart test/booking_profile_rules_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 60s
       - name: 서버 실패 처리 (실서버 모드)
         run: flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 60s
       # 작은 폰(360×640)에서 글자가 크면 넘침·키보드 가림이 잘 생긴다(11/9~10 실제 버그 다수) — 가장 큰 글자(앱 상한 1.4배)로 한 번 더

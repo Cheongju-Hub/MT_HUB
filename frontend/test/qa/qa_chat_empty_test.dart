@@ -37,6 +37,7 @@ void main() {
     await shot(tester, '01_quote_card');
     expect(find.text('대청호스테이님의 제안서'), findsOneWidget);
     expect(find.text('₩950,000'), findsOneWidget);
+    expect(find.text('1인 약 ₩31,700'), findsOneWidget); // 요청 상세와 같은 1인당 금액
     expect(find.text('첫 메시지를 보내 일정을 조율해보세요'), findsNothing);
     expect(await tapText(tester, '자세히 보고 수락하기'), isTrue);
     await settle(tester);

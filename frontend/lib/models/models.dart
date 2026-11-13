@@ -220,6 +220,42 @@ String priceUnitOf(String category) => switch (category) {
   _ => '',
 };
 
+int _daysBetween(DateTime start, DateTime end) => end.isAfter(start)
+    ? DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays
+    : 0;
+
+/// 바로 예약 총액 — 백엔드 PriceEstimator와 같은 규칙.
+/// 펜션 = 1박 가격 × 박수(최소 1) × 객실 수, 전세버스 = 1대 1일 가격 × 일수 × 대수, 식당 = 1인 가격 × 인원, 워크숍·파티룸 = 1일 가격 × 일수.
+/// 예: 1박 68만원 펜션을 2박 → 136만원 (전에는 박수·인원과 관계없이 1회 가격만 결제됐다 — 통합테스트 I-02)
+int estimateBookingTotal(String category, int price, int capacity, int headcount, DateTime start, DateTime end) {
+  final gap = _daysBetween(start, end);
+  final nights = gap < 1 ? 1 : gap;
+  final days = gap + 1;
+  final units = headcount <= 0 || capacity <= 0 ? 1 : ((headcount + capacity - 1) ~/ capacity).clamp(1, 1 << 20);
+  return switch (category) {
+    '펜션' => price * nights * units,
+    '전세버스' => price * days * units,
+    '식당' => price * (headcount < 1 ? 1 : headcount),
+    '워크숍' || '파티룸' => price * days,
+    _ => price,
+  };
+}
+
+/// 총액이 어떻게 나왔는지 — "× 2박"처럼. 1회분 그대로면 null
+String? bookingTotalBreakdown(String category, int headcount, DateTime start, DateTime end) {
+  final gap = _daysBetween(start, end);
+  final (count, unit) = switch (category) {
+    '펜션' => (gap < 1 ? 1 : gap, '박'),
+    '전세버스' || '워크숍' || '파티룸' => (gap + 1, '일'),
+    '식당' => (headcount < 1 ? 1 : headcount, '명'),
+    _ => (1, ''),
+  };
+  return count <= 1 ? null : '× $count$unit';
+}
+
+/// 하루만 이용하는 카테고리 — 식당은 날짜 하나만 고른다 (팀 테스트 11/11: 식당을 7박 8일로 고를 수 있었다)
+bool isSingleDayCategory(String category) => category == '식당';
+
 // ── OptionDetail — 옵션 상세 페이지 (GET /services/{id}/options/{optionId})
 class OptionDetail {
   final ServiceOptionData option;

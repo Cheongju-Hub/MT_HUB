@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/theme.dart';
+import '../core/profile_rules.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
@@ -22,7 +24,7 @@ import 'host_reviews_page.dart';
 class _ProfileEditSheet extends StatefulWidget {
   final String initialName;
   final String initialEmail;
-  final void Function(String name, String email) onSaved;
+  final void Function(String name) onSaved; // 이메일은 로그인 계정이라 바꿀 수 없다 (회원정보 수정과 같은 규칙)
 
   const _ProfileEditSheet({
     required this.initialName,
@@ -37,19 +39,17 @@ class _ProfileEditSheet extends StatefulWidget {
 
 class _ProfileEditSheetState extends State<_ProfileEditSheet> {
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _emailCtrl;
+  String? _nameError;
 
   @override
   void initState() {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.initialName);
-    _emailCtrl = TextEditingController(text: widget.initialEmail);
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose(); // ✅ 위젯 소멸 시 자동 dispose
-    _emailCtrl.dispose();
     super.dispose();
   }
 
@@ -78,11 +78,27 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
             const SizedBox(height: 20),
             const Text('이름', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             const SizedBox(height: 6),
-            _inputField(_nameCtrl, action: TextInputAction.next),
+            _inputField(_nameCtrl, action: TextInputAction.done),
+            if (_nameError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(_nameError!, style: const TextStyle(fontSize: 11, color: AppColors.orange, fontWeight: FontWeight.w700)),
+              ),
             const SizedBox(height: 14),
             const Text('이메일', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
             const SizedBox(height: 6),
-            _inputField(_emailCtrl, type: TextInputType.emailAddress, action: TextInputAction.done),
+            // 로그인 계정이라 여기서는 바꿀 수 없다 — 전에는 인증 없이 바뀐 것처럼 보였다 (팀 테스트 11/11)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border, width: 1.5)),
+              child: Row(children: [
+                Expanded(child: Text(widget.initialEmail, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: AppColors.light))),
+                const Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.light),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            const Text('이메일은 로그인 계정이라 변경할 수 없어요.', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
               ],
             ))),
             const SizedBox(height: 20),
@@ -90,13 +106,13 @@ class _ProfileEditSheetState extends State<_ProfileEditSheet> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  final name = _nameCtrl.text.trim();
-                  final email = _emailCtrl.text.trim();
+                  final error = nameError(_nameCtrl.text);
+                  if (error != null) {
+                    setState(() => _nameError = error);
+                    return;
+                  }
                   Navigator.pop(context);
-                  widget.onSaved(
-                    name.isEmpty ? widget.initialName : name,
-                    email.isEmpty ? widget.initialEmail : email,
-                  );
+                  widget.onSaved(_nameCtrl.text.trim());
                 },
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
@@ -129,7 +145,9 @@ class MyPage extends StatefulWidget {
   final void Function(String hostName, {String? postId})? onNavigateToChat; // ✅ 찜 상세 → 채팅 바로 이동
   final String? initialSubPage; // ✅ 외부에서 서브페이지 지정 (예: 'quotes')
   final int? refreshTrigger; // ✅ 값이 바뀔 때마다 예약/견적/리뷰 재조회 (마이 탭 재진입 시)
-  const MyPage({super.key, this.newQuote, this.onNavigateToSearch, this.onNavigateToChat, this.initialSubPage, this.refreshTrigger});
+  /// 다른 탭에서 연 하위 화면(initialSubPage)을 뒤로 닫을 때 — 그 탭으로 돌아갔으면 true
+  final bool Function()? onExternalSubBack;
+  const MyPage({super.key, this.newQuote, this.onNavigateToSearch, this.onNavigateToChat, this.initialSubPage, this.refreshTrigger, this.onExternalSubBack});
 
   @override
   State<MyPage> createState() => _MyPageState();
@@ -148,8 +166,18 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     }
     if (_subPage == null) return false;
     if (_subPage == 'hostServices') _fetchServiceCount(); // 서비스를 등록·삭제했을 수 있다
-    setState(() => _subPage = null);
+    _closeSubPage();
     return true;
+  }
+
+  // 다른 탭(홈 "결제하기" 등)에서 바로 연 하위 화면 — 뒤로 누르면 마이 첫 화면이 아니라 온 탭으로 돌아간다 (팀 테스트 11/11)
+  String? _externalSub;
+
+  void _closeSubPage() {
+    final external = _externalSub != null && _externalSub == _subPage;
+    _externalSub = null;
+    setState(() => _subPage = null);
+    if (external) widget.onExternalSubBack?.call();
   }
 
   String? _subPage;
@@ -260,6 +288,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'reservationId': '${r['reservationId']}',
             'title': r['optionName'] as String,
             'date': reservationPeriod(r['startDate'] as String?, r['endDate'] as String?),
+            'startDate': r['startDate'] as String?,
+            'endDate': r['endDate'] as String?,
             'people': '${r['headcount']}명',
             'price': '₩${formatWon(r['price'] as int)}',
             'priceRaw': r['price'] as int,
@@ -318,6 +348,28 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     await _fetchReservations();
   }
 
+  int? _headcountOf(Map<String, dynamic> r) => int.tryParse('${r['people']}'.replaceAll(RegExp(r'[^\d]'), ''));
+
+  /// 단톡방에 붙여 넣을 회비 안내(결제 완료 화면과 같은 문구)
+  Future<void> _copyDues(Map<String, dynamic> r) async {
+    final order = CheckoutOrder(
+      reservationId: r['reservationId'] as String,
+      title: r['title'] as String,
+      hostName: r['hostName'] as String?,
+      schedule: r['date'] as String?,
+      headcount: _headcountOf(r),
+      amount: r['priceRaw'] as int,
+    );
+    await Clipboard.setData(ClipboardData(text: duesNotice(order, order.amount)));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('회비 안내를 복사했어요. 단톡방에 붙여 넣어 보세요'),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.primary,
+      duration: Duration(seconds: 2),
+    ));
+  }
+
   Future<void> _cancelReservation(Map<String, dynamic> r) async {
     final done = await showCancelReservationDialog(context, reservationId: r['reservationId'] as String);
     if (!done || !mounted) return;
@@ -341,10 +393,28 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   List<Map<String, String>> get _quotes => kMyQuotes;
   final List<Map<String, dynamic>> _reviews = [];
   final Set<String> _reviewedReservationIds = {};
-  // ✅ 리뷰 작성 대기 = 완료된(CONFIRMED) 예약 중 아직 리뷰를 안 쓴 것
+  // ✅ 리뷰 작성 대기 = 결제까지 끝난 예약 중 이용이 끝났고(마지막 날 포함) 아직 리뷰를 안 쓴 것
+  // (전에는 결제만 하면 이용 전에도 리뷰를 쓸 수 있었다 — 팀 테스트 11/11 "예약만 해도 리뷰 쓰기 가능")
   List<Map<String, dynamic>> get _pendingReviews => _reservations
-      .where((r) => r['reservationStatus'] == 'CONFIRMED' && r['paymentStatus'] == 'PAID' && !_reviewedReservationIds.contains(r['reservationId']))
+      .where((r) => _isPaidConfirmed(r) && _usageEnded(r) && !_reviewedReservationIds.contains(r['reservationId']))
       .toList();
+
+  static bool _isPaidConfirmed(Map<String, dynamic> r) => r['reservationStatus'] == 'CONFIRMED' && r['paymentStatus'] == 'PAID';
+
+  /// 이용 마지막 날 — 끝나는 날이 없으면 시작일
+  static DateTime? _lastUseDay(Map<String, dynamic> r) =>
+      DateTime.tryParse((r['endDate'] ?? r['startDate'] ?? '') as String);
+
+  /// 오늘이 이용 마지막 날이거나 그 뒤면 이용이 끝난 것으로 본다. 날짜를 모르면 막지 않는다
+  static bool _usageEnded(Map<String, dynamic> r) {
+    final last = _lastUseDay(r);
+    if (last == null) return true;
+    final now = DateTime.now();
+    return !DateTime(last.year, last.month, last.day).isAfter(DateTime(now.year, now.month, now.day));
+  }
+
+  // 리뷰 관리에서 먼저 보여 줄 쪽 — '작성한 리뷰'로 들어오면 작성한 리뷰, '리뷰 작성 대기'로 들어오면 대기 (팀 테스트 11/11)
+  bool _reviewShowWritten = false;
 
   Future<void> _fetchReviews() async {
     try {
@@ -395,12 +465,11 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       builder: (ctx) => _ProfileEditSheet(
         initialName: _userName,
         initialEmail: _userEmail,
-        onSaved: (name, email) async {
-          setState(() {
-            UserSession.instance.name  = name;
-            UserSession.instance.email = email; // 🔄 백엔드에 email 수정 개념이 없어 로컬 표시용으로만 반영
-          });
+        onSaved: (name) async {
+          final before = UserSession.instance.name;
+          setState(() => UserSession.instance.name = name);
           final ok = await ApiService.updateProfile(name: name, phone: UserSession.instance.phone);
+          if (!ok && mounted) setState(() => UserSession.instance.name = before); // 저장 못 했으면 화면도 되돌린다
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(ok ? '프로필이 수정됐어요! ✅' : '프로필 저장에 실패했어요'),
@@ -442,6 +511,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
         } else {
           setState(() => _subPage = widget.initialSubPage);
         }
+        _externalSub = _subPage;
       });
     }
     if (widget.newQuote != null && widget.newQuote != old.newQuote) {
@@ -455,6 +525,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (_externalSub != null && _subPage != _externalSub) _externalSub = null; // 다른 화면으로 옮겼으면 되돌아갈 탭도 잊는다
     // ✅ 서브페이지 분기
     if (_selectedQuotePost != null) {
       return PostDetailPage(
@@ -484,11 +555,11 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (_subPage == 'editProfile') return _buildEditProfilePage(context);
     if (_subPage == 'changePw') return _buildChangePwPage(context);
     if (_subPage == 'alarmSettings') return _buildAlarmSettingsPage(context);
-    if (_subPage == 'keywordSettings') return AlarmSettingsPage(onBack: () => setState(() => _subPage = null), focusKeywords: true);
-    if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); setState(() => _subPage = null); });
-    if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () => setState(() => _subPage = null), onNavigateToChat: widget.onNavigateToChat);
-    if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: () => setState(() => _subPage = null), onNavigateToChat: widget.onNavigateToChat);
-    if (_subPage == 'hostReviews') return HostReviewsPage(onBack: () => setState(() => _subPage = null));
+    if (_subPage == 'keywordSettings') return AlarmSettingsPage(onBack: _closeSubPage, focusKeywords: true);
+    if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); _closeSubPage(); });
+    if (_subPage == 'hostReservations') return HostReservationsPage(onBack: _closeSubPage, onNavigateToChat: widget.onNavigateToChat);
+    if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: _closeSubPage, onNavigateToChat: widget.onNavigateToChat);
+    if (_subPage == 'hostReviews') return HostReviewsPage(onBack: _closeSubPage);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -639,7 +710,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           for (int i = 0; i < items.length; i++) ...[
                             Expanded(
                               child: GestureDetector(
-                                onTap: () => setState(() => _subPage = items[i].$3),
+                                onTap: () => setState(() { if (items[i].$3 == 'reviews') _reviewShowWritten = true; _subPage = items[i].$3; }),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 16),
                                   child: Column(
@@ -720,8 +791,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             icon: Icons.star_border_rounded,
             iconColor:  AppColors.yellow,
             children: [
-              _buildMenuItem(icon: Icons.rate_review_outlined, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '작성한 리뷰', badge: '${_reviews.length}', onTap: () => setState(() => _subPage = 'reviews')),
-              _buildMenuItem(icon: Icons.pending_actions_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '리뷰 작성 대기', badge: '${_pendingReviews.length}', badgeColor: AppColors.orange, onTap: () => setState(() => _subPage = 'reviews')),
+              _buildMenuItem(icon: Icons.rate_review_outlined, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '작성한 리뷰', badge: '${_reviews.length}', onTap: () => setState(() { _reviewShowWritten = true; _subPage = 'reviews'; })),
+              _buildMenuItem(icon: Icons.pending_actions_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '리뷰 작성 대기', badge: '${_pendingReviews.length}', badgeColor: AppColors.orange, onTap: () => setState(() { _reviewShowWritten = false; _subPage = 'reviews'; })),
             ],
           ),
 
@@ -942,7 +1013,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           IconButton(
   tooltip: '뒤로',
             icon: const Icon(Icons.chevron_left, color: AppColors.mid, size: 26),
-            onPressed: () => setState(() => _subPage = null),
+            onPressed: _closeSubPage,
           ),
           Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.5)),
         ],
@@ -1307,20 +1378,53 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.all(18),
                 children: [
-                  // ── 리뷰 대기 섹션 — 눈에 잘 띄게 상단에 ──
-                  if (pending.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        const Text('리뷰 작성 대기', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(color: AppColors.orange.withAlpha(38), borderRadius: BorderRadius.circular(8)),
-                          child: Text('${pending.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.orange)),
+                  // ── 작성 대기 / 작성한 리뷰 — 들어온 메뉴에 맞는 쪽을 먼저 보여 주고 눌러서 바꾼다 ──
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+                    child: Row(children: [
+                      for (final (written, label, count) in [(false, '작성 대기', pending.length), (true, '작성한 리뷰', reviews.length)])
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: _reviewShowWritten == written,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _reviewShowWritten = written),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: _reviewShowWritten == written ? AppColors.primary : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text('$label $count',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: _reviewShowWritten == written ? Colors.white : AppColors.mid,
+                                    )),
+                              ),
+                            ),
+                          ),
                         ),
-                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 16),
+                  // ── 리뷰 작성 대기 ──
+                  if (!_reviewShowWritten && pending.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 32),
+                      alignment: Alignment.center,
+                      child: Text(
+                        keepWords(_reservations.any((r) => _isPaidConfirmed(r) && !_usageEnded(r))
+                            ? '리뷰는 이용이 끝난 뒤에 쓸 수 있어요.\n이용 마지막 날부터 여기에 나타나요'
+                            : '지금 쓸 수 있는 리뷰가 없어요'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid, height: 1.6),
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                  if (!_reviewShowWritten && pending.isNotEmpty) ...[
                     ...pending.map((p) => Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
@@ -1366,23 +1470,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                         ],
                       ),
                     )),
-                    const SizedBox(height: 20),
                   ],
 
-                  // ── 작성한 리뷰 섹션 ──
-                  Row(
-                    children: [
-                      const Text('작성한 리뷰', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(8)),
-                        child: Text('${reviews.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (reviews.isEmpty)
+                  // ── 작성한 리뷰 ──
+                  if (!_reviewShowWritten)
+                    const SizedBox.shrink()
+                  else if (reviews.isEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Column(
@@ -1573,6 +1666,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                             }
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchReviews();
+                            // 리뷰 관리에서 썼으면 방금 쓴 리뷰가 보이게 '작성한 리뷰' 쪽으로 넘긴다
+                            if (mounted) setState(() => _reviewShowWritten = true);
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                               content: Text('리뷰가 등록됐어요! ⭐ 감사합니다'),
@@ -1780,6 +1875,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                           ],
                                         ),
                                       ),
+                                    // 결제 완료 창을 닫은 뒤에도 단톡방용 회비 안내를 다시 복사할 수 있게
+                                    if (r['paymentStatus'] == 'PAID' && perPersonDues(r['priceRaw'] as int, _headcountOf(r)) != null)
+                                      TextButton(
+                                        onPressed: () => _copyDues(r),
+                                        child: const Text('회비 안내', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
+                                      ),
                                     // 제안으로 만든 예약은 채팅방이 있다 — 일정 조율로 바로 돌아간다
                                     if (r['quoteId'] != null && r['hostName'] != null && widget.onNavigateToChat != null)
                                       TextButton(
@@ -1848,7 +1949,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
                     _buildEditField('이름', nameCtrl, Icons.person_outline_rounded, TextInputType.name, action: TextInputAction.next),
                     _buildEditField('이메일', emailCtrl, Icons.email_outlined, TextInputType.emailAddress, readOnly: true),
-                    _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone, action: TextInputAction.done),
+                    _buildEditField('전화번호', phoneCtrl, Icons.phone_outlined, TextInputType.phone, action: TextInputAction.done,
+                        hint: '010-1234-5678', formatters: [PhoneInputFormatter()]),
 
                     const SizedBox(height: 8),
                     Container(
@@ -1866,8 +1968,19 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
                     ElevatedButton(
                       onPressed: () async {
-                        final newName = nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : UserSession.instance.name;
-                        final newPhone = phoneCtrl.text.trim().isNotEmpty ? phoneCtrl.text.trim() : UserSession.instance.phone;
+                        // 이름·전화번호 규칙 — 틀리면 저장하지 않고 무엇이 틀렸는지 알린다
+                        final problem = nameError(nameCtrl.text) ?? phoneError(phoneCtrl.text);
+                        if (problem != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                            content: Text(problem),
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: AppColors.orange,
+                            duration: const Duration(seconds: 2),
+                          ));
+                          return;
+                        }
+                        final newName = nameCtrl.text.trim();
+                        final newPhone = formatPhone(phoneCtrl.text);
                         final ok = await ApiService.updateProfile(name: newName, phone: newPhone);
                         if (!context.mounted) return;
                         if (!ok) {
@@ -1881,7 +1994,6 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                         }
                         setState(() {
                           UserSession.instance.name  = newName;
-                          UserSession.instance.email = emailCtrl.text.trim().isNotEmpty ? emailCtrl.text.trim() : UserSession.instance.email; // 🔄 백엔드에 email 수정 개념 없음 — 로컬 표시용
                           UserSession.instance.phone = newPhone;
                           _subPage = null;
                         });
@@ -1909,7 +2021,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     );
   }
 
-  Widget _buildEditField(String label, TextEditingController ctrl, IconData icon, TextInputType type, {bool readOnly = false, TextInputAction? action}) {
+  Widget _buildEditField(String label, TextEditingController ctrl, IconData icon, TextInputType type,
+      {bool readOnly = false, TextInputAction? action, String? hint, List<TextInputFormatter>? formatters}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1930,8 +2043,11 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             readOnly: readOnly,
             canRequestFocus: !readOnly, // 읽기 전용 이메일은 키보드 "다음" 이동에서 건너뛴다
             textInputAction: action,
+            inputFormatters: formatters,
             style: TextStyle(fontSize: 13, color: readOnly ? AppColors.light : AppColors.dark, fontWeight: FontWeight.w600),
             decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(fontSize: 13, color: AppColors.light),
               prefixIcon: Icon(icon, size: 18, color: readOnly ? AppColors.light : AppColors.mid),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
@@ -2090,7 +2206,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
   // ── 알림 설정 ───────────────────────────────────
   Widget _buildAlarmSettingsPage(BuildContext context) {
-    return AlarmSettingsPage(onBack: () => setState(() => _subPage = null));
+    return AlarmSettingsPage(onBack: _closeSubPage);
   }
 
 }

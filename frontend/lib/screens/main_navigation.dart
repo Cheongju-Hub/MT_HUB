@@ -46,6 +46,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   };
 
   void _onTabTapped(int index) {
+    if (index != 4) _mySubReturnTab = null; // 다른 탭으로 직접 옮기면 되돌아갈 곳도 잊는다
     if (_currentIndex == index) {
       // ✅ 같은 탭 클릭 → 스크롤 맨 위로
       final ctrl = _scrollControllers[index];
@@ -106,9 +107,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Map<String, String>? _pendingNewQuote;
   String? _pendingMyPageSubPage; // ✅ 마이페이지 특정 서브페이지로 이동 요청
 
+  // 다른 탭에서 마이의 하위 화면을 열었을 때 그 화면의 뒤로가 돌아갈 탭 (홈 "결제하기" → 예약 내역 → 뒤로 = 홈, 팀 테스트 11/11)
+  int? _mySubReturnTab;
+
   /// 다른 탭에서 마이페이지의 특정 화면(예: 예약 내역)으로 바로 이동
   void _openMySubPage(String sub) {
     setState(() {
+      _mySubReturnTab = _currentIndex == 4 ? null : _currentIndex;
       _pendingMyPageSubPage = sub;
       _onTabTapped(4);
     });
@@ -537,7 +542,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       onOpenReservations: () => _openMySubPage('reservations'),
       onOpenRequest: () => _openNeeds(null),
     ),
-    MyPage(key: _myPageKey, newQuote: _pendingNewQuote, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick),
+    MyPage(key: _myPageKey, newQuote: _pendingNewQuote, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick,
+        onExternalSubBack: () {
+          final back = _mySubReturnTab;
+          _mySubReturnTab = null;
+          if (back == null) return false;
+          _onTabTapped(back);
+          return true;
+        }),
   ];
 
   @override

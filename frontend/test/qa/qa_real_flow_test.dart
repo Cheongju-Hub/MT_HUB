@@ -178,7 +178,12 @@ void main() {
       await shot(tester, '08b_reservation_paid');
       expect(find.text('결제완료'), findsOneWidget);
       expect(find.text('확정'), findsOneWidget); // 결제하면 확정
-      // 결제한 예약 카드에서 바로 리뷰를 쓴다 (리뷰 관리 화면 경로는 Mock 흐름 테스트가 확인)
+      // 이용 전에는 리뷰를 쓸 수 없다 (팀 테스트 11/11 "예약만 해도 리뷰 쓰기 가능")
+      expect(find.text('리뷰 쓰기'), findsNothing);
+      // 이용이 끝난 뒤 예약 내역을 새로 불러오면 결제한 예약 카드에서 바로 리뷰를 쓴다 (리뷰 관리 화면 경로는 Mock 흐름 테스트가 확인)
+      server.endStays();
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, 400), 1000, warnIfMissed: false);
+      await settle(tester, const Duration(seconds: 2));
       expect(await tapText(tester, '리뷰 쓰기'), isTrue);
       await settle(tester);
       await tester.tap(find.byIcon(Icons.star_border_rounded).last, warnIfMissed: false);
@@ -802,9 +807,13 @@ void main() {
       await shot(tester, '10_to_host_reservations');
       expect(find.text('받은 예약 요청'), findsWidgets);
       expect(server.requests, contains('GET /reservations/host/me'));
-      // 내가 보낸 견적에서도 수락됨 → 받은 예약으로 이어진다
+      // 받은 예약에서 뒤로 → 마이 첫 화면이 아니라 알림을 열었던 탭으로 돌아간다 (팀 테스트 11/11)
       await tester.binding.handlePopRoute();
       await settle(tester);
+      expect(find.text('받은 예약 요청'), findsNothing);
+      expect(find.text('내가 보낸 견적'), findsNothing);
+      // 내가 보낸 견적에서도 수락됨 → 받은 예약으로 이어진다
+      await tab(tester, '마이');
       expect(await tapText(tester, '내가 보낸 견적'), isTrue);
       await settle(tester);
       await shot(tester, '10b_sent_quotes_accepted');

@@ -314,3 +314,9 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8080/api --dar
 ```
 
 Mock 모드는 기본으로 꺼져 있어서 옵션 없이 실행하면 실제 서버를 호출해요. 연결할 때 확인할 항목은 `BACKEND_CONNECTION_CHECKLIST.md`에 있어요.
+
+## 11/14 팀 테스트·통합테스트 후속 (프론트 Claude)
+
+- **I-03 이용 전 리뷰 (서버)**: `ReviewService.createReview`가 CONFIRMED만 확인 → 결제(PAID)했고 이용 마지막 날(`endDate`, 없으면 `startDate`)이 오늘 이전·당일인 예약만 받도록. 앱은 Q267로 이미 막았지만 API 직접 호출은 열려 있다. 통합 테스트(`ReviewByService`, `ReviewPostKeyword`, `NotificationTarget`)가 미래 날짜 예약에 리뷰를 쓰므로 날짜를 과거로 바꿔야 함.
+- **로컬 커밋 대기(백엔드)**: I-01/I-02/I-11 수정 + `V27__add_reservation_total_price.sql`. 이 PC에는 DB가 없어 통합 테스트는 못 돌렸고, 컴파일·단위 테스트(`ReservationPriceTest`, `PriceEstimatorTest`, `RefundPolicyTest`)만 통과. 배포 전 `./gradlew test`(DB 있는 곳) 부탁.
+- **이름·전화번호 서버 검증**: `UserUpdateRequest`에 규칙이 없다 — 앱 규칙(완성 한글·영문 2~20자, 휴대폰 01X 10~11자리)과 같게 `@Pattern` 추가 권장.

@@ -201,25 +201,79 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   //    인원 수용 → 예산 안 → 평점 순으로, 카드마다 맞는 이유를 보여준다
   //  · 없거나 맞는 곳이 없으면: 카테고리를 직접 골라 평점 높은 순으로
   String _svcCat = '전체';
+  // 기준으로 쓸 내 요청 — 손님이 고른 것. 없으면 맞는 곳이 있는 가장 최근 요청.
+  // (전에는 kPosts의 첫 요청이라, 목록을 다시 불러오면 순서에 따라 기준이 10만원↔100만원으로 바뀌었다 — 팀 테스트 11/11)
+  String? _basisPostId;
 
   static double _scoreOf(ServiceItem s) => double.tryParse(s.score) ?? 0;
+  static int _idNum(PostData p) => int.tryParse(p.id) ?? 0;
 
   List<Widget> _buildServiceSection() {
     // 사장님이기도 한 손님에게 자기 서비스를 추천하지 않는다
     final me = UserSession.instance.userId;
     final others = kServices.where((s) => me == null || s.hostId != me);
-    final basis = kPosts.where((p) => isMyPost(p) && p.isOpen).firstOrNull;
-    final matches = basis == null
-        ? <_SvcMatch>[]
+    List<_SvcMatch> matchesFor(PostData basis) =>
         // 이 요청에서 제안을 거절한 사장님은 "맞는 곳"으로 다시 권하지 않는다
-        : (others.where((s) => s.category == basis.cat && !myRejectedHostIds.contains(s.hostId)).map((s) => _SvcMatch.of(s, basis)).toList()
-          ..sort((a, b) => b.rank.compareTo(a.rank)));
+        others.where((s) => s.category == basis.cat && !myRejectedHostIds.contains(s.hostId)).map((s) => _SvcMatch.of(s, basis)).toList()
+          ..sort((a, b) => b.rank.compareTo(a.rank));
+    final openMine = kPosts.where((p) => isMyPost(p) && p.isOpen).toList()..sort((a, b) => _idNum(b).compareTo(_idNum(a)));
+    final chosen = openMine.where((p) => p.id == _basisPostId).firstOrNull;
+    final basis = chosen ?? openMine.where((p) => matchesFor(p).isNotEmpty).firstOrNull;
+    final matches = basis == null ? <_SvcMatch>[] : matchesFor(basis);
 
-    if (basis != null && matches.isNotEmpty) {
+    if (basis != null && (matches.isNotEmpty || chosen != null)) {
       return [
         _sectionTitle('내 요청에 맞는 곳',
-            sub: '${basis.cat} · ${basis.count} · 예산 ${basis.budget} 기준 — 바로 예약해도 돼요'),
-        _serviceList(matches.take(8).toList(), height: 292, section: 'match'),
+            sub: '${basis.cat} · ${basis.count} · 예산 ${basis.budget} — 이 요청 기준으로 바로 예약할 수 있는 곳이에요'),
+        // 진행 중인 요청이 여럿이면 어느 요청이 기준인지 보이고, 눌러서 바꿀 수 있게
+        if (openMine.length > 1)
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              children: [
+                for (final p in openMine)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Semantics(
+                      button: true,
+                      selected: p.id == basis.id,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _basisPostId = p.id),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          constraints: const BoxConstraints(maxWidth: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: p.id == basis.id ? AppColors.primary3 : AppColors.surface,
+                            borderRadius: BorderRadius.circular(17),
+                            border: Border.all(color: p.id == basis.id ? AppColors.primary : AppColors.border),
+                          ),
+                          child: Text('${p.title} · ${p.budget}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: p.id == basis.id ? FontWeight.w800 : FontWeight.w600,
+                                color: p.id == basis.id ? AppColors.primary : AppColors.mid,
+                              )),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (openMine.length > 1) const SizedBox(height: 12),
+        if (matches.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 8),
+            child: Text('이 요청에 맞는 곳은 아직 없어요. 사장님 제안을 기다려 보세요', style: TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          )
+        else
+          _serviceList(matches.take(8).toList(), height: 292, section: 'match'),
         const SizedBox(height: 26),
       ];
     }

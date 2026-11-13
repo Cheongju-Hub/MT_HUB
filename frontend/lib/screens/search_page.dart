@@ -62,6 +62,16 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   bool _loadingServices = false;
   bool _servicesFailed = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
+  // 정렬마다 무엇을 기준으로 줄 세우는지 — "추천순은 어떤 기준인지" 설명 (팀 테스트 11/11)
+  static const _sortHints = {
+    '추천순': '평점이 높고 리뷰가 많을수록 위로 (리뷰가 적으면 평점 비중을 낮춰요)',
+    '평점순': '별점 평균이 높은 순',
+    '리뷰 많은순': '리뷰 수가 많은 순',
+    '낮은 가격순': '가장 싼 옵션 기준 · 가격 문의는 맨 뒤',
+    '최신순': '최근에 올라온 요청부터',
+    '제안 많은순': '사장님 제안을 많이 받은 요청부터',
+    '이용일 임박순': '이용 날짜가 가까운 요청부터',
+  };
   static const _popularKeywords = kPopularKeywords;
 
   // 요청 보드
@@ -69,6 +79,29 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   bool _matchOnly = false; // 호스트: 내 서비스에 맞는 요청만 보기
   String _cat = '전체';
   final _searchCtrl = TextEditingController();
+  final Set<String> _keywordsAdded = {}; // 이 화면에서 알림을 켠 검색어
+
+  Future<void> _addKeywordAlert(String keyword) async {
+    String message;
+    var ok = false;
+    try {
+      await ApiService.addKeywordAlert(keyword);
+      ok = true;
+      message = '‘$keyword’ 들어간 새 요청이 올라오면 알려드릴게요. 마이 > 알림 설정에서 바꿀 수 있어요';
+    } catch (e) {
+      // 이미 등록한 키워드면 켜진 것으로 본다 — 서버 문구(중복·개수 초과)는 그대로 보여 준다
+      message = ApiService.errorMessage(e, fallback: '알림을 켜지 못했어요. 잠시 후 다시 시도해주세요');
+      ok = message.contains('이미');
+    }
+    if (!mounted) return;
+    if (ok) setState(() => _keywordsAdded.add(keyword));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(keepWords(message)),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: ok ? AppColors.primary : AppColors.orange,
+      duration: const Duration(seconds: 3),
+    ));
+  }
   String _sort = '최신순';
   PostData? _selectedPost;
   static const _sorts = ['최신순', '제안 많은순', '이용일 임박순'];
@@ -208,8 +241,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         list.sort((a, b) => _rating(b).compareTo(_rating(a)));
       case '리뷰 많은순':
         list.sort((a, b) => _reviews(b).compareTo(_reviews(a)));
-      case '낮은 가격순':
-        list.sort((a, b) => _price(a).compareTo(_price(b)));
+      case '낮은 가격순': // 가격 문의(0원)는 비교할 값이 없으니 맨 뒤로
+        int key(ServiceItem s) => _price(s) > 0 ? _price(s) : 1 << 31;
+        list.sort((a, b) => key(a).compareTo(key(b)));
       default: // 추천순 — 평점에 리뷰 수 가중
         double rec(ServiceItem s) => _rating(s) * math.log(_reviews(s) + 3);
         list.sort((a, b) => rec(b).compareTo(rec(a)));
@@ -486,6 +520,16 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
             onClear: () => setState(() => _searchCtrl.clear()),
           ),
         ),
+        // 검색한 말로 바로 키워드 알림 — 마이 > 알림 설정까지 가지 않아도 된다 (팀 테스트 11/11, 중고거래 앱의 검색 알림처럼)
+        if (!_mine && _searchCtrl.text.trim().length >= 2 && _searchCtrl.text.trim().length <= 30)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: _KeywordAlertRow(
+              keyword: _searchCtrl.text.trim(),
+              added: _keywordsAdded.contains(_searchCtrl.text.trim()),
+              onAdd: () => _addKeywordAlert(_searchCtrl.text.trim()),
+            ),
+          ),
         const SizedBox(height: 12),
         _CategoryChips(selected: _cat, onSelect: (c) => setState(() => _cat = c)),
       ],
@@ -734,48 +778,69 @@ class _ResultBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hint = SearchPageState._sortHints[sort];
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 12, 10),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: label,
-                children: [TextSpan(text: '  $count', style: const TextStyle(color: AppColors.primary))],
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: label,
+                    children: [TextSpan(text: '  $count', style: const TextStyle(color: AppColors.primary))],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3),
+                ),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3),
-            ),
-          ),
-          const SizedBox(width: 8),
-          PopupMenuButton<String>(
-            initialValue: sort,
-            onSelected: onSort,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            itemBuilder: (_) => sorts
-                .map((s) => PopupMenuItem<String>(
-                      value: s,
-                      child: Text(s, style: TextStyle(fontSize: 14, fontWeight: s == sort ? FontWeight.w900 : FontWeight.w600)),
-                    ))
-                .toList(),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
-                  const SizedBox(width: 3),
-                  Text(sort, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
-                ],
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                initialValue: sort,
+                onSelected: onSort,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                itemBuilder: (_) => sorts
+                    .map((s) => PopupMenuItem<String>(
+                          value: s,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(s, style: TextStyle(fontSize: 14, fontWeight: s == sort ? FontWeight.w900 : FontWeight.w600)),
+                              if (SearchPageState._sortHints[s] case final h?)
+                                Text(h, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ))
+                    .toList(),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
+                      const SizedBox(width: 3),
+                      Text(sort, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
+          // 지금 정렬이 무슨 기준인지 늘 보이게 — 특히 "추천순"
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(hint, maxLines: 2, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+            ),
         ],
       ),
     );
   }
 }
+
 
 // ════════════════════════════════════════════════
 // 서비스 결과 카드 — 썸네일 + 정보, 검색어 강조, 찜
@@ -1516,6 +1581,41 @@ class _PeopleChips extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 검색어로 키워드 알림 켜기 — "‘바베큐’ 새 요청 알림 받기"
+class _KeywordAlertRow extends StatelessWidget {
+  final String keyword;
+  final bool added;
+  final VoidCallback onAdd;
+  const _KeywordAlertRow({required this.keyword, required this.added, required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(added ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 18, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            added ? '‘$keyword’ 새 요청 알림을 받고 있어요' : '‘$keyword’ 들어간 새 요청이 오면 알려드릴까요?',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.dark),
+          ),
+        ),
+        if (!added)
+          TextButton(
+            onPressed: onAdd,
+            child: const Text('알림 받기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.primary)),
+          )
+        else
+          const SizedBox(height: 40),
+      ]),
     );
   }
 }

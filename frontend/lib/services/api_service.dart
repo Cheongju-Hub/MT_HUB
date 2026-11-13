@@ -828,6 +828,16 @@ class ApiService {
 
   // ── Mock 전용: 제안 수락 → 예약 생성 + 채팅방 생성 ─────────────
   static final List<Map<String, dynamic>> _mockReservations = [];
+
+  /// 테스트용 — 시간이 흘러 Mock 손님 예약의 이용이 모두 끝났다 (리뷰는 이용이 끝나야 쓸 수 있다)
+  static void debugEndMockStays() {
+    final today = _isoDate(DateTime.now());
+    final yesterday = _isoDate(DateTime.now().subtract(const Duration(days: 1)));
+    for (final r in _mockReservations) {
+      r['startDate'] = yesterday;
+      r['endDate'] = today;
+    }
+  }
   static final List<ChatRoom> _mockChatRooms = [];
   static final List<Map<String, dynamic>> _mockSentQuotes = [];
 
@@ -1691,6 +1701,16 @@ class ApiService {
     required DateTime startDate,
     required DateTime endDate,
     required int headcount,
+  }) async =>
+      (await createReservationWithPrice(optionId: optionId, startDate: startDate, endDate: endDate, headcount: headcount)).id;
+
+  /// 예약 생성 + 서버가 정한 결제 금액. 결제 화면은 이 금액을 쓴다 — 서버가 결제 준비(prepare)에서 같은 금액을 확인한다
+  /// (박수·인원에 따라 총액이 달라질 수 있어 앱이 따로 계산한 값을 믿지 않는다). 응답에 금액이 없으면 price는 null
+  static Future<({String id, int? price})> createReservationWithPrice({
+    required String optionId,
+    required DateTime startDate,
+    required DateTime endDate,
+    required int headcount,
   }) async {
     if (isMockMode) {
       await Future.delayed(const Duration(milliseconds: 400));
@@ -1705,13 +1725,14 @@ class ApiService {
         }
       }
       final id = 'mock-res-${_mockReservations.length + 1}';
+      final price = (svc == null || opt == null) ? 0 : estimateBookingTotal(svc.category, opt.price, opt.capacity, headcount, startDate, endDate);
       _mockReservations.insert(0, {
         'reservationId': id,
         'optionName': svc == null ? '예약' : '${svc.title} · ${opt!.name}',
         'startDate': _isoDate(startDate),
         'endDate': _isoDate(endDate),
         'headcount': headcount,
-        'price': opt?.price ?? 0,
+        'price': price,
         'reservationStatus': 'PENDING',
         'paymentStatus': 'PENDING',
         // 실서버 예약 응답처럼 사장님 정보 — 예약 카드의 사장님 이름·리뷰 카드의 업체 이름에 쓰인다
@@ -1719,7 +1740,7 @@ class ApiService {
         if (svc != null) 'hostName': svc.hostName,
         if (svc != null) 'serviceTitle': svc.title,
       });
-      return id;
+      return (id: id, price: price);
     }
     final data = await _request('POST', '/reservations', body: {
       'optionId': int.parse(optionId),
@@ -1727,7 +1748,7 @@ class ApiService {
       'endDate': _isoDate(endDate),
       'headcount': headcount,
     }) as Map<String, dynamic>;
-    return '${data['reservationId']}';
+    return (id: '${data['reservationId']}', price: (data['price'] as num?)?.toInt());
   }
 
   // ── 결제 ──────────────────────────────────────
@@ -1914,6 +1935,18 @@ class ApiService {
   }
 
   static final List<Map<String, dynamic>> _mockReviews = []; // Mock 모드에서 쓴 리뷰
+
+  /// 한 서비스의 최신 리뷰 — 서비스 상세를 열 때 다시 불러온다.
+  /// (목록은 홈에서 한 번 불러 둔 것이라, 방금 쓴 리뷰가 상세에 안 보였다 — 팀 테스트 11/11). 실패하면 null
+  static Future<List<ReviewItem>?> fetchServiceReviews(String serviceId) async {
+    if (isMockMode) return null;
+    try {
+      final list = await _request('GET', '/reviews/service/$serviceId') as List<dynamic>;
+      return list.map((r) => reviewFromJson(r as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<List<Map<String, dynamic>>> fetchMyReviews() async {
     if (isMockMode) return List.of(_mockReviews);

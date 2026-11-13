@@ -603,6 +603,35 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
                           ),
                         )
+                      : !_isOwner && ApiService.myServiceCategories().isEmpty
+                      // ── 남의 게시글 + 서비스가 없는 손님: 누르면 막히는 "견적 보내기" 대신 사장님이 되는 길을 안내 ──────
+                      // (팀 테스트 11/11: 손님에게도 견적 보내기가 보여 사장님·손님 구분이 헷갈렸다)
+                      ? Container(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+                          child: Row(children: [
+                            const Icon(Icons.storefront_rounded, size: 20, color: AppColors.mid),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('다른 손님의 요청이에요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                  SizedBox(height: 2),
+                                  Text('사장님이라면 서비스를 등록하고 제안을 보낼 수 있어요', style: TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.of(context).popUntil((r) => r.isFirst);
+                                openMySubPage.value = 'hostServices';
+                              },
+                              child: const Text('사장님 시작', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                            ),
+                          ]),
+                        )
                       : !_isOwner
                       // ── 남의 게시글일 때: 호스트로서 견적 제출하기 ──────
                       ? ElevatedButton(
