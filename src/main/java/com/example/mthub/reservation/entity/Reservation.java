@@ -65,6 +65,11 @@ public class Reservation extends BaseTimeEntity {
     @Column(name = "refunded_at")
     private LocalDateTime refundedAt;
 
+    // 바로 예약의 결제 금액 — 옵션 단위 가격 × 박수/일수/인원 (예약할 때 정함, 통합테스트 I-02)
+    // 이 값이 생기기 전의 예약과 견적 수락 예약은 null
+    @Column(name = "total_price")
+    private Integer totalPrice;
+
     // ✅ 즉시예약/견적수락 두 경로를 호출부에서 매번 분기하지 않도록 여기서 통일해서 제공
     public Long getHostUserId() {
         return serviceOption != null
@@ -86,8 +91,10 @@ public class Reservation extends BaseTimeEntity {
         return serviceOption != null ? serviceOption.getHostService().getTitle() : quote.getPost().getTitle();
     }
 
+    /** 결제할 금액 — 바로 예약은 예약할 때 정한 총액(없으면 옵션 가격), 견적 수락 예약은 견적 금액 */
     public Integer getPrice() {
-        return serviceOption != null ? serviceOption.getPrice() : quote.getPrice();
+        if (serviceOption == null) return quote.getPrice();
+        return totalPrice != null ? totalPrice : serviceOption.getPrice();
     }
 
     public void confirm() {

@@ -103,9 +103,15 @@ public class QuoteService {
             throw new CustomException(ErrorCode.QUOTE_NOT_PENDING);
         }
 
-        quote.accept();
+        // 요청 하나에는 견적 하나만 수락된다 — 이미 마감(다른 견적 수락·작성자 마감)된 글이면 막는다 (통합테스트 I-01)
+        // 글 행을 잠가서, 두 견적을 동시에 수락해도 뒤에 온 요청은 마감된 글을 보게 한다
+        Post post = postRepository.findByIdForUpdate(quote.getPost().getPostId())
+                .orElseThrow(() -> new CustomException(ErrorCode.POST_NOT_FOUND));
+        if (post.getStatus() != PostStatus.RECRUITING) {
+            throw new CustomException(ErrorCode.POST_ALREADY_CLOSED);
+        }
 
-        Post post = quote.getPost();
+        quote.accept();
         post.close();
 
         // ✅ 채팅방은 견적 제출 시 이미 생성됨 — 여기서는 상태 변경만 처리

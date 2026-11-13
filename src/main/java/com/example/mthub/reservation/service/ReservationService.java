@@ -10,7 +10,9 @@ import com.example.mthub.payment.entity.Payment;
 import com.example.mthub.payment.gateway.PaymentGateway;
 import com.example.mthub.payment.gateway.PaymentGatewayException;
 import com.example.mthub.payment.repository.PaymentRepository;
+import com.example.mthub.matching.service.PriceEstimator;
 import com.example.mthub.post.entity.PostStatus;
+import com.example.mthub.post.entity.PriceBasis;
 import com.example.mthub.reservation.dto.RefundPreviewResponse;
 import com.example.mthub.reservation.dto.ReservationCreateRequest;
 import com.example.mthub.reservation.dto.ReservationResponse;
@@ -58,12 +60,19 @@ public class ReservationService {
             throw new CustomException(ErrorCode.HEADCOUNT_EXCEEDS_CAPACITY);
         }
 
+        // 결제 금액 = 옵션 단위 가격 × 박수/일수/인원 (카테고리별 가격 기준, 추천 매칭의 예상 총액과 같은 계산) — 통합테스트 I-02
+        // 전에는 몇 박을 예약하든 옵션 1회 가격만 결제됐다. 예약할 때 정해 두고 결제·환불은 이 금액을 쓴다
+        PriceBasis basis = option.getHostService().getCategory() == null ? null : option.getHostService().getCategory().getPriceBasis();
+        int totalPrice = PriceEstimator.estimateTotal(basis, option.getPrice(), option.getCapacity() == null ? 0 : option.getCapacity(),
+                request.getHeadcount(), request.getStartDate(), request.getEndDate());
+
         Reservation reservation = Reservation.builder()
                 .guest(guest)
                 .serviceOption(option)
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .headcount(request.getHeadcount())
+                .totalPrice(totalPrice)
                 .reservationStatus(ReservationStatus.PENDING)
                 .paymentStatus(PaymentStatus.PENDING)
                 .build();
@@ -104,6 +113,11 @@ public class ReservationService {
 
     @Transactional
     public ReservationResponse payReservation(Long guestId, Long reservationId) {
+        // 실제 결제사(토스)를 쓰는 서버에서는 돈이 오가지 않는 이 API로 결제 완료를 만들 수 없다 (통합테스트 I-11)
+        // 결제는 /payments/prepare → 결제창 → /payments/confirm 으로만 끝난다. mock 결제(로컬·테스트)에서만 바로 결제 처리를 허용한다
+        if (paymentGateway.provider() != null) {
+            throw new CustomException(ErrorCode.PAYMENT_KEY_REQUIRED);
+        }
         Reservation reservation = getReservationOrThrow(reservationId);
         if (!reservation.getGuest().getUserId().equals(guestId)) {
             throw new CustomException(ErrorCode.FORBIDDEN);
@@ -115,7 +129,6 @@ public class ReservationService {
             throw new CustomException(ErrorCode.RESERVATION_ALREADY_PAID);
         }
 
-        // 🔄 실제 PG 연동 시: 여기서 결제 승인 API를 호출한 뒤 성공 시에만 pay() 호출
         reservation.pay();
         return new ReservationResponse(reservation);
     }
