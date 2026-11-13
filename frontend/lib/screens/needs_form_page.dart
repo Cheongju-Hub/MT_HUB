@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/korean_text.dart';
 import '../widgets/common.dart';
+import '../models/models.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
 
@@ -721,6 +722,11 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   @override
   Widget build(BuildContext context) {
     final stats = _stats;
+    // 펜션·전세버스는 인원이 많으면 객실·차량을 여러 개 써서 "옵션 1개 평균"과 단위가 다르다 → 이 인원·일정의 예상 총액
+    final start = (_v['date'] as DateTime?) ?? DateTime.now();
+    final group = const {'펜션', '전세버스'}.contains(widget.category)
+        ? groupPriceEstimate(widget.category, kServices, _people, start, _endOf(start))
+        : null;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) { if (!didPop) _leave(); },
@@ -822,7 +828,30 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                       ),
                     ),
                   ),
-                  if (stats != null) ...[
+                  if (group != null) ...[
+                    Row(
+                      children: [
+                        const Text('예상 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                        const SizedBox(width: 8),
+                        Text('약 ${won((group.median / 10000).round() * 10000)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(
+                          '$_people명${widget.category == '펜션' ? ' · ${_nights < 1 ? 1 : _nights}박' : ''} · 등록된 ${group.services}곳 기준',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light),
+                        )),
+                      ],
+                    ),
+                    // 예산 총액이 예상 금액의 70%도 안 되면 미리 알린다 — 올리고 나서 제안이 안 와 실망하지 않게
+                    if (_budgetTotalMan > 0 && _budgetTotalMan * 10000 * 10 < group.median * 7) ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(keepWords('예산이 이 인원·일정의 예상 금액보다 많이 낮아 제안이 적을 수 있어요'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.orange)),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                  ] else if (stats != null) ...[
                     Row(
                       children: [
                         const Text('평균 시세', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),

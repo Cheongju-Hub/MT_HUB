@@ -233,6 +233,26 @@ int _daysBetween(DateTime start, DateTime end) => end.isAfter(start)
     ? DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays
     : 0;
 
+/// 이 인원·일정이면 보통 얼마인지 — 등록된 서비스마다 가장 싼 옵션의 예약 총액(estimateBookingTotal)을 내고 그 중간값.
+/// 요청서의 "평균 시세"는 옵션 1개(객실·차량 1대) 기준이라, 20명 단체는 객실 여러 개가 필요해 실제 제안(84~97만원)과
+/// 단위가 달랐다(11/14 사용성 점검). 처음 쓰는 손님이 그 시세에 맞춰 예산을 낮추지 않게 단체 기준 금액을 보여 준다
+({int median, int services})? groupPriceEstimate(String category, Iterable<ServiceItem> services, int headcount, DateTime start, DateTime end) {
+  final totals = <int>[];
+  for (final s in services.where((s) => s.category == category)) {
+    int? best;
+    for (final o in s.options.where((o) => o.price > 0)) {
+      final t = estimateBookingTotal(category, o.price, o.capacity, headcount, start, end);
+      if (best == null || t < best) best = t;
+    }
+    if (best != null) totals.add(best);
+  }
+  if (totals.isEmpty) return null;
+  totals.sort();
+  final mid = totals.length ~/ 2;
+  final median = totals.length.isOdd ? totals[mid] : ((totals[mid - 1] + totals[mid]) / 2).round();
+  return (median: median, services: totals.length);
+}
+
 /// 바로 예약 총액 — 백엔드 PriceEstimator와 같은 규칙.
 /// 펜션 = 1박 가격 × 박수(최소 1) × 객실 수, 전세버스 = 1대 1일 가격 × 일수 × 대수, 식당 = 1인 가격 × 인원, 워크숍·파티룸 = 1일 가격 × 일수.
 /// 예: 1박 68만원 펜션을 2박 → 136만원 (전에는 박수·인원과 관계없이 1회 가격만 결제됐다 — 통합테스트 I-02)

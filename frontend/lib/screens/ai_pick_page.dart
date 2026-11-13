@@ -914,6 +914,17 @@ class _AiMatchPageState extends State<_AiMatchPage> {
     );
   }
 
+  /// "30명 수용 (객실 4개)" → 여러 객실·차량을 묶은 기준이면 안내 문구, 아니면 null
+  static String? _multiUnit(AiMatchItem m) {
+    for (final k in m.matched) {
+      final r = RegExp(r'\((\S+) (\d+)개\)').firstMatch(k);
+      if (r != null && int.parse(r.group(2)!) >= 2) {
+        return '${r.group(1)} ${r.group(2)}개를 함께 쓰는 기준이에요. 바로 예약은 ${r.group(1)} 하나씩이라, 알림을 보내 사장님 제안으로 받는 게 편해요';
+      }
+    }
+    return null;
+  }
+
   Widget _buildCard(AiMatchItem m) {
     final on = _selected.contains(m.serviceId);
     void toggle(bool v) => setState(() => v ? _selected.add(m.serviceId) : _selected.remove(m.serviceId));
@@ -954,6 +965,12 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                   if (m.matchPercent != null) ...[
                     const SizedBox(height: 8),
                     _buildMatchSection(m),
+                  ],
+                  // 인원이 정원보다 많으면 서버가 "30명 수용 (객실 4개)"처럼 여러 개 기준으로 맞췄다는 뜻인데,
+                  // 바로 예약은 옵션 하나의 정원까지만 받아 이 금액으로는 예약할 수 없다(로직 점검 L-10) → 제안으로 받게 안내
+                  if (_multiUnit(m) case final note?) ...[
+                    const SizedBox(height: 6),
+                    Text(keepWords(note), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _Ai.sub, height: 1.4)),
                   ],
                 ],
               ),

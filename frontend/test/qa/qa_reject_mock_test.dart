@@ -29,8 +29,8 @@ void main() {
     expect(find.text('제안을 거절했어요'), findsOneWidget);
     await settle(tester);
     await shot(tester, '02_rejected');
-    expect(find.text('대청호스테이'), findsNothing); // 거절한 두 번째 제안
-    expect(find.text('의림지황토'), findsOneWidget);
+    expect(find.text('사장님 대청호스테이'), findsNothing); // 거절한 두 번째 제안
+    expect(find.text('사장님 의림지황토'), findsOneWidget);
     expect(qaErrors, isEmpty);
     writeQaReport();
   });

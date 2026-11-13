@@ -736,7 +736,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Text('${service.score} ($reviews)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
             ],
             const SizedBox(width: 8),
-            Expanded(child: Text(service.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600))),
+            // 서비스 이름은 카드 머리로 올렸다 — 여기는 누가 운영하는지 (가입 이름)
+            Expanded(child: Text('사장님 ${bid.hostName}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600))),
             const Text('서비스 보기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
             const Icon(Icons.chevron_right_rounded, size: 16, color: AppColors.primary),
           ],
@@ -915,7 +916,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 // 제안은 모두 사장님이 보내므로 "사장님" 배지는 빼고 그 자리를 이름에 준다 (큰 글씨에서 "청주 숲…"으로 잘렸다)
                 // 이름+배지를 한 칸으로 묶는다 — 전에는 이름(Flexible)과 Spacer가 남는 폭을 반씩 나눠 자리가 있는데도 "의림지…"로 잘렸다
                 Expanded(child: Row(children: [
-                Flexible(child: Text(bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
+                // 손님이 고르는 건 장소라 서비스 이름을 머리에 — 서버의 제안자 이름은 사장님 개인 가입 이름이라
+                // ("김철수") 어떤 곳인지 알 수 없었다(11/14 사용성). 서비스를 못 찾으면 이름 그대로
+                Flexible(child: Text(_bidService(bid)?.title ?? bid.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark))),
                 if (isTop) ...[
                   const SizedBox(width: 6),
                   Container(
