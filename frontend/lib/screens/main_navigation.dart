@@ -678,7 +678,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 _buildCustomTab(icon: Icons.campaign_rounded, label: '요청 보드', index: 1)
               else ...[
                 _buildCustomTab(icon: Icons.receipt_long_rounded, label: '탐색', index: 1),
-                _buildCustomTab(icon: Icons.auto_awesome_rounded, label: 'AI픽', index: 2),
+                _buildCustomTab(icon: Icons.auto_awesome_rounded, label: 'AI픽', index: 2, signature: true),
               ],
               _buildCustomTab(icon: Icons.chat_bubble_rounded, label: '채팅', index: 3, badgeCount: _chatUnread),
               _buildCustomTab(icon: Icons.person_rounded, label: '마이', index: 4),
@@ -690,8 +690,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     ); // PopScope
   }
 
-  Widget _buildCustomTab({required IconData icon, required String label, required int index, int badgeCount = 0}) {
+  /// signature: 가운데 AI픽 — 초창기 탭바처럼 늘 색이 찬 버튼으로 (이 앱만의 기능이 탭 다섯 개 중 하나로 묻혀 있었다)
+  Widget _buildCustomTab({required IconData icon, required String label, required int index, int badgeCount = 0, bool signature = false}) {
     final isSelected = _currentIndex == index;
+    final iconWidget = signature
+        ? Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF6A32D6), Color(0xFFB24DF0)]),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [BoxShadow(color: const Color(0xFF6A32D6).withAlpha(isSelected ? 90 : 50), blurRadius: 10, offset: const Offset(0, 3))],
+            ),
+            child: Icon(icon, color: Colors.white, size: 20),
+          )
+        : Icon(
+            icon,
+            color: isSelected ? AppColors.primary : AppColors.light,
+            size: isSelected ? 24 : 22,
+          );
     return Expanded(
       child: GestureDetector(
         // 다른 탭으로 옮기면 앞 탭의 안내를 닫는다 (홈 "다시 시도"처럼 액션이 있는 스낵바는 저절로 닫히지 않아
@@ -714,11 +730,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Icon(
-                    icon,
-                    color: isSelected ? AppColors.primary : AppColors.light,
-                    size: isSelected ? 24 : 22,
-                  ),
+                  iconWidget,
                   // ✅ 안읽음 뱃지
                   if (badgeCount > 0)
                     Positioned(
@@ -739,7 +751,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                  color: isSelected ? AppColors.primary : AppColors.mid,
+                  color: signature ? const Color(0xFF6A32D6) : (isSelected ? AppColors.primary : AppColors.mid),
                   letterSpacing: -0.5,
                 ),
               ),

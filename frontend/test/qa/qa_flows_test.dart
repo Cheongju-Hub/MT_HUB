@@ -233,6 +233,34 @@ void main() {
     writeQaReport();
   });
 
+  // 초창기 AI 매칭 화면처럼 버튼만 눌러 시작 — 고른 것이 문장이 되고, 결과 카드에 순위·자세히 보기
+  testWidgets('흐름: AI 픽 버튼으로 고르기', (tester) async {
+    setUpQaView(tester, folder: 'flow_aipick_quick');
+    await startLoggedIn(tester);
+    await tab(tester, 'AI픽');
+    if (find.text('30명').evaluate().isEmpty) return; // 작은 폰·큰 글씨는 버튼 줄을 접는다(예시 문장 버튼으로)
+    await tapText(tester, '펜션');
+    await tapText(tester, '30명');
+    await tapText(tester, '1박');
+    await tapText(tester, '청주');
+    await settle(tester);
+    await shot(tester, '01_quick_picked');
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주에서 1박, 30명이 갈 펜션 찾아요');
+    await tapText(tester, '식당'); // 식당으로 바꾸면 "1박"은 빠진다(펜션으로 읽히지 않게)
+    expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, '청주에서 30명이 갈 식당 찾아요');
+    await tapText(tester, '펜션');
+    await tester.tap(find.text('AI 매칭 시작하기'));
+    await settle(tester, const Duration(seconds: 5));
+    await shot(tester, '02_quick_result');
+    expect(find.textContaining('서비스를 찾았어요'), findsOneWidget);
+    expect(find.text('사진·가격 자세히 보기'), findsWidgets);
+    await tapText(tester, '사진·가격 자세히 보기');
+    await settle(tester);
+    await shot(tester, '03_quick_detail');
+    expect(find.textContaining('서비스를 찾았어요'), findsNothing); // 상세 화면이 위에 열렸다
+    writeQaReport();
+  });
+
   // 처음 쓰는 사람도 긴 글을 치지 않고 바로 해 보게 — 예시 문장 채우기 → 청주 펜션들이 나온다
   testWidgets('흐름: AI 픽 예시 문장으로 해보기', (tester) async {
     setUpQaView(tester, folder: 'flow_aipick_example');

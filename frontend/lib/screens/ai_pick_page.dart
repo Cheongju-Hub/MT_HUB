@@ -6,6 +6,8 @@ import '../models/models.dart';
 import '../models/user_session.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
+import '../widgets/common.dart';
+import 'service_detail_page.dart';
 
 // ════════════════════════════════════════════════
 // AI 픽 — 말하듯 적으면 조건에 맞는 호스트를 찾아준다
@@ -71,6 +73,78 @@ class _Parsed {
 class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMixin {
   static const _maxLen = 300;
   final _ctrl = TextEditingController();
+
+  // ── 탭으로 고르기 ─────────────────────────────
+  // 초창기 AI 매칭 화면의 장점: 인원·지역을 버튼으로 골라 글자를 치지 않아도 바로 시작.
+  // 전시 관람객은 폰 자판으로 긴 문장을 잘 치지 않는다 → 고른 것을 문장으로 만들어 입력칸에 넣는다(고쳐 쓸 수 있음).
+  static const _quickGroups = [
+    ('cat', '무엇', ['펜션', '식당', '전세버스', '워크숍', '파티룸']),
+    ('people', '인원', ['10명', '20명', '30명', '50명']),
+    ('stay', '일정', ['당일', '1박', '2박']),
+    ('region', '지역', ['청주', '충주', '제천', '대전']),
+  ];
+  final _quick = <String, String>{};
+  String _lastQuick = '';
+
+  String _quickSentence() {
+    final region = _quick['region'], stay = _quick['stay'], people = _quick['people'], cat = _quick['cat'];
+    if (_quick.isEmpty) return '';
+    return '${region != null ? '$region에서 ' : ''}${stay != null ? '$stay, ' : ''}${people != null ? '$people이 갈 ' : ''}${cat ?? '곳'} 찾아요';
+  }
+
+  void _pickQuick(String group, String value) {
+    setState(() {
+      if (_quick[group] == value) {
+        _quick.remove(group);
+      } else {
+        _quick[group] = value;
+      }
+      // 일정(박)은 숙소에만 — 식당에 "1박"이 붙으면 펜션으로 읽힌다
+      if (_quick['cat'] != null && _quick['cat'] != '펜션') _quick.remove('stay');
+      final sentence = _quickSentence();
+      final cur = _ctrl.text.trim();
+      if (cur.isEmpty || cur == _lastQuick) {
+        _ctrl.text = sentence;
+      } else if (_quick[group] != null) {
+        _ctrl.text = '$cur ${_quick[group]}'; // 직접 쓴 글이 있으면 덮지 않고 뒤에 붙인다
+      }
+      _lastQuick = sentence;
+      _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
+    });
+  }
+
+  Widget _quickPicks() {
+    final showStay = _quick['cat'] == null || _quick['cat'] == '펜션';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (key, label, options) in _quickGroups)
+          if (key != 'stay' || showStay)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  SizedBox(width: 34, child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _Ai.sub))),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final o in options)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: _QuickChip(label: o, selected: _quick[key] == o, onTap: () => _pickQuick(key, o)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -329,6 +403,8 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     return LayoutBuilder(builder: (context, box) {
     // 키보드 없을 때 작은 폰·1.4배는 약 540, 키보드가 올라오면 약 240 — 그 사이(글자 배율에 따라 400~480)를 기준으로
     final typing = box.maxHeight < 200 + MediaQuery.textScalerOf(context).scale(200);
+    // 탭으로 고르기 줄은 높이가 넉넉할 때만 (작은 폰·큰 글씨는 입력칸이 너무 작아진다 — 그땐 예시 문장 버튼)
+    final roomy = box.maxHeight >= 360 + MediaQuery.textScalerOf(context).scale(240);
     return Container(
       decoration: _Ai.background,
       child: Padding(
@@ -345,10 +421,14 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: _Ai.text, height: 1.3, letterSpacing: -0.8)),
             if (!typing) ...[
               const SizedBox(height: 10),
-              const Text('지역, 날짜, 인원, 예산, 원하는 시설을\n자유롭게 적어주세요',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _Ai.sub, height: 1.45)),
+              Text(roomy ? '버튼으로 고르거나, 날짜·예산·원하는 시설까지\n자유롭게 적어주세요' : '지역, 날짜, 인원, 예산, 원하는 시설을\n자유롭게 적어주세요',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _Ai.sub, height: 1.45)),
             ],
             SizedBox(height: typing ? 12 : 18),
+            if (roomy) ...[
+              _quickPicks(),
+              const SizedBox(height: 4),
+            ],
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -371,7 +451,12 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                         maxLength: _maxLen,
                         textAlignVertical: TextAlignVertical.top,
                         cursorColor: _Ai.yellow,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (v) => setState(() {
+                          if (v.trim().isEmpty) {
+                            _quick.clear(); // 글을 다 지우면 고른 버튼도 함께 푼다
+                            _lastQuick = '';
+                          }
+                        }),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: _Ai.text, height: 1.65),
                         decoration: InputDecoration(
                           hintText: keepWords(_exampleHint()), // 예시 글이 단어 중간에서 줄바꿈되지 않게 (입력값에는 넣지 않음)
@@ -832,7 +917,7 @@ class _AiMatchPageState extends State<_AiMatchPage> {
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
             itemCount: _matches.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, i) => _buildCard(_matches[i]),
+            itemBuilder: (_, i) => _buildCard(_matches[i], i + 1),
           ),
         ),
         Padding(
@@ -925,7 +1010,68 @@ class _AiMatchPageState extends State<_AiMatchPage> {
     return null;
   }
 
-  Widget _buildCard(AiMatchItem m) {
+  /// 등록된 서비스 목록에서 이 결과의 서비스 — 사진·상세 화면에 쓴다 (못 찾으면 null)
+  static ServiceItem? _serviceOf(AiMatchItem m) => kServices.where((s) => s.id == m.serviceId).firstOrNull;
+
+  /// 초창기 화면의 장점: 결과마다 순위 번호 + 실제 사진 — 아이콘만 셋이면 어디가 어딘지 구분이 안 됐다
+  Widget _thumb(AiMatchItem m, int rank) {
+    final url = _serviceOf(m)?.imageUrl;
+    // 사진이 없거나 불러오는 중·실패면 카테고리 아이콘 (어두운 화면에 흰 빈칸이 뜨지 않게)
+    final icon = Container(
+      decoration: const BoxDecoration(gradient: _Ai.iconGradient),
+      alignment: Alignment.center,
+      child: Icon(catMeta(m.category).icon, size: 24, color: Colors.white),
+    );
+    return SizedBox(
+      width: 60,
+      height: 60,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: url != null && url.isNotEmpty
+                  ? Image(
+                      image: ResizeImage.resizeIfNeeded(240, null, appImageProvider(url)),
+                      fit: BoxFit.cover,
+                      frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : icon,
+                      errorBuilder: (_, _, _) => icon,
+                    )
+                  : icon,
+            ),
+          ),
+          Positioned(
+            left: -6,
+            top: -6,
+            child: Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: rank == 1 ? _Ai.yellow : const Color(0xFF3A2470),
+                shape: BoxShape.circle,
+                border: Border.all(color: _Ai.glassBorder, width: 1.2),
+              ),
+              child: Text('$rank',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: rank == 1 ? const Color(0xFF2A1A00) : _Ai.text)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openDetail(ServiceItem s) {
+    Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+      item: s,
+      onBack: () => Navigator.of(context).pop(),
+      onRequestQuote: () => Navigator.of(context).pop(),
+    )));
+  }
+
+  Widget _buildCard(AiMatchItem m, int rank) {
+    final service = _serviceOf(m);
     final on = _selected.contains(m.serviceId);
     void toggle(bool v) => setState(() => v ? _selected.add(m.serviceId) : _selected.remove(m.serviceId));
     return GestureDetector(
@@ -940,13 +1086,9 @@ class _AiMatchPageState extends State<_AiMatchPage> {
           border: Border.all(color: on ? const Color(0x66FFD25C) : _Ai.glassBorder, width: 1.2),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start, // 사진을 이름 줄에 맞춘다 (가운데면 위가 비어 보였다)
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(gradient: _Ai.iconGradient, borderRadius: BorderRadius.circular(13)),
-              child: Icon(catMeta(m.category).icon, size: 22, color: Colors.white),
-            ),
+            Padding(padding: const EdgeInsets.only(top: 4), child: _thumb(m, rank)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -972,6 +1114,22 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                     const SizedBox(height: 6),
                     Text(keepWords(note), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _Ai.sub, height: 1.4)),
                   ],
+                  // 카드를 누르면 선택이 바뀌니, 사진·옵션을 보려면 따로 — 초창기 결과 카드의 "상세 보기"
+                  if (service != null)
+                    GestureDetector(
+                      onTap: () => _openDetail(service),
+                      behavior: HitTestBehavior.opaque,
+                      child: const Padding(
+                        padding: EdgeInsets.only(top: 8, bottom: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: Text('사진·가격 자세히 보기', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _Ai.yellow))),
+                            Icon(Icons.chevron_right_rounded, size: 16, color: _Ai.yellow),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1268,6 +1426,32 @@ class _AiSwitch extends StatelessWidget {
             decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 탭으로 고르기 버튼 — 고르면 노란색
+class _QuickChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _QuickChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? _Ai.yellow : _Ai.glass,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? _Ai.yellow : _Ai.glassBorder, width: 1.2),
+        ),
+        child: Text(label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: selected ? _Ai.btnText : _Ai.text)),
       ),
     );
   }
