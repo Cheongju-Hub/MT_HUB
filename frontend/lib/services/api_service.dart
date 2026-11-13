@@ -852,6 +852,8 @@ class ApiService {
       'guestName': guest,
       'serviceTitle': service ?? option, // 실서버도 견적 수락 예약은 요청 제목을 둘 다에 준다
       if (service == null) 'quoteId': 'demo-quote-$id',
+      // 실서버처럼 바로 예약은 옵션 번호를 준다 — 예약 기록이 있는 옵션은 삭제를 막는 데 쓴다
+      if (service != null) 'optionId': option == '별채 (소규모)' ? 'opt-1b' : 'opt-1',
       'optionName': option,
       'startDate': day(after),
       'endDate': day(after + 1),

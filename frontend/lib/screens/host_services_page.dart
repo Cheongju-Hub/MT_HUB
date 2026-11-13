@@ -380,7 +380,39 @@ class _HostServicesPageState extends State<HostServicesPage> {
     );
   }
 
-  void _confirmDeleteOption(ServiceItem s, ServiceOptionData o) {
+  /// 이 옵션에 예약 기록(취소 포함)이 있는지 — 서버는 예약 기록이 있는 옵션을 지우지 못해 이유 없는 오류가 났다 (통합테스트 I-24)
+  /// 확인하지 못하면 null (그때는 그냥 삭제를 시도한다)
+  Future<int?> _reservationCountOf(ServiceOptionData o) async {
+    try {
+      final list = await ApiService.fetchHostReservations();
+      return list.where((r) => '${r['optionId']}' == o.id).length;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _confirmDeleteOption(ServiceItem s, ServiceOptionData o) async {
+    final booked = await _reservationCountOf(o);
+    if (!mounted) return;
+    if (booked != null && booked > 0) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('삭제할 수 없는 옵션이에요', style: TextStyle(fontWeight: FontWeight.w900)),
+          content: Text(
+            keepWords('"${o.name}"에는 예약 기록 $booked건이 있어요. 손님의 예약·결제 내역이 이 옵션을 가리키고 있어서 지울 수 없어요.\n\n'
+                '더 받지 않으려면 옵션 이름이나 설명에 "예약 마감"이라고 적어 두세요.'),
+            style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('확인', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900))),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -396,7 +428,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
               if (!mounted) return;
               if (!ok) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('옵션 삭제에 실패했어요'),
+                  content: Text('옵션 삭제에 실패했어요. 예약 기록이 있는 옵션은 삭제할 수 없어요'),
                   behavior: SnackBarBehavior.floating,
                   backgroundColor: AppColors.orange,
                   duration: Duration(seconds: 2),

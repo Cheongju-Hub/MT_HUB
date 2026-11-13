@@ -1384,11 +1384,10 @@ class _Offers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 요청 보드 카드를 가볍게 — 제안이 없다는 말에 큰 회색 상자를 쓰면 한 화면에 카드가 두세 개밖에 안 들어갔다 (팀 테스트 11/11 "터분함")
     if (bids == 0) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Row(
           children: [
             mine && !closed
@@ -1397,6 +1396,23 @@ class _Offers extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: Text(closed ? '제안 없이 마감됐어요' : mine ? '사장님들이 제안을 준비하고 있어요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid))),
+          ],
+        ),
+      );
+    }
+    // 남의 요청은 "제안 몇 개 · 최저 얼마"만 한 줄로 — 예산 막대는 내 요청에서 비교할 때 쓴다
+    if (!mine) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
+        child: Row(
+          children: [
+            Text('제안 $bids개', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+            const Spacer(),
+            if (low > 0) ...[
+              const Text('최저 ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+              Text(won(low), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppColors.dark)),
+            ],
           ],
         ),
       );

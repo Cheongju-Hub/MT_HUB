@@ -40,6 +40,24 @@ void main() {
     writeQaReport();
   });
 
+  testWidgets('사장님: 예약 기록이 있는 옵션은 지우지 않고 이유를 알려 준다', (tester) async {
+    // 서버는 예약 기록이 있는 옵션을 지우지 못해 이유 없는 오류가 났다 (통합테스트 I-24)
+    setUpQaView(tester, folder: 'feature_host_option_delete');
+    await startLoggedIn(tester);
+    await tab(tester, '마이');
+    await tapText(tester, '내 서비스 관리');
+    // "독채 전체 (복층)" 옵션 줄의 X — 받은 예약 2건 (화면 밖 다른 탭에도 X 아이콘이 있어 줄 안에서 찾는다)
+    final optionRow = find.ancestor(of: find.text('독채 전체 (복층)'), matching: find.byType(Row)).last;
+    await tester.tap(find.descendant(of: optionRow, matching: find.byIcon(Icons.close_rounded)));
+    await settle(tester);
+    await shot(tester, '01_option_delete_blocked');
+    expect(find.text('삭제할 수 없는 옵션이에요'), findsOneWidget);
+    expect(find.text('삭제하기'), findsNothing); // 지우는 버튼 자체가 없다
+    await tapText(tester, '확인', contains: false);
+    expect(find.text('독채 전체 (복층)'), findsWidgets); // 옵션은 그대로
+    writeQaReport();
+  });
+
   testWidgets('예약 결제 → 환불 미리보기 → 취소', (tester) async {
     setUpQaView(tester, folder: 'feature_cancel');
     await startLoggedIn(tester);
