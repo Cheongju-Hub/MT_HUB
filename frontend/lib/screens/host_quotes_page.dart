@@ -9,7 +9,7 @@ import '../widgets/quote_sheet.dart';
 import 'post_detail_page.dart';
 
 const _kStatusLabel = {
-  'PENDING': '답변 대기', 'ACCEPTED': '수락됨', 'REJECTED': '거절됨', // 앱 전체가 "수락"이라 "채택" 대신
+  'PENDING': '답변 대기', 'ACCEPTED': '수락됨', 'REJECTED': '선택 안 됨', // 앱 전체가 "수락"이라 "채택" 대신
 };
 const _kStatusColor = {
   'PENDING': AppColors.orange, 'ACCEPTED': AppColors.successGreen, 'REJECTED': AppColors.light,

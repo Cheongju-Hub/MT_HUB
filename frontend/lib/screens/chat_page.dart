@@ -212,8 +212,10 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
   Widget _quoteChip(ChatRoom room) {
     final (String label, Color fg, Color bg) = switch (room.quoteStatus) {
       'ACCEPTED' => ('수락 ${room.quotePrice}', AppColors.successGreen, AppColors.green3),
-      'REJECTED' => (room.isGuest ? '거절함' : '거절됨', AppColors.light, AppColors.bg),
+      // 마감을 거절보다 먼저 본다 — 자동 거절(백엔드 L-05)된 견적도 손님에게는 "마감"
       _ when quoteClosedForGuest(room) => ('마감 ${room.quotePrice}', AppColors.light, AppColors.bg), // 다른 제안을 수락한 요청 (Q285)
+      // 사장님에게는 "선택 안 됨" — L-05 이후에는 손님이 다른 제안을 고른 경우도 REJECTED라 "거절됨"은 사실과 다를 수 있다
+      'REJECTED' => (room.isGuest ? '거절함' : '선택 안 됨', AppColors.light, AppColors.bg),
       _ => ('제안 ${room.quotePrice}', AppColors.primary, AppColors.primary3),
     };
     return Container(

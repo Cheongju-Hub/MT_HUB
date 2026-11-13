@@ -192,7 +192,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(color: _quoteStatus == 'ACCEPTED' ? AppColors.green3 : AppColors.bg, borderRadius: BorderRadius.circular(8)),
                     child: Text(
-                      switch (_quoteStatus) { 'ACCEPTED' => '수락함 ✓', 'CLOSED' => '마감', _ => widget.room.isGuest ? '거절함' : '거절됨' },
+                      switch (_quoteStatus) { 'ACCEPTED' => '수락함 ✓', 'CLOSED' => '마감', _ => widget.room.isGuest ? '거절함' : '선택 안 됨' },
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _quoteStatus == 'ACCEPTED' ? AppColors.successGreen : AppColors.light),
                     ),
                   ),
@@ -357,7 +357,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                     : Text(
                   switch (_quoteStatus) {
                     'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
-                    'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '손님이 견적을 거절했어요',
+                    'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : keepWords('이번에는 선택되지 않은 견적이에요'),
                     'CLOSED' => keepWords('다른 제안을 수락해 마감된 요청이에요'),
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
@@ -517,7 +517,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 child: Text(
                   switch (_quoteStatus) {
                     'ACCEPTED' => '손님이 견적을 수락했어요 ✓',
-                    'REJECTED' => '손님이 견적을 거절했어요',
+                    // 백엔드 L-05 이후에는 다른 제안이 수락돼 자동 거절된 견적도 REJECTED — 둘 다 맞는 말로
+                    'REJECTED' => '이번에는 선택되지 않은 견적이에요',
                     _ => '손님의 응답을 기다리는 중이에요',
                   },
                   textAlign: TextAlign.center,

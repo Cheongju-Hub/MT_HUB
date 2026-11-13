@@ -511,8 +511,11 @@ final kChatRooms = <ChatRoom>[];
 /// 고르지 않은 사장님 견적은 PENDING으로 남아, 결제까지 끝낸 뒤에도 그 방에 "제안 수락" 버튼이 살아 있었다 (11/14 사용성 Q285)
 bool quoteClosedForGuest(ChatRoom room) {
   if (!room.isGuest || room.postId == null) return false;
+  final siblingAccepted = kChatRooms.any((r) => r.id != room.id && r.postId == room.postId && r.quoteStatus == 'ACCEPTED');
+  // 백엔드 L-05(수락하면 나머지 견적 자동 거절)가 배포되면 고르지 않은 견적은 REJECTED로 온다 — 손님이 거절한 게 아니므로 "거절함"이 아니라 마감
+  if (room.quoteStatus == 'REJECTED') return siblingAccepted;
   if (room.quoteStatus != null && room.quoteStatus != 'PENDING') return false;
-  if (kChatRooms.any((r) => r.id != room.id && r.postId == room.postId && r.quoteStatus == 'ACCEPTED')) return true;
+  if (siblingAccepted) return true;
   final post = kPosts.where((p) => p.id == room.postId).firstOrNull;
   return post != null && !post.isOpen;
 }
