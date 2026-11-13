@@ -14,7 +14,8 @@ class ChatPage extends StatefulWidget {
   final VoidCallback? onOpenReservations; // 견적 수락 후 결제하러 예약 내역으로
   final String? initialPostId; // 같은 호스트의 방이 여럿이면 이 글의 방을 연다
   final VoidCallback? onOpenRequest; // 빈 채팅 화면에서 조건 올리기
-  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.initialPostId, this.onOpenReservations, this.onOpenRequest});
+  final VoidCallback? onOpenHostRequests; // 빈 채팅 화면(사장님)에서 내 서비스에 맞는 요청 보기
+  const ChatPage({super.key, this.onUnreadChanged, this.initialHostName, this.initialPostId, this.onOpenReservations, this.onOpenRequest, this.onOpenHostRequests});
 
   @override
   State<ChatPage> createState() => ChatPageState();
@@ -212,6 +213,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
     final (String label, Color fg, Color bg) = switch (room.quoteStatus) {
       'ACCEPTED' => ('수락 ${room.quotePrice}', AppColors.successGreen, AppColors.green3),
       'REJECTED' => (room.isGuest ? '거절함' : '거절됨', AppColors.light, AppColors.bg),
+      _ when quoteClosedForGuest(room) => ('마감 ${room.quotePrice}', AppColors.light, AppColors.bg), // 다른 제안을 수락한 요청 (Q285)
       _ => ('제안 ${room.quotePrice}', AppColors.primary, AppColors.primary3),
     };
     return Container(
@@ -324,6 +326,9 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
   }
 
   Widget _buildEmptyChat() {
+    // 서비스를 등록한 사장님에게 "조건을 올리면 사장님이 먼저 연락해요"는 맞지 않았다 — 사장님은 견적을 보내면 방이 열린다 (Q287)
+    final host = ApiService.myServiceCategories().isNotEmpty && widget.onOpenHostRequests != null;
+    final onTap = host ? widget.onOpenHostRequests : widget.onOpenRequest;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -336,19 +341,20 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
           const SizedBox(height: 16),
           const Text('아직 채팅이 없어요', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
           const SizedBox(height: 6),
-          const Text('조건을 올리면 사장님이 먼저 연락해요!', style: TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+          Text(host ? '손님 요청에 견적을 보내면 그 손님과 채팅방이 열려요' : '조건을 올리면 사장님이 먼저 연락해요!',
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
           const SizedBox(height: 20),
-          // 안내 문구대로 바로 조건 올리기로 (전에는 눌러도 반응 없는 장식이었다)
-          if (widget.onOpenRequest != null)
+          // 안내 문구대로 바로 조건 올리기(사장님은 맞는 요청 보기)로 (전에는 눌러도 반응 없는 장식이었다)
+          if (onTap != null)
             Material(
               color: AppColors.primary3,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: widget.onOpenRequest,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Text('조건 올리고 제안 받기 →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  child: Text(host ? '맞는 손님 요청 보기 →' : '조건 올리고 제안 받기 →', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.primary)),
                 ),
               ),
             ),

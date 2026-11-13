@@ -544,6 +544,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       initialPostId: _chatInitialPost,
       onOpenReservations: () => _openMySubPage('reservations'),
       onOpenRequest: () => _openNeeds(null),
+      onOpenHostRequests: () {
+        _onTabTapped(1);
+        _searchPageKey.currentState?.updateCategory('전체', mode: 'posts', hostMatch: true);
+      },
     ),
     MyPage(key: _myPageKey, newQuote: _pendingNewQuote, onNavigateToSearch: () => _onTabTapped(1), onNavigateToChat: _navigateToChat, initialSubPage: _pendingMyPageSubPage, refreshTrigger: _myPageRefreshTick,
         onExternalSubBack: () {

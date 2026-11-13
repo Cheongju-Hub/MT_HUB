@@ -507,6 +507,16 @@ class ChatRoom {
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchChatRooms() 결과로 채워짐)
 final kChatRooms = <ChatRoom>[];
 
+/// 손님이 같은 요청의 다른 제안을 이미 수락했거나 요청을 마감해서 더는 고를 수 없는 제안인지.
+/// 고르지 않은 사장님 견적은 PENDING으로 남아, 결제까지 끝낸 뒤에도 그 방에 "제안 수락" 버튼이 살아 있었다 (11/14 사용성 Q285)
+bool quoteClosedForGuest(ChatRoom room) {
+  if (!room.isGuest || room.postId == null) return false;
+  if (room.quoteStatus != null && room.quoteStatus != 'PENDING') return false;
+  if (kChatRooms.any((r) => r.id != room.id && r.postId == room.postId && r.quoteStatus == 'ACCEPTED')) return true;
+  final post = kPosts.where((p) => p.id == room.postId).firstOrNull;
+  return post != null && !post.isOpen;
+}
+
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchNotifications() 결과로 채워짐)
 final kNotifs = <NotifItem>[];
 // ✅ 알림 설정에서 꺼둔 알림 종류 ('quote' | 'chat' | 'review' | 'system') — 목록/벨 표시에서 제외

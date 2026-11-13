@@ -136,6 +136,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         methodDetail: _methodDetail,
       );
       _saveLastMethod(method);
+      // 홈 "진행 중" 카드가 결제 뒤에도 "₩… 결제하기"로 남아 있었다 — 홈·탐색이 예약을 다시 불러오게 알린다 (Q286)
+      postsRevision.value++;
       if (!mounted) return;
       setState(() {
         _step = null;

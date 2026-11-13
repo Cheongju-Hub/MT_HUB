@@ -63,7 +63,13 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     _price.addListener(_refresh);
   }
 
-  void _refresh() => setState(() {});
+  // 금액을 고치면 "금액을 올바르게…" 안내를 거둔다 (전에는 올바른 금액을 넣어도 제출 전까지 빨간 안내가 남았다, Q288)
+  void _refresh() => setState(() {
+        if (_error == _priceError && (_priceValue ?? 0) > 0) _error = null;
+      });
+
+  static const _priceError = '견적 금액을 올바르게 입력해주세요';
+  static const _descriptionError = '견적 설명을 입력해주세요';
 
   @override
   void dispose() {
@@ -76,13 +82,14 @@ class _QuoteSheetState extends State<_QuoteSheet> {
 
   Future<void> _submit() async {
     final price = _priceValue;
-    final description = _description.text.trim();
+    // 기본 문구의 "포함 내역:"을 비워 둔 채 보내면 손님에게 빈 항목이 그대로 보였다 — 빈 항목 줄은 빼고 보낸다 (Q288)
+    final description = _description.text.split('\n').where((l) => l.trim() != '포함 내역:').join('\n').trim();
     if (price == null || price <= 0) {
-      setState(() => _error = '견적 금액을 올바르게 입력해주세요');
+      setState(() => _error = _priceError);
       return;
     }
     if (description.isEmpty) {
-      setState(() => _error = '견적 설명을 입력해주세요');
+      setState(() => _error = _descriptionError);
       return;
     }
     setState(() { _submitting = true; _error = null; });
@@ -113,6 +120,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   void _fillTemplate() {
     final people = _people > 0 ? '$_people명 기준 ' : '';
     _description.text = '$people견적이에요.\n포함 내역: \n추가 요금: 없음\n문의는 채팅으로 편하게 주세요.';
+    if (_error == _descriptionError) _error = null;
     _description.selection = TextSelection.collapsed(offset: _description.text.indexOf('포함 내역: ') + '포함 내역: '.length);
   }
 
@@ -173,7 +181,8 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final v = _priceValue;
     if (v == null || v <= 0) return null;
     final parts = <InlineSpan>[TextSpan(text: '₩${formatWon(v)}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.dark))];
-    if (_people > 0) parts.add(TextSpan(text: keepWords(' · 1인 ${formatWon((v / _people).round())}원')));
+    // 손님이 보는 제안 카드와 같은 표기(1인 약 ₩26,700, 백 원 단위) — 전에는 여기만 "1인 26,667원"이었다 (Q289)
+    if (_people > 0) parts.add(TextSpan(text: keepWords(' · 1인 약 ₩${formatWon(((v / _people) / 100).round() * 100)}')));
     if (_budget > 0) {
       final diff = ((v - _budget) * 100 / _budget).round();
       parts.add(TextSpan(
@@ -282,7 +291,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               TextField(
                 controller: _description, maxLines: 4,
                 focusNode: _descriptionFocus,
-                onChanged: (_) => setState(() {}), // 비었을 때만 "기본 문구 넣기"를 보인다
+                onChanged: (v) => setState(() { if (_error == _descriptionError && v.trim().isNotEmpty) _error = null; }), // 비었을 때만 "기본 문구 넣기"를 보인다
                 decoration: _deco(keepWords('포함 내역, 일정, 특이사항 등을 적어주세요'), padding: const EdgeInsets.all(14)),
               ),
             ],

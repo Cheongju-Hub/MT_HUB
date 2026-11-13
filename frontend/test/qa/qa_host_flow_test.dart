@@ -52,7 +52,7 @@ void main() {
     await tester.enterText(fields.first, '700000');
     await settle(tester);
     // 손님 조건과 비교한 금액 풀이 (20명 · 예산 100만원)
-    expect(find.textContaining(keepWords('1인 35,000원')), findsOneWidget);
+    expect(find.textContaining(keepWords('1인 약 ₩35,000')), findsOneWidget);
     expect(find.textContaining(keepWords('예산보다 30% 낮아요')), findsOneWidget);
     await shot(tester, '01b_quote_price_hint');
     await tester.enterText(fields.last, '바비큐장 포함이에요');

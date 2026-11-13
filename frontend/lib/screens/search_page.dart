@@ -1264,11 +1264,14 @@ class _RequestCard extends StatelessWidget {
     final urgent = !closed && left != null && left <= 3;
     final dday = post.isCompleted || closed ? closedLabel(post) : (left == null ? null : (left == 0 ? 'D-DAY' : 'D-$left'));
     final highlight = mine && bids > 0 && !closed;
+    // 제안을 수락한 내 요청은 끝난 게 아니라 예약·결제가 남았다 — 전에는 마감 글처럼 흐려지고 다음 행동이 없어
+    // 수락 뒤 "나중에"를 누른 손님이 결제로 갈 길을 잃었다 (Q290)
+    final accepted = mine && !post.isCompleted && post.bids.any((b) => b.status == 'ACCEPTED');
 
     return GestureDetector(
       onTap: onTap,
       child: Opacity(
-        opacity: closed ? 0.55 : 1,
+        opacity: closed && !accepted ? 0.55 : 1,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1333,7 +1336,7 @@ class _RequestCard extends StatelessWidget {
               const SizedBox(height: 14),
               _Offers(bids: bids, low: low, budget: budget, mine: mine, isHost: ApiService.myServiceCategories().contains(post.cat), closed: closed),
               // 다음 행동 — 내 요청에만. 다른 요청은 카드 자체를 눌러 둘러본다
-              if (mine && !closed) ...[
+              if (mine && (!closed || accepted)) ...[
                 const SizedBox(height: 12),
                 Container(
                   height: 46,
@@ -1346,7 +1349,7 @@ class _RequestCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        bids > 0 ? '제안 $bids개 비교하고 고르기' : '요청 내용 보기',
+                        accepted ? '예약·결제 확인하기' : bids > 0 ? '제안 $bids개 비교하고 고르기' : '요청 내용 보기',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: bids > 0 ? Colors.white : AppColors.dark),
                       ),
                       const SizedBox(width: 4),

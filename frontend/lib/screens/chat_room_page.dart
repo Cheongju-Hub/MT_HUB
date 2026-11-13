@@ -29,7 +29,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   late final AppLifecycleListener _lifecycle;
   bool _isLoading = true;
   bool _loadFailed = false;
-  late String? _quoteStatus = widget.room.quoteStatus;
+  // 'CLOSED' — 같은 요청의 다른 제안을 이미 수락해 더 고를 수 없는 제안 (화면에서만 쓰는 상태, quoteClosedForGuest)
+  late String? _quoteStatus = quoteClosedForGuest(widget.room) ? 'CLOSED' : widget.room.quoteStatus;
   late String? _quotePrice = widget.room.quotePrice; // 사장님이 고치면 바로 바뀐다
   late String? _quoteDescription = widget.room.quoteDescription; // 수락·거절이 바로 보이도록 여기서 들고 있는다
   String? _paymentStatus; // 수락한 제안의 예약 결제 상태 — 결제 전이면 배너가 결제로 이끈다
@@ -186,12 +187,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary),
                 )),
                 // 수락·거절 뒤에도 카드가 처음과 똑같아 아직 고르는 중처럼 보였다 — 상태를 붙인다
-                if (_quoteStatus == 'ACCEPTED' || _quoteStatus == 'REJECTED')
+                if (_quoteStatus == 'ACCEPTED' || _quoteStatus == 'REJECTED' || _quoteStatus == 'CLOSED')
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(color: _quoteStatus == 'ACCEPTED' ? AppColors.green3 : AppColors.bg, borderRadius: BorderRadius.circular(8)),
                     child: Text(
-                      _quoteStatus == 'ACCEPTED' ? '수락함 ✓' : (widget.room.isGuest ? '거절함' : '거절됨'),
+                      switch (_quoteStatus) { 'ACCEPTED' => '수락함 ✓', 'CLOSED' => '마감', _ => widget.room.isGuest ? '거절함' : '거절됨' },
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _quoteStatus == 'ACCEPTED' ? AppColors.successGreen : AppColors.light),
                     ),
                   ),
@@ -357,6 +358,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   switch (_quoteStatus) {
                     'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
                     'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : '손님이 견적을 거절했어요',
+                    'CLOSED' => keepWords('다른 제안을 수락해 마감된 요청이에요'),
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),
@@ -493,7 +495,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               ),
             ],
             const SizedBox(height: 16),
-            Container(
+            // 이미 마감·수락·거절한 제안에서는 "수락하면 …" 안내가 맞지 않는다
+            if (_quoteStatus == null || _quoteStatus == 'PENDING') Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.green.withAlpha(76))),
               child: Row(
@@ -594,6 +597,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         switch (_quoteStatus) {
                           'ACCEPTED' => '이미 수락됨',
                           'REJECTED' => '거절한 제안',
+                          'CLOSED' => '마감된 요청',
                           _ => '제안 수락 ✓',
                         },
                         style: const TextStyle(fontWeight: FontWeight.w900),
