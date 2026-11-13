@@ -2,6 +2,7 @@
 // flutter test test/qa/qa_host_flow_test.dart --dart-define=MOCK_MODE=true --timeout 60s
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:space_hub/core/korean_text.dart';
 import 'package:space_hub/models/models.dart';
 import 'package:space_hub/models/user_session.dart';
 import 'package:space_hub/services/api_service.dart';
@@ -51,8 +52,8 @@ void main() {
     await tester.enterText(fields.first, '700000');
     await settle(tester);
     // 손님 조건과 비교한 금액 풀이 (20명 · 예산 100만원)
-    expect(find.textContaining('1인 35,000원'), findsOneWidget);
-    expect(find.textContaining('예산보다 30% 낮아요'), findsOneWidget);
+    expect(find.textContaining(keepWords('1인 35,000원')), findsOneWidget);
+    expect(find.textContaining(keepWords('예산보다 30% 낮아요')), findsOneWidget);
     await shot(tester, '01b_quote_price_hint');
     await tester.enterText(fields.last, '바비큐장 포함이에요');
     await tapText(tester, '제출하기', last: true);

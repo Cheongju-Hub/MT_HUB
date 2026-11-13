@@ -470,7 +470,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     content: Row(children: [
                       const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
                       const SizedBox(width: 8),
-                      Expanded(child: Text('결제 완료! ${item.hostName}에게 예약을 요청했어요 🎉', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                      // 결제하면 서버가 바로 확정한다 (통합테스트 I-32)
+                      Expanded(child: Text('결제 완료! ${item.hostName} 예약이 확정됐어요 🎉', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
                     ]),
                     behavior: SnackBarBehavior.floating,
                     backgroundColor: AppColors.successGreen,

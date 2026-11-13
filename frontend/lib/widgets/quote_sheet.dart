@@ -173,11 +173,12 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final v = _priceValue;
     if (v == null || v <= 0) return null;
     final parts = <InlineSpan>[TextSpan(text: '₩${formatWon(v)}', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.dark))];
-    if (_people > 0) parts.add(TextSpan(text: ' · 1인 ${formatWon((v / _people).round())}원'));
+    if (_people > 0) parts.add(TextSpan(text: keepWords(' · 1인 ${formatWon((v / _people).round())}원')));
     if (_budget > 0) {
       final diff = ((v - _budget) * 100 / _budget).round();
       parts.add(TextSpan(
-        text: diff < 0 ? ' · 예산보다 ${-diff}% 낮아요' : diff == 0 ? ' · 예산에 딱 맞아요' : ' · 예산보다 $diff% 높아요',
+        // 낱말 중간("낮/아요")에서 줄이 바뀌지 않게 (통합테스트 I-21)
+        text: keepWords(diff < 0 ? ' · 예산보다 ${-diff}% 낮아요' : diff == 0 ? ' · 예산에 딱 맞아요' : ' · 예산보다 $diff% 높아요'),
         style: TextStyle(fontWeight: FontWeight.w800, color: diff <= 0 && !_suspicious(v) ? AppColors.green : AppColors.orange),
       ));
     }

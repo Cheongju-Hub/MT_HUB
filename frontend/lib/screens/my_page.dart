@@ -1448,7 +1448,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                 Text(p['title'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 3),
                                 // 어느 사장님 예약인지 — 리뷰 대상
-                                Text(p['hostName'] == null ? p['date'] as String : '${p['hostName']} · ${p['date']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                Text(p['hostName'] == null ? p['date'] as String : '${p['hostName']} · ${p['date']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),

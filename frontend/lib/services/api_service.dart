@@ -200,7 +200,8 @@ class ApiService {
         Uri.parse('$_base/auth/refresh'),
         headers: {'Content-Type': 'application/json; charset=utf-8'},
         body: jsonEncode({'refreshToken': refreshToken}),
-      );
+      // 다른 요청처럼 15초 — 서버가 갱신에 답하지 않으면 이 갱신을 기다리는 모든 요청이 끝없이 돌았다 (통합테스트 I-37)
+      ).timeout(const Duration(seconds: 15));
       final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       if (decoded['success'] == true) {
         _applyTokens(decoded['data'] as Map<String, dynamic>);

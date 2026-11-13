@@ -336,9 +336,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               const Text('요청이 올라갔어요!', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.dark)),
               const SizedBox(height: 8),
               Text(
+                // 실제로 알림이 가는 건 키워드를 등록한 사장님뿐이라 "N곳에 알렸어요"는 사실과 달랐다 (통합테스트 I-28)
+                // — 요청 보드에서 볼 수 있는 사장님 수로 말한다
                 keepWords(hosts.isEmpty
-                    ? '${post.cat} 사장님들께 알렸어요.\n제안이 오면 바로 알려 드릴게요.'
-                    : '${post.cat} 사장님 ${hosts.length}곳에 알렸어요.\n제안이 오면 바로 알려 드릴게요.'),
+                    ? '${post.cat} 사장님들이 요청 보드에서 볼 수 있어요.\n제안이 오면 바로 알려 드릴게요.'
+                    : '${post.cat} 사장님 ${hosts.length}곳이 요청 보드에서 볼 수 있어요.\n제안이 오면 바로 알려 드릴게요.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6),
               ),
