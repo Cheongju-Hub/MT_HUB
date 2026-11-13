@@ -295,3 +295,14 @@ Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotN
     expect(focusRect.top, lessThan(visibleBottom - 24), reason: '$shotName: 쓰고 있는 칸이 키보드에 가린다');
   }
 }
+
+/// 홈 위쪽 손님/사장님 모드 전환 — 두 칸이면 가려는 쪽을, 좁은 화면의 칩 하나면 지금 모드 칩을 누른다
+Future<void> switchMode(WidgetTester tester, {required bool toHost}) async {
+  final target = find.text(toHost ? '사장님' : '손님');
+  if (target.evaluate().isNotEmpty) {
+    await tapText(tester, toHost ? '사장님' : '손님', contains: false);
+  } else {
+    await tapText(tester, toHost ? '손님' : '사장님', contains: false);
+  }
+  await settle(tester);
+}

@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 import '../widgets/auth_kit.dart' show MarkerText;
 import 'notification_page.dart';
 import 'post_detail_page.dart';
@@ -99,6 +100,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   // 검색창이 비어 있을 때 돌아가며 보여줄 검색 예시
   static const _searchExamples = kSearchExamples;
 
+  void _onModeChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _onRevision() {
     if (mounted) setState(() {});
     _loadReservations(); // 제안 수락 → 예약 생성 등을 바로 반영
@@ -118,6 +123,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   void initState() {
     super.initState();
     postsRevision.addListener(_onRevision);
+    savedHostMode.addListener(_onModeChanged);
     _scroll.addListener(_onScroll);
     _fetchHomeData();
   }
@@ -125,6 +131,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   @override
   void dispose() {
     postsRevision.removeListener(_onRevision);
+    savedHostMode.removeListener(_onModeChanged);
     _scroll.dispose();
     super.dispose();
   }
@@ -429,8 +436,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     final myCats = ApiService.myServiceCategories();
     final isHost = myCats.isNotEmpty;
     final hostRequests = isHost ? (kPosts.where((p) => matchesMyService(p, myCats)).toList()..sort((a, b) => (daysLeftOf(a) ?? 999).compareTo(daysLeftOf(b) ?? 999))) : <PostData>[];
-    // 손님으로 할 일(제안 도착·결제 대기)이 있으면 인사도 손님 일이니 그 카드가 먼저 — 사장님 현황은 진행 중 아래로
-    final guestBusy = tasks.any((t) => t.step == 1 || t.step == 2);
+    final hostMode = isHostMode;
     final hostDashboard = !isHost
         ? null
         : EntranceFade(playUntil: _entranceUntil, order: 1, child: Padding(
@@ -466,12 +472,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                 controller: _scroll,
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 padding: const EdgeInsets.only(bottom: 0),
-                children: [
-                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : EntranceFade(playUntil: _entranceUntil, child: _buildGreeting(tasks, hostRequests: isHost ? hostRequests.length : null))),
+                // 사장님 모드 — 사장님 할 일만 (손님용 검색·카테고리·진행 중·추천은 손님 모드에서)
+                children: hostMode ? _hostHome(hostDashboard, hostRequests.length) : [
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 0), child: _loading ? _greetingSkeleton() : EntranceFade(playUntil: _entranceUntil, child: _buildGreeting(tasks))),
                   const SizedBox(height: 18),
-                  // 서비스를 등록한 사장님에게는 할 일을 검색창보다 먼저 — 맞는 요청 수·확정 대기와 가까운 요청 2건
-                  // (전에는 손님용 검색창 아래에 숫자만 있어, 시연 2단계에서 사장님이 무엇을 할지 바로 보이지 않았다)
-                  if (hostDashboard != null && !guestBusy) hostDashboard,
                   // 검색창 — 서비스명·지역으로 검색 → 탐색 > 서비스 예약 결과
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -525,8 +529,6 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                         ),
                       ),
                     ),
-                  ] else if (tasks.isEmpty && isHost) ...[
-                    // 사장님에게 손님용 "진행 중 0 · 이용 방법"은 할 일이 아니다 — 비워 둔다
                   ] else if (tasks.isEmpty) ...[
                     _sectionTitle('진행 중', count: 0, sub: '조건을 올리면 여기서 제안·예약·결제 상황을 볼 수 있어요'),
                     Padding(
@@ -545,7 +547,6 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                         ),
                       )),
                     const SizedBox(height: 14),
-                    if (hostDashboard != null && guestBusy) hostDashboard,
                   ],
                   const _Band(),
                   // ── 바로 예약할 수 있어요 — 실제 등록 서비스 → 상세 → 예약·결제 ──
@@ -619,6 +620,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
               children: [TextSpan(text: ' HUB', style: TextStyle(color: AppColors.dark))],
             ),
           ),
+          const SizedBox(width: 10),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _modeSwitch())),
           const Spacer(),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -686,6 +689,148 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         const SizedBox(height: 6),
         const SkeletonBox(width: 210, height: 28),
       ],
+    );
+  }
+
+  /// 사장님 모드 홈 — 인사(사장님 할 일) → 사장님 현황(맞는 요청·확정 대기) → 사장님 메뉴.
+  /// 서비스가 아직 없으면 현황 대신 "첫 서비스 등록"
+  List<Widget> _hostHome(Widget? dashboard, int requests) {
+    final hasService = ApiService.myServiceCategories().isNotEmpty;
+    const headline = TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.dark, height: 1.32, letterSpacing: -1.1);
+    final name = UserSession.instance.name;
+    Widget tile(IconData icon, Color bg, Color fg, String label, String sub) => Expanded(
+          child: _Pressable(
+            onTap: () => openMySubPage.value = sub,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+              decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppColors.border)),
+              child: Row(
+                children: [
+                  Container(width: 36, height: 36, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 20, color: fg)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(label, maxLines: 2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark))),
+                ],
+              ),
+            ),
+          ),
+        );
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+        child: _loading
+            ? _greetingSkeleton()
+            : EntranceFade(
+                playUntil: _entranceUntil,
+                child: hasService
+                    ? _buildGreeting(const [], hostRequests: requests)
+                    : Text.rich(TextSpan(style: headline, children: [
+                        TextSpan(text: keepWords(name.isEmpty ? '사장님,\n' : '$name 사장님,\n')),
+                        WidgetSpan(alignment: PlaceholderAlignment.baseline, baseline: TextBaseline.alphabetic, child: MarkerText(keepWords('첫 서비스'), style: headline)),
+                        TextSpan(text: keepWords('를 등록해 보세요')),
+                      ])),
+              ),
+      ),
+      const SizedBox(height: 18),
+      if (_loading)
+        const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 20), child: _TaskCardSkeleton())
+      else if (hasService && dashboard != null)
+        dashboard
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(keepWords('펜션·식당·버스·공간을 등록하면 맞는 손님 요청이 여기 모이고, 견적을 보내 예약까지 받을 수 있어요'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.dark, height: 1.5)),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => openMySubPage.value = 'hostServices',
+                    icon: const Icon(Icons.add_business_rounded, size: 18),
+                    label: const Text('서비스 등록하기', style: TextStyle(fontWeight: FontWeight.w900)),
+                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      const Padding(
+        padding: EdgeInsets.fromLTRB(20, 6, 20, 12),
+        child: Text('사장님 메뉴', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        child: Row(children: [
+          tile(Icons.store_mall_directory_outlined, AppColors.primary3, AppColors.primary, '내 서비스', 'hostServices'),
+          const SizedBox(width: 10),
+          tile(Icons.event_available_outlined, AppColors.green3, AppColors.green, '받은 예약', 'hostReservations'),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Row(children: [
+          tile(Icons.send_outlined, AppColors.orangeBg, AppColors.orange, '보낸 견적', 'hostQuotes'),
+          const SizedBox(width: 10),
+          tile(Icons.star_outline_rounded, AppColors.yellowBg, AppColors.yellow, '받은 리뷰', 'hostReviews'),
+        ]),
+      ),
+      Center(
+        child: TextButton(
+          onPressed: () => setHostMode(false),
+          child: const Text('단체 예약을 하려면 손님 모드로', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.mid)),
+        ),
+      ),
+      const SizedBox(height: 28),
+      const ColoredBox(color: AppColors.bg, child: Column(children: [SizedBox(height: 18), _Footer(), SizedBox(height: 20)])),
+    ];
+  }
+
+  /// 손님 ⇄ 사장님 모드 전환 — 배달 앱의 손님 앱·사장님 앱처럼 보는 화면을 나눈다
+  Widget _modeSwitch() {
+    final host = isHostMode;
+    Widget seg(String label, bool on, bool toHost) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: on ? null : () => setHostMode(toHost),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: on ? (toHost ? AppColors.dark : AppColors.primary) : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+            child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: on ? Colors.white : AppColors.mid)),
+          ),
+        );
+    // 작은 폰·큰 글씨에서는 두 칸이 너무 작게 줄어든다 → 지금 모드 하나만 보이는 칩(누르면 바뀜)
+    final tight = MediaQuery.sizeOf(context).width < 380 || MediaQuery.textScalerOf(context).scale(10) > 11.5;
+    if (tight) {
+      return Semantics(
+        button: true,
+        label: host ? '지금 사장님 모드, 눌러서 손님 모드로' : '지금 손님 모드, 눌러서 사장님 모드로',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setHostMode(!host),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(color: host ? AppColors.dark : AppColors.primary, borderRadius: BorderRadius.circular(999)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(host ? '사장님' : '손님', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
+              const SizedBox(width: 3),
+              const Icon(Icons.swap_horiz_rounded, size: 14, color: Colors.white),
+            ]),
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      label: host ? '지금 사장님 모드, 눌러서 손님 모드로' : '지금 손님 모드, 눌러서 사장님 모드로',
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: AppColors.grayBg, borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [seg('손님', !host, false), seg('사장님', host, true)]),
+      ),
     );
   }
 

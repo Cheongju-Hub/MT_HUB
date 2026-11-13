@@ -142,6 +142,12 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     if (mounted) setState(() => _loadingServices = false);
   }
 
+  /// 사장님 모드로 바뀌면 요청 보드로 — 이미 요청 보드면 지금 고른 보기(맞는 요청만 등)를 그대로 둔다
+  void showRequestBoard() {
+    if (_mode == _Mode.requests) return;
+    updateCategory('전체', mode: 'posts');
+  }
+
   /// 외부(홈 검색창 등)에서 열 때 — mode: 'services'(기본) | 'posts'
   void updateCategory(String category, {String query = '', String? mode, bool hostMatch = false}) {
     setState(() {

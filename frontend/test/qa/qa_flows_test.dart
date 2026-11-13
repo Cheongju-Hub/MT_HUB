@@ -113,22 +113,35 @@ void main() {
     writeQaReport();
   });
 
-  // 데모 계정은 손님이면서 사장님(서비스 2개). 인사가 "제안 N개가 도착했어요"(손님 일)인데 바로 아래가 사장님 현황이면
-  // 흐름이 어긋난다 → 손님으로 할 일이 있으면 진행 중 카드가 먼저, 사장님 현황은 그 아래
-  testWidgets('홈: 손님 할 일이 있는 사장님은 진행 중이 사장님 현황보다 먼저', (tester) async {
+  // 데모 계정은 손님이면서 사장님(서비스 2개, 내 요청 있음). 전에는 한 홈에 손님 일과 사장님 현황이 섞였다 →
+  // 손님/사장님 모드로 나눈다(배달 앱의 손님 앱·사장님 앱처럼). 요청도 올리는 겸용 계정은 손님 모드로 시작
+  testWidgets('홈: 손님 모드 ⇄ 사장님 모드 — 서로 다른 홈과 탭', (tester) async {
     setUpQaView(tester, folder: 'home_mixed_role');
     await startLoggedIn(tester);
     await settle(tester);
+    // 손님 모드: 손님 일만 — 사장님 현황 없음, AI픽 탭 있음
     expect(findTextLoose('가 도착했어요'), findsOneWidget);
-    await shot(tester, '01_home_top');
-    // 인사 → 검색창 → 진행 중 카드(제안 비교 버튼) → 사장님 현황 순서
-    // 작은 화면에서는 아래 카드가 아직 만들어지지 않았으니 사장님 현황이 보일 때까지 조금씩 내린 뒤 비교한다
-    final dashboard = find.text('사장님 현황', skipOffstage: false);
-    final taskButton = find.textContaining('비교하고 고르기', skipOffstage: false);
-    await tester.scrollUntilVisible(find.text('사장님 현황'), 50, scrollable: find.byType(Scrollable).first);
+    expect(find.text('사장님 현황', skipOffstage: false), findsNothing);
+    expect(find.text('AI픽'), findsOneWidget);
+    await shot(tester, '01_guest_mode');
+    // 사장님 모드: 사장님 일만 — 손님용 카테고리·검색 없음, 두 번째 탭은 요청 보드, AI픽 없음
+    await switchMode(tester, toHost: true);
     await settle(tester);
-    await shot(tester, '02_dashboard_below_tasks');
-    expect(tester.getTopLeft(taskButton).dy, lessThan(tester.getTopLeft(dashboard).dy));
+    await shot(tester, '02_host_mode');
+    expect(find.text('사장님 현황'), findsOneWidget);
+    expect(find.text('사장님 메뉴', skipOffstage: false), findsWidgets);
+    expect(find.text('무엇을 제안받을까요?', skipOffstage: false), findsNothing);
+    expect(find.text('AI픽'), findsNothing);
+    expect(find.text('요청 보드'), findsOneWidget);
+    await tapText(tester, '받은 예약', contains: false);
+    await shot(tester, '03_host_menu_reservations');
+    expect(find.text('받은 예약 요청', skipOffstage: false).evaluate().isNotEmpty || find.textContaining('예약').evaluate().isNotEmpty, isTrue);
+    await tab(tester, '홈');
+    // 다시 손님 모드
+    await switchMode(tester, toHost: false);
+    await settle(tester);
+    expect(find.text('사장님 현황', skipOffstage: false), findsNothing);
+    expect(find.text('AI픽'), findsOneWidget);
     writeQaReport();
   });
 

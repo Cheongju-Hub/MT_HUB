@@ -562,6 +562,10 @@ void main() {
     final server = FakeBackend(asHost: true); // 서버 매칭 결과는 이 사장님의 서비스(청주 숲속 펜션) 하나
     await http.runWithClient(() async {
       await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      // 사장님만 하는 계정은 사장님 모드로 시작한다(AI픽 탭 없음) — 손님 모드로 바꿔 직접 찾아본다
+      expect(find.text('AI픽'), findsNothing);
+      await switchMode(tester, toHost: false);
       await tab(tester, 'AI픽');
       await typeInto(tester, '청주에서 20명 펜션');
       await settle(tester);

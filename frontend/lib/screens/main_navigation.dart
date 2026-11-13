@@ -11,6 +11,7 @@ import '../widgets/confetti.dart';
 import '../core/korean_text.dart';
 import '../widgets/notif_banner.dart';
 import '../widgets/nudge_hosts_sheet.dart';
+import '../services/app_mode.dart';
 import 'main_page.dart';
 import 'search_page.dart';
 import 'ai_pick_page.dart';
@@ -472,6 +473,26 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     NotificationService.instance.start();
     requestAgain.addListener(_onRequestAgain);
     openMySubPage.addListener(_onOpenMySubPage);
+    // 손님/사장님 모드 — 고른 모드가 바뀌거나, 서비스 목록을 받아 기본 모드가 정해지면 탭을 다시 그린다
+    _wasHost = isHostMode;
+    savedHostMode.addListener(_onModeMaybeChanged);
+    postsRevision.addListener(_onModeMaybeChanged);
+    loadAppMode();
+  }
+
+  bool _wasHost = false;
+
+  void _onModeMaybeChanged() {
+    if (!mounted) return;
+    final host = isHostMode;
+    if (host == _wasHost) return;
+    _wasHost = host;
+    setState(() {
+      // 사장님 모드에는 AI픽(손님용 찾기) 탭이 없다
+      if (host && _currentIndex == 2) _currentIndex = 0;
+    });
+    // 사장님 모드의 두 번째 탭은 요청 보드 (맞는 요청만 모아 보기는 보드 위 배너로)
+    if (host) _searchPageKey.currentState?.showRequestBoard();
   }
 
   void _onOpenMySubPage() {
@@ -525,6 +546,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     _notifSub?.cancel();
     requestAgain.removeListener(_onRequestAgain);
     openMySubPage.removeListener(_onOpenMySubPage);
+    savedHostMode.removeListener(_onModeMaybeChanged);
+    postsRevision.removeListener(_onModeMaybeChanged);
     NotificationService.instance.stop();
     for (final c in _scrollControllers.values) {
       c.dispose();
@@ -650,8 +673,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           child: Row(
             children: [
               _buildCustomTab(icon: Icons.home_rounded, label: '홈', index: 0),
-              _buildCustomTab(icon: Icons.receipt_long_rounded, label: '탐색', index: 1),
-              _buildCustomTab(icon: Icons.auto_awesome_rounded, label: 'AI픽', index: 2),
+              // 사장님 모드: 홈 · 요청 보드 · 채팅 · 마이 (손님이 찾는 AI픽은 뺀다)
+              if (isHostMode)
+                _buildCustomTab(icon: Icons.campaign_rounded, label: '요청 보드', index: 1)
+              else ...[
+                _buildCustomTab(icon: Icons.receipt_long_rounded, label: '탐색', index: 1),
+                _buildCustomTab(icon: Icons.auto_awesome_rounded, label: 'AI픽', index: 2),
+              ],
               _buildCustomTab(icon: Icons.chat_bubble_rounded, label: '채팅', index: 3, badgeCount: _chatUnread),
               _buildCustomTab(icon: Icons.person_rounded, label: '마이', index: 4),
             ],
