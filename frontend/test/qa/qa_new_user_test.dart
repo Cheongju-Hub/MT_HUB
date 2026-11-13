@@ -95,10 +95,12 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField).first, '이첫봄');
     await settle(tester);
+    await shot(tester, 's1_name');
     await tapText(tester, '다음', contains: false, last: true);
     await settle(tester);
     await tester.enterText(find.byType(TextField).first, 'first@test.com');
     await settle(tester);
+    await shot(tester, 's2_email');
     await tapText(tester, '다음', contains: false, last: true);
     await settle(tester);
     await tester.enterText(find.byType(TextField).at(0), 'password123');
@@ -106,15 +108,19 @@ void main() {
     await settle(tester);
     await tapText(tester, '다음', contains: false, last: true);
     await settle(tester);
+    await shot(tester, 's4_terms');
     await tapText(tester, '전체 동의하기');
     await tapText(tester, '가입하고 시작하기');
     await settle(tester, const Duration(seconds: 3));
+    await shot(tester, 's5_welcome');
     await tapText(tester, 'SPACE HUB 시작하기');
     await settle(tester, const Duration(seconds: 3));
+    await shot(tester, 's6_first_home');
 
     // 홈의 카테고리에서 펜션 요청서
     await tapText(tester, '펜션', contains: false);
     await settle(tester);
+    await shot(tester, 'r1_form');
     await tapText(tester, '날짜를 선택해주세요');
     await settle(tester);
     await tester.tap(find.byTooltip('다음 달'));
@@ -123,6 +129,7 @@ void main() {
     await settle(tester);
     await tapText(tester, '확인', contains: false, last: true);
     await settle(tester);
+    await shot(tester, 'r3_before_submit');
     await tapText(tester, '사장님들께 제안 요청하기', last: true);
     // 요청을 올린 순간: 누구에게 알렸는지 보여 주는 축하 창 → 좋아요
     await settle(tester);

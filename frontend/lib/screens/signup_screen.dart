@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/korean_text.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../widgets/auth_kit.dart';
@@ -596,7 +597,7 @@ class _WelcomeView extends StatelessWidget {
                           Text('${i + 1}. ${_howTo[i].$2}',
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                           const SizedBox(height: 2),
-                          Text(_howTo[i].$3, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid, height: 1.4)),
+                          Text(keepWords(_howTo[i].$3), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid, height: 1.4)),
                         ],
                       ),
                     ),

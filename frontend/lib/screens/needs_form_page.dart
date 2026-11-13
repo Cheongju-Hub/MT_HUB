@@ -798,6 +798,30 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // 예산은 사장님이 가격을 정하는 기준인데 요청서 아래쪽이라, 처음 쓰는 손님은 기본값(100만원)을 못 보고 보냈다.
+                  // 보내기 버튼 위에 늘 보이게 하고, 누르면 예산 칸으로 간다
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _scrollToField(_budgetField),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          const Text('내 예산', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _budgetField.perPerson ? '1인 ${_v['budget']}만원 · 총 $_budgetTotalMan만원 이하' : '$_budgetTotalMan만원 이하',
+                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('바꾸기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _meta.color)),
+                        ],
+                      ),
+                    ),
+                  ),
                   if (stats != null) ...[
                     Row(
                       children: [

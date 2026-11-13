@@ -6,6 +6,7 @@ import '../core/korean_text.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/demo_catalog.dart';
 import '../widgets/auth_kit.dart';
 import '../widgets/common.dart';
 import 'main_navigation.dart';
@@ -25,6 +26,12 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin {
   static const _demoEmail = 'demo@spacehub.local';
   static const _demoPassword = 'hubdemo1234';
+
+  // 발표·전시용 빌드(config/exhibition.json, DEMO_ACCOUNTS=true)만 — 시연 계정을 눌러서 바로 들어간다.
+  // 서버는 같은 이메일로 5번 틀리면 정상 비밀번호도 10분 잠근다(I-14). 전시장에서 관람객이 비밀번호를 잘못 치면
+  // 시연 계정이 잠기므로, 타이핑 없이 들어가고 한 계정이 잠기면 같은 역할의 다른 계정으로 바로 바꾼다
+  static const _demoAccountsEnabled = bool.fromEnvironment('DEMO_ACCOUNTS');
+  static const _seedPassword = String.fromEnvironment('DEMO_PASSWORD', defaultValue: 'spacehub2026');
 
   bool _busy = false;
   late final _float = AnimationController(vsync: this, duration: const Duration(milliseconds: 4000))..repeat();
@@ -82,6 +89,17 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     } else {
       _toast('데모 로그인에 실패했어요');
     }
+  }
+
+  Future<void> _openDemoAccounts() async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _DemoAccountSheet(password: _seedPassword),
+    );
+    if (!mounted) return;
+    if (ok == true) await _enterApp();
   }
 
   Future<void> _openEmailLogin() async {
@@ -188,6 +206,22 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
           ),
         ))),
         const Spacer(),
+        if (_demoAccountsEnabled && !ApiService.isMockMode)
+          GestureDetector(
+            onTap: _busy ? null : _openDemoAccounts,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: AppColors.yellowBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppColors.yellow)),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.co_present_rounded, size: 14, color: Color(0xFF9A6B00)),
+                  SizedBox(width: 5),
+                  Text('시연 계정', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF7A5400))),
+                ],
+              ),
+            ),
+          ),
         if (ApiService.isMockMode)
           GestureDetector(
             onTap: _demo,
@@ -536,7 +570,9 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
       setState(() {
         _loading = false;
         // 서버가 준 이유(잘못된 정보, 시도가 너무 많아 잠시 잠김 등)를 그대로 보여준다
-        _error = ApiService.lastAuthError ?? '이메일 또는 비밀번호가 올바르지 않아요';
+        final reason = ApiService.lastAuthError;
+        // 5번 틀리면 서버가 10분 잠근다(I-14) — "잠시 후"만으로는 언제 다시 되는지 몰라 계속 눌러 보게 된다
+        _error = reason == null ? '이메일 또는 비밀번호가 올바르지 않아요' : reason.contains('로그인 시도가 너무 많') ? '여러 번 틀려서 이 계정이 잠깐 잠겼어요. 10분 뒤에 다시 로그인해 주세요' : reason;
       });
     }
   }
@@ -657,4 +693,134 @@ class _EmailLoginSheetState extends State<_EmailLoginSheet> {
     );
   }
 
+}
+
+// ════════════════════════════════════════════════
+// 시연 계정 시트 (DEMO_ACCOUNTS 빌드만) — 누르면 시드 비밀번호로 바로 로그인
+//  계정은 시드 스크립트(test/tools/seed_demo_data_test.dart)와 같은 규칙: 요청 작성 순서 = demo-guest-N,
+//  서비스에 처음 나온 사장님 순서 = demo-host-N. 잠긴 계정은 표시만 하고 다른 계정을 고르게 둔다
+// ════════════════════════════════════════════════
+class _DemoAccount {
+  final String role;
+  final String name;
+  final String email;
+  final String note;
+  const _DemoAccount(this.role, this.name, this.email, this.note);
+}
+
+class _DemoAccountSheet extends StatefulWidget {
+  final String password;
+  const _DemoAccountSheet({required this.password});
+
+  @override
+  State<_DemoAccountSheet> createState() => _DemoAccountSheetState();
+}
+
+class _DemoAccountSheetState extends State<_DemoAccountSheet> {
+  String? _loadingEmail;
+  final _failed = <String, String>{}; // 이메일 → 실패 이유 (잠김 / 기타)
+
+  static List<_DemoAccount> get _accounts {
+    final hosts = <String>[];
+    for (final s in demoServices) {
+      if (!hosts.contains(s.host)) hosts.add(s.host);
+    }
+    String guest(int n) => demoRequests.length >= n ? demoRequests[n - 1].author : '손님 $n';
+    String host(int n) => hosts.length >= n ? hosts[n - 1] : '사장님 $n';
+    return [
+      _DemoAccount('손님', guest(1), 'demo-guest-1@spacehub.test', '발표용 · 제안 2개 받은 요청'),
+      _DemoAccount('손님', guest(2), 'demo-guest-2@spacehub.test', '예비'),
+      _DemoAccount('사장님', host(2), 'demo-host-2@spacehub.test', '발표용 · 견적 보낼 사장님'),
+      _DemoAccount('사장님', host(1), 'demo-host-1@spacehub.test', '예비 · 이미 제안함'),
+      _DemoAccount('사장님', host(3), 'demo-host-3@spacehub.test', '예비 · 이미 제안함'),
+    ];
+  }
+
+  Future<void> _login(_DemoAccount a) async {
+    if (_loadingEmail != null) return;
+    setState(() => _loadingEmail = a.email);
+    final ok = await ApiService.login(a.email, widget.password);
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final reason = ApiService.lastAuthError ?? '';
+    setState(() {
+      _loadingEmail = null;
+      _failed[a.email] = reason.contains('너무 많') ? '잠깐 잠겼어요(최대 10분) · 다른 계정을 눌러 주세요' : (reason.isEmpty ? '로그인하지 못했어요' : reason);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accounts = _accounts;
+    return Container(
+      decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(height: 16),
+              const Text('시연 계정으로 들어가기', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppColors.dark)),
+              const SizedBox(height: 4),
+              Text(keepWords('비밀번호 없이 눌러서 들어가요. 한 계정이 잠기면 같은 역할의 예비 계정을 눌러 주세요'),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.mid)),
+              const SizedBox(height: 14),
+              for (final a in accounts) ...[
+                _tile(a),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(_DemoAccount a) {
+    final loading = _loadingEmail == a.email;
+    final fail = _failed[a.email];
+    final isHost = a.role == '사장님';
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: _loadingEmail != null ? null : () => _login(a),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: fail != null ? AppColors.orange : AppColors.border)),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: isHost ? AppColors.yellowBg : AppColors.green3, borderRadius: BorderRadius.circular(8)),
+                child: Text(a.role, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: isHost ? const Color(0xFF7A5400) : AppColors.successGreen)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(a.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                    const SizedBox(height: 2),
+                    Text(fail ?? a.note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fail != null ? AppColors.orange : AppColors.light)),
+                  ],
+                ),
+              ),
+              loading
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.chevron_right_rounded, color: AppColors.light),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -317,7 +317,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     for (final s in kServices.where((s) => s.category == post.cat && !(UserSession.instance.userId != null && s.hostId == UserSession.instance.userId))) {
       hosts.putIfAbsent(s.hostName, () => s.imageUrl);
     }
-    final photos = hosts.values.whereType<String>().take(4).toList();
+    // 사진 없는 곳(실서버 시드 대부분, imageUrl ''/null)은 깨진 사진 동그라미가 되므로 뺀다
+    final photos = hosts.values.whereType<String>().where((u) => u.trim().isNotEmpty).take(4).toList();
     final meta = catMeta(post.cat);
     showDialog(
       context: context,

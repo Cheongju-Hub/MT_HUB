@@ -263,7 +263,10 @@ void main() {
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '05_request_prefilled');
       expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
-      expect(find.text('20명'), findsWidgets); // 인원
+      // 인원 — 작은 폰·큰 글씨에서는 아래 바(내 예산·시세·버튼)가 커서 인원 칸이 첫 화면 밖이라 먼저 내린다
+      await tester.scrollUntilVisible(find.text('20명'), 200,
+          scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first);
+      expect(find.text('20명'), findsWidgets);
       // 작은 폰·큰 글씨에서는 지역 칸이 아직 안 그려진 아래쪽이라 먼저 내린다
       await tester.scrollUntilVisible(find.text('경기'), 200,
           scrollable: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).hitTestable().first);
