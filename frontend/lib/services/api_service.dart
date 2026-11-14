@@ -733,10 +733,18 @@ class ApiService {
   }
 
   // ── 게시글 + 입찰(견적) ─────────────────────────
+  /// 자동 테스트(backend_e2e_test 등)가 운영에 남긴 글 제목 — "e2e 요청 …", "e2e 거절 요청" 모양
+  static bool isE2eTestTitle(String title) => title.trimLeft().toLowerCase().startsWith('e2e ');
+
   static Future<List<PostData>> fetchPosts() async {
     if (isMockMode) return List<PostData>.unmodifiable(_mockPosts);
     // 실패하면 예외를 던진다 — 빈 목록으로 바꿔 돌려주면 "글이 없는 것"처럼 보여서 장애를 알아챌 수 없음
-    final list = await _request('GET', '/posts') as List<dynamic>;
+    var list = await _request('GET', '/posts') as List<dynamic>;
+    // 전시 빌드(DEMO_ACCOUNTS)만: 운영 DB에 남은 자동 테스트 글("e2e 요청 …", "<script>" 제목)을 관람객에게 숨긴다.
+    // 진짜 정리는 cleanup_e2e.sql — 그게 늦어져도 첫인상이 깨지지 않게 하는 안전장치 (11/15 운영 읽기에서 13건)
+    if (const bool.fromEnvironment('DEMO_ACCOUNTS')) {
+      list = list.where((p) => !isE2eTestTitle((p as Map<String, dynamic>)['title'] as String? ?? '')).toList();
+    }
     myRejectedQuotePosts.clear(); // 전체 목록을 새로 받을 때 다시 채운다 (계정이 바뀌어도 남지 않게)
     myRejectedHostIds.clear();
     return await Future.wait(list.map((p) => _toPostData(p as Map<String, dynamic>)));

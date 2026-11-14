@@ -733,8 +733,8 @@ class _DemoAccountSheetState extends State<_DemoAccountSheet> {
       _DemoAccount('손님', guest(1), 'demo-guest-1@spacehub.test', '대표 · 제안 2개 받은 요청'),
       _DemoAccount('손님', guest(2), 'demo-guest-2@spacehub.test', '예비'),
       _DemoAccount('사장님', host(2), 'demo-host-2@spacehub.test', '대표 · 견적 보낼 사장님'),
-      _DemoAccount('사장님', host(1), 'demo-host-1@spacehub.test', '예비 · 이미 제안함'),
-      _DemoAccount('사장님', host(3), 'demo-host-3@spacehub.test', '예비 · 이미 제안함'),
+      _DemoAccount('사장님', host(1), 'demo-host-1@spacehub.test', '예비 · 이미 견적 보냄'),
+      _DemoAccount('사장님', host(3), 'demo-host-3@spacehub.test', '예비 · 이미 견적 보냄'),
     ];
   }
 
