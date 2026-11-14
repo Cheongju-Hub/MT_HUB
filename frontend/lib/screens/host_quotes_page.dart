@@ -142,7 +142,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
     // "답변 대기"로 두면 오지 않을 답을 기다리게 되니, 글 상태로 실제 결과를 보여 준다
     final closedForMe = status == 'PENDING' && post != null && !post.isOpen;
     final statusLabel = closedForMe
-        ? (post.bids.any((b) => b.status == 'ACCEPTED') ? '다른 제안 선택됨' : '요청 마감')
+        ? (post.bids.any((b) => b.status == 'ACCEPTED') ? '다른 견적 선택됨' : '요청 마감')
         : _kStatusLabel[status] ?? status;
     final statusColor = closedForMe ? AppColors.light : _kStatusColor[status] ?? AppColors.mid;
     // 요청의 일정·인원·지역 — 어떤 모임에 보낸 견적인지 한눈에

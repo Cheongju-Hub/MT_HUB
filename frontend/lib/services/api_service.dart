@@ -643,11 +643,15 @@ class ApiService {
     required Map<String, dynamic> conditions,
   }) async {
     if (isMockMode) return null;
-    final list = await _request('POST', '/ai-pick/matches', body: {
+    var list = await _request('POST', '/ai-pick/matches', body: {
       'query': query,
       'category': ?_categoryToBackend[category],
       'conditions': _jsonSafe(conditions),
     }) as List<dynamic>;
+    // 전시 빌드만: 펜션 문장이면 운영의 "e2e 펜션"이 추천 카드로 나올 수 있다 — fetchServices와 같은 규칙
+    if (const bool.fromEnvironment('DEMO_ACCOUNTS')) {
+      list = list.where((e) => !isE2eTestTitle((e as Map<String, dynamic>)['title'] as String? ?? '')).toList();
+    }
     return list.map((e) {
       final m = e as Map<String, dynamic>;
       final minPrice = (m['minPrice'] as num?)?.toInt() ?? 0;

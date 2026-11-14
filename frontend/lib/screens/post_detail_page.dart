@@ -397,7 +397,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       Row(
                         key: _bidsKey,
                         children: [
-                          const Text('사장님 제안', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
+                          Text(!_isOwner && isHostMode ? '사장님 견적' : '사장님 제안', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: AppColors.dark)),
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -444,7 +444,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                               const Text('아직 제안이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                               const SizedBox(height: 4),
                               // 모집 중인 내 요청은 위의 진행 상황 패널 — 여기는 남의 요청이거나 마감된 내 요청
-                              Text(_isOwner ? '제안 없이 마감된 요청이에요' : '첫 제안을 보내보세요',
+                              Text(_isOwner ? '제안 없이 마감된 요청이에요' : (isHostMode ? '첫 견적을 보내보세요' : '사장님의 제안을 기다리는 요청이에요'),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
                             ],
@@ -609,7 +609,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14)),
                           child: Text(
                             _myBid(post) != null && post.bids.any((b) => b.status == 'ACCEPTED')
-                                ? '다른 사장님의 제안이 선택됐어요' // 내 견적은 수락되지 않았다
+                                ? '다른 사장님의 견적이 선택됐어요' // 내 견적은 수락되지 않았다
                                 : _myBid(post) != null ? '견적을 보냈어요 · ${_myBid(post)!.price}' : '마감된 요청이에요',
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid),
                           ),
@@ -996,7 +996,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(saved > 0 ? (_isOwner ? '예산보다 $saved% 아낄 수 있어요' : '최저 제안이 예산보다 $saved% 낮아요') : '예산 수준의 제안이에요',
+          Text(saved > 0 ? (_isOwner ? '예산보다 $saved% 아낄 수 있어요' : (isHostMode ? '최저 견적이 예산보다 $saved% 낮아요' : '최저 제안이 예산보다 $saved% 낮아요')) : (!_isOwner && isHostMode ? '예산 수준의 견적이에요' : '예산 수준의 제안이에요'),
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: saved > 0 ? AppColors.successGreen : AppColors.mid)),
         ],
       ),
@@ -1285,7 +1285,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(color: AppColors.green3, borderRadius: BorderRadius.circular(8)),
-                    child: Text(others.isEmpty ? '첫 제안이에요' : '지금 가장 낮은 제안이에요', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
+                    child: Text(others.isEmpty ? '첫 견적이에요' : '지금 가장 낮은 견적이에요', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.successGreen)),
                   ),
                 ],
               ],
