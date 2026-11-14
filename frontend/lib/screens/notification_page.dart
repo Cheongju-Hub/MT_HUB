@@ -3,7 +3,14 @@ import '../core/theme.dart';
 import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 import '../widgets/common.dart';
+
+// 손님/사장님 모드(Q298)로 알림도 나눈다 — 겸용 계정이 손님 모드에서 "새 리뷰가 달렸어요(내 서비스)"·"키워드에 맞는 새 요청"을
+// 보면 누구 입장인지 헷갈렸다(Q308). 사장님만 받는 종류 / 손님만 받는 종류만 나누고, 채팅·예약 취소처럼 양쪽이 받는 건 둘 다에 보인다
+const _hostOnlyKinds = {'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'HOST_INTEREST_RECEIVED', 'AI_PICK_REQUEST', 'REVIEW_RECEIVED', 'KEYWORD_POST_MATCHED'};
+const _guestOnlyKinds = {'QUOTE_RECEIVED'};
+bool _belongsToOtherMode(NotifItem n) => isHostMode ? _guestOnlyKinds.contains(n.kind) : _hostOnlyKinds.contains(n.kind);
 
 class NotificationPage extends StatefulWidget {
   final VoidCallback onBack;
@@ -27,6 +34,52 @@ class _NotificationPageState extends State<NotificationPage> {
     _readState = kNotifs.map((n) => n.isRead).toList();
     ApiService.loadNotiPrefs().then((_) { if (mounted) setState(() {}); });
     _fetchNotifications();
+    savedHostMode.addListener(_onModeChanged);
+  }
+
+  void _onModeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    savedHostMode.removeListener(_onModeChanged);
+    super.dispose();
+  }
+
+  /// 지금 모드에서 숨긴 알림 (안 읽은 것 수와 함께)
+  ({int count, int unread}) get _otherMode {
+    var count = 0, unread = 0;
+    for (var i = 0; i < kNotifs.length; i++) {
+      final n = kNotifs[i];
+      if (mutedNotiTypes.contains(n.type) || !_belongsToOtherMode(n)) continue;
+      count++;
+      if (i < _readState.length && !_readState[i]) unread++;
+    }
+    return (count: count, unread: unread);
+  }
+
+  Widget _otherModeHint(({int count, int unread}) other) {
+    final toGuest = isHostMode;
+    final who = toGuest ? '손님' : '사장님';
+    return InkWell(
+      onTap: () => setHostMode(!toGuest),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Row(
+          children: [
+            Icon(toGuest ? Icons.person_outline_rounded : Icons.storefront_rounded, size: 18, color: AppColors.light),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(keepWords('$who 알림 ${other.count}개${other.unread > 0 ? '(안 읽음 ${other.unread})' : ''}는 $who 모드에서 보여요'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: other.unread > 0 ? AppColors.dark : AppColors.mid)),
+            ),
+            const SizedBox(width: 8),
+            Text('$who 모드로 →', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _fetchNotifications() async {
@@ -79,7 +132,7 @@ void _markAllRead() {
   // ✅ 필터 적용
   List<(int, NotifItem)> get _filteredNotifs {
     final indexed = kNotifs.asMap().entries
-        .where((e) => !mutedNotiTypes.contains(e.value.type))
+        .where((e) => !mutedNotiTypes.contains(e.value.type) && !_belongsToOtherMode(e.value))
         .map((e) => (e.key, e.value))
         .toList();
     if (_filterType == '전체') return indexed;
@@ -109,7 +162,8 @@ void _markAllRead() {
   Widget build(BuildContext context) {
     // ✅ kNotifs 동적 추가 시 길이 동기화 — build 진입 시 1회만 실행
     _syncReadState();
-    final unreadCount = _readState.where((r) => !r).length;
+    final other = _otherMode;
+    final unreadCount = _readState.where((r) => !r).length - other.unread; // 이 모드 알림만
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -216,6 +270,10 @@ void _markAllRead() {
                         Icon(Icons.notifications_off_outlined, size: 40, color: AppColors.light),
                         const SizedBox(height: 12),
                         Text('$_filterType 알림이 없어요', style: const TextStyle(fontSize: 13, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                        if (other.count > 0 && _filterType == '전체') ...[
+                          const SizedBox(height: 12),
+                          _otherModeHint(other),
+                        ],
                       ],
                     ),
                   );
@@ -223,8 +281,8 @@ void _markAllRead() {
                 return RefreshIndicator(onRefresh: _fetchNotifications, child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  itemCount: filtered.length,
-                  itemBuilder: (ctx, i) => _buildNotifTile(filtered[i].$1),
+                  itemCount: filtered.length + (other.count > 0 && _filterType == '전체' ? 1 : 0),
+                  itemBuilder: (ctx, i) => i < filtered.length ? _buildNotifTile(filtered[i].$1) : _otherModeHint(other),
                 ));
               }),
             ),

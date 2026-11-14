@@ -295,8 +295,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             'people': '${r['headcount']}명',
             'price': '₩${formatWon(r['price'] as int)}',
             'priceRaw': r['price'] as int,
-            // 수락으로 확정됐어도 결제 전이면 손님에게는 '결제 대기' — '확정'인데 결제하라고 하면 헷갈린다
-            'status': r['reservationStatus'] == 'CONFIRMED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING' ? '결제 대기' : _reservationStatusLabel[r['reservationStatus'] as String] ?? '대기중',
+            // 수락으로 확정됐어도 결제 전이면 손님에게는 '결제 대기' — '확정'인데 결제하라고 하면 헷갈린다.
+            // 바로 예약하고 결제를 안 한 예약(PENDING)도 같다 — 결제하면 서버가 바로 확정하므로 손님이 기다릴 건 없다.
+            // 전에는 "대기중" + 결제하기 버튼이라 무엇을 기다리는지 알 수 없었다 (Q309)
+            'status': r['reservationStatus'] != 'CANCELLED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING' ? '결제 대기' : _reservationStatusLabel[r['reservationStatus'] as String] ?? '대기중',
             'reservationStatus': r['reservationStatus'] as String,
             'paymentStatus': r['paymentStatus'] as String? ?? 'PENDING',
             'refundAmount': r['refundAmount'] as int?,
