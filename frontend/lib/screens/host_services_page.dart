@@ -320,7 +320,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             const SizedBox(height: 1),
                             Text(
                               ['₩${formatWon(o.price)}', if (o.baseCapacity != null) '기준 ${o.baseCapacity}명', '최대 ${o.capacity}명', if (o.images.isNotEmpty) '사진 ${o.images.length}장'].join(' · '),
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              maxLines: 2, overflow: TextOverflow.ellipsis, // 작은 폰·큰 글씨에서 "최대 20명"이 잘렸다
                               style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600),
                             ),
                           ],

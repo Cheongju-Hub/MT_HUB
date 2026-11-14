@@ -1088,7 +1088,7 @@ class _TaskCard extends StatelessWidget {
                       Text(keepWords(title), maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.dark)),
                       const SizedBox(height: 2),
-                      Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      Text(keepWords(sub), maxLines: 2, overflow: TextOverflow.ellipsis, // 작은 폰·큰 글씨에서 예산이 잘렸다 — 바로 아래 "예산보다 33%↓"의 기준
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: AppColors.mid)),
                     ],
                   ),
@@ -1992,7 +1992,7 @@ class _HostDashboard extends StatelessWidget {
                   children: [
                     Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
                     const SizedBox(height: 2),
-                    Text(keepWords('${p.loc} · ${p.count} · ${p.budget}$offered'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
+                    Text(keepWords('${p.loc} · ${p.count} · ${p.budget}$offered'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
                   ],
                 ),
               ),

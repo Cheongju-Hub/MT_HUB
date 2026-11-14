@@ -93,6 +93,11 @@ class SpaceHubApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
+        // 기간 달력 머리글("11월 20일 – 11월 21일")이 기본 큰 글씨(32)라 작은 폰·큰 글씨에서 끝 날짜가 "11…"로 잘렸다
+        datePickerTheme: const DatePickerThemeData(
+          rangePickerHeaderHeadlineStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          headerHeadlineStyle: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+        ),
       ),
       // 웹·태블릿처럼 넓은 화면에서는 폰 화면이 가로로 늘어나 카드·버튼이 끝에서 끝까지 퍼졌다(발표 때 웹 시연).
       // 폭이 600을 넘으면 가운데 폰 폭으로 모으고, 시트·창도 그 폭 안에서 열리게 화면 크기 정보도 맞춘다. 폰은 그대로

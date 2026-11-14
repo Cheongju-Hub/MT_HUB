@@ -837,7 +837,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                         const SizedBox(width: 6),
                         Flexible(child: Text(
                           '$_people명${widget.category == '펜션' ? ' · ${_nights < 1 ? 1 : _nights}박' : ''} · 등록된 ${group.services}곳 기준',
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: AppColors.light),
                         )),
                       ],

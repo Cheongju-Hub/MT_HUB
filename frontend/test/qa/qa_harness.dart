@@ -66,6 +66,8 @@ void setUpQaView(WidgetTester tester, {QaDevice device = qaPhone, String? folder
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   _outDir = Directory('build/qa/${folder ?? device.name}')..createSync(recursive: true);
+  final ellipsisFile = File('${_outDir.path}/ellipsis.txt');
+  if (ellipsisFile.existsSync()) ellipsisFile.deleteSync();
   qaErrors.clear();
   _currentStep = 'start';
   UserSession.instance.clear(); // 앞 테스트의 데모 로그인이 남아 있지 않게
@@ -137,6 +139,28 @@ Future<void> shot(WidgetTester tester, String name) async {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('${_outDir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
+  _recordEllipsis(boundary, name);
+}
+
+/// 화면 안에서 "…"로 잘린 글자를 `ellipsis.txt`에 모은다 — 작은 폰·큰 글씨에서 숫자·핵심 정보가 잘리는 곳을 찾으려고(오류는 아님)
+final _ellipsisSeen = <String>{};
+void _recordEllipsis(RenderObject root, String shotName) {
+  final screen = root.paintBounds;
+  final found = <String>[];
+  void visit(RenderObject o) {
+    if (o is RenderParagraph && o.overflow == TextOverflow.ellipsis && o.didExceedMaxLines && o.attached && o.hasSize) {
+      final topLeft = MatrixUtils.transformPoint(o.getTransformTo(root), Offset.zero);
+      if (screen.overlaps(topLeft & o.size)) {
+        final text = o.text.toPlainText().replaceAll('⁠', '').replaceAll('\n', ' ');
+        final key = '${_outDir.path}|$text';
+        if (_ellipsisSeen.add(key)) found.add('[$shotName] $text');
+      }
+    }
+    o.visitChildren(visit);
+  }
+  root.visitChildren(visit);
+  if (found.isEmpty) return;
+  File('${_outDir.path}/ellipsis.txt').writeAsStringSync('${found.join('\n')}\n', mode: FileMode.append);
 }
 
 /// [text]가 들어간 글자를 찾는다. 단어 단위 줄바꿈(keepWords)이 넣은 단어 결합 문자(U+2060)는 무시한다
