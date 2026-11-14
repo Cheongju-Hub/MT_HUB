@@ -6,6 +6,7 @@ import '../core/korean_text.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 import '../services/demo_catalog.dart';
 import '../widgets/auth_kit.dart';
 import '../widgets/common.dart';
@@ -85,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
+      await clearHostMode(); // 다음 관람객이 앞 사람이 바꿔 둔 사장님 모드로 들어오지 않게
       await _enterApp();
     } else {
       _toast('데모 로그인에 실패했어요');
@@ -742,6 +744,9 @@ class _DemoAccountSheetState extends State<_DemoAccountSheet> {
     final ok = await ApiService.login(a.email, widget.password);
     if (!mounted) return;
     if (ok) {
+      // 전시에선 관람객 모두가 같은 시연 계정을 쓴다 — 앞 관람객이 바꿔 둔 모드가 남지 않게, 누른 역할대로 연다
+      await setHostMode(a.role == '사장님');
+      if (!mounted) return;
       Navigator.of(context).pop(true);
       return;
     }

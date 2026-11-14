@@ -27,6 +27,15 @@ Future<void> loadAppMode() async {
   }
 }
 
+/// 여러 사람이 함께 쓰는 데모 계정(Mock "데모로 둘러보기")은 앞 사람이 고른 모드를 지우고 기본 규칙으로 연다
+Future<void> clearHostMode() async {
+  savedHostMode.value = null;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key());
+  } catch (_) {}
+}
+
 Future<void> setHostMode(bool on) async {
   savedHostMode.value = on;
   try {
