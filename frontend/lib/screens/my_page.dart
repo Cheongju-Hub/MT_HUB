@@ -339,6 +339,13 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   /// 손님/사장님 모드를 바꾸면 열려 있던 하위 화면을 닫는다 (Q304) — 사장님 모드 마이 탭에 손님 예약 내역이 그대로 떠 있었다
   void _onModeChanged() {
     if (!mounted || (_subPage == null && _selectedQuotePost == null && _selectedWishItem == null)) return;
+    // 사장님 모드로 바뀔 때 보고 있던 사장님 화면은 그대로 둔다 — 첫 서비스 등록이 사장님 모드로 바꾸는데(Q307),
+    // 그때 내 서비스 화면이 닫히면 "가격 옵션 추가하기" 안내가 사라졌다. 회원정보·설정 화면은 모드와 상관없다
+    const modeFree = {'editProfile', 'changePw', 'alarmSettings'};
+    if (_selectedQuotePost == null && _selectedWishItem == null &&
+        (modeFree.contains(_subPage) || (isHostMode && ((_subPage?.startsWith('host') ?? false) || _subPage == 'keywordSettings')))) {
+      return;
+    }
     setState(() { _subPage = null; _selectedQuotePost = null; _selectedWishItem = null; _externalSub = null; });
   }
 
@@ -1891,6 +1898,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                     ),
                                     child: const Text('결제하기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
                                   ),
+                                ),
+                              ],
+                              // 결제까지 끝났지만 아직 이용 전 — 리뷰 버튼이 왜 없는지, 언제 생기는지 알려 준다 (전시 투어 11/14)
+                              if (_isPaidConfirmed(r) && !_usageEnded(r) && _lastUseDay(r) != null) ...[
+                                const SizedBox(height: 10),
+                                Text(
+                                  '${_lastUseDay(r)!.month}월 ${_lastUseDay(r)!.day}일 이용이 끝나면 여기서 리뷰를 쓸 수 있어요',
+                                  style: const TextStyle(fontSize: 12, color: AppColors.light, fontWeight: FontWeight.w700),
                                 ),
                               ],
                               // 결제해서 확정된 예약도 취소할 수 있다 (가능 여부는 환불 미리보기가 알려준다)

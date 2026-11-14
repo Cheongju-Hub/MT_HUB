@@ -6,6 +6,7 @@ import '../core/korean_text.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart' show openMySubPage;
 import '../services/api_service.dart';
+import '../services/app_mode.dart' show savedHostMode, setHostMode;
 import '../widgets/common.dart';
 import '../widgets/photo_widgets.dart';
 import 'service_detail_page.dart';
@@ -572,6 +573,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             setSheetState(() { submitting = false; error = '저장에 실패했어요. 다시 시도해주세요'; });
                             return;
                           }
+                          // "서비스 등록하고 사장님 시작하기" — 모드를 직접 고른 적 없으면 첫 등록에서 사장님 모드로. 전에는 마이만 사장님 화면이 되고
+                          // 아래 탭바는 손님 탭(탐색·AI픽)이 남았다 (서비스가 생겨 기본 모드가 바뀐 걸 탭바가 몰랐다, 전시 투어 11/14)
+                          if (existing == null && savedHostMode.value == null) await setHostMode(true);
                           // 서비스는 이미 저장됐으니, 사진이 실패해도 폼을 닫고 이유만 알려준다
                           String? photoError;
                           if (picked.isNotEmpty) {

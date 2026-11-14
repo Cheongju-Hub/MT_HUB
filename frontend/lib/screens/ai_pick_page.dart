@@ -54,6 +54,10 @@ class _Ai {
 /// 다른 화면(홈 검색창 등)에서 AI 픽 입력칸에 문장을 넣어줄 때 사용
 final aiPickDraft = ValueNotifier<String?>(null);
 
+/// 이번 매칭에서 알림을 보낸 서비스 — "요청도 올려서 제안 더 받기"로 올린 요청에 '이미 보냄'으로 이어 붙인다
+/// (안 그러면 요청이 올라간 직후 같은 사장님께 또 보내라고 권했다)
+List<String> _lastAiPickSent = const [];
+
 class AiPickPage extends StatefulWidget {
   final void Function(String category, Map<String, dynamic> prefill) onOpenNeeds;
   final VoidCallback? onBack;
@@ -107,6 +111,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     final parsed = _parse(text, null);
     Map<String, dynamic> prefillFor(String cat) => parsed.cat == cat ? parsed.prefill : _parse(text, cat).prefill;
 
+    _lastAiPickSent = const [];
     // 매칭 화면은 "견적 게시글도 등록할까요?"를 누르면 그 카테고리를 돌려준다
     final postCat = await Navigator.of(context).push<String>(
       PageRouteBuilder(
@@ -117,7 +122,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
       ),
     );
     if (postCat == null || !mounted) return;
-    widget.onOpenNeeds(postCat, {...prefillFor(postCat), '_note': text}); // 원문은 요청서 "추가로 전할 말"로
+    widget.onOpenNeeds(postCat, {...prefillFor(postCat), '_note': text, '_aiPickSent': _lastAiPickSent}); // 원문은 요청서 "추가로 전할 말"로
   }
 
   // ── 규칙 기반 파서 ───────────────────────────
@@ -580,12 +585,14 @@ class _AiMatchPageState extends State<_AiMatchPage> {
     setState(() => _sending = true);
     final cat = _category;
     try {
+      final ids = _matches.where((m) => _selected.contains(m.serviceId)).map((m) => m.serviceId).toList();
       final count = await ApiService.sendAiPickNotifications(
         query: widget.text,
         category: cat,
         conditions: widget.prefillFor(cat),
-        serviceIds: _matches.where((m) => _selected.contains(m.serviceId)).map((m) => m.serviceId).toList(),
+        serviceIds: ids,
       );
+      _lastAiPickSent = ids;
       if (!mounted) return;
       setState(() {
         _sending = false;

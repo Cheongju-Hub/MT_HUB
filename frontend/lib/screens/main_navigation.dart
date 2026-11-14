@@ -245,6 +245,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   Future<void> _openNeeds(String? category, {Map<String, dynamic>? prefill}) async {
     final cat = category ?? await showCategoryPickerSheet(context);
     if (cat == null || !mounted) return;
+    _aiPickSentForForm = ((prefill?['_aiPickSent'] as List?) ?? const []).whereType<String>().toList();
     Navigator.of(context).push(
       SlideRoute(
         page: NeedsFormPage(
@@ -257,6 +258,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   }
 
   void _pushQuotePage() => _openNeeds(null);
+
+  /// AI 픽에서 알림을 보낸 뒤 "요청도 올려서" 연 요청서면, 그때 알린 서비스 — 올라간 요청에 '이미 보냄'으로 붙인다
+  List<String> _aiPickSentForForm = const [];
 
   // ✅ 요청이 올라간 직후 — 게시글/내 견적/알림에 반영하고 탐색 > 내 요청으로 이동
   void _onRequestCreated(Map<String, String> q) {
@@ -287,6 +291,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
     kPosts.insert(0, post);
     if (ApiService.isMockMode) ApiService.mockPutPost(post);
+    if (_aiPickSentForForm.isNotEmpty) {
+      nudgedServices.value = {...nudgedServices.value, post.id: {...nudgedFor(post.id), ..._aiPickSentForForm}};
+    }
+    final aiPickAlerted = _aiPickSentForForm.length;
+    _aiPickSentForForm = const [];
     kMyQuotes.insert(0, {
       'postId': post.id,
       'title': post.title,
@@ -312,13 +321,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (ApiService.isMockMode) _simulateBids(post);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _showRequestSent(post);
+      if (mounted) _showRequestSent(post, aiPickAlerted: aiPickAlerted);
     });
   }
 
   /// 요청을 올린 순간 — 전에는 3초짜리 스낵바뿐이라 이 앱의 첫 "보냈다" 순간이 그냥 지나갔다.
   /// 색종이와 함께 누구에게 알렸는지(같은 카테고리 사장님 사진·수)와 다음에 무슨 일이 생기는지를 보여 준다
-  void _showRequestSent(PostData post) {
+  void _showRequestSent(PostData post, {int aiPickAlerted = 0}) {
     final hosts = <String, String?>{};
     for (final s in kServices.where((s) => s.category == post.cat && !(UserSession.instance.userId != null && s.hostId == UserSession.instance.userId))) {
       hosts.putIfAbsent(s.hostName, () => s.imageUrl);
@@ -326,7 +335,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     // 사진 없는 곳(실서버 시드 대부분, imageUrl ''/null)은 깨진 사진 동그라미가 되므로 뺀다
     final photos = hosts.values.whereType<String>().where((u) => u.trim().isNotEmpty).take(4).toList();
     final meta = catMeta(post.cat);
-    final canNudge = nudgeCandidates(post).isNotEmpty;
+    // AI 픽에서 이미 알린 곳은 빼고 센다 — 남은 곳이 없으면 또 보내라고 권하지 않는다
+    final canNudge = nudgeRemaining(post) > 0;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -347,7 +357,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 // 실제로 알림이 가는 건 키워드를 등록한 사장님뿐이라 "N곳에 알렸어요"는 사실과 달랐다 (통합테스트 I-28)
                 // — 요청 보드에서 볼 수 있는 사장님 수로 말한다
                 keepWords('${hosts.isEmpty ? '${post.cat} 사장님들이' : '${post.cat} 사장님 ${hosts.length}곳이'} 요청 보드에서 볼 수 있어요.\n'
-                    '${canNudge ? '맞는 사장님께 직접 보내면 제안이 더 빨리 와요.' : '제안이 오면 바로 알려 드릴게요.'}'),
+                    '${aiPickAlerted > 0 ? 'AI 픽으로 $aiPickAlerted곳엔 이미 알렸어요. ' : ''}'
+                    '${canNudge ? (aiPickAlerted > 0 ? '다른 맞는 곳에도 보내면 제안이 더 빨리 와요.' : '맞는 사장님께 직접 보내면 제안이 더 빨리 와요.') : '제안이 오면 바로 알려 드릴게요.'}'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.mid, height: 1.6),
               ),
