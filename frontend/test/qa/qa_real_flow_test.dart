@@ -532,17 +532,10 @@ void main() {
       await tapText(tester, '알림 설정');
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '06_alarm_settings');
-      final keyword = find.widgetWithText(TextField, '예) 워크숍, 바비큐, 청주');
-      await tester.ensureVisible(keyword);
-      await settle(tester);
-      await tester.enterText(keyword, '바비큐');
-      await settle(tester);
-      await tester.ensureVisible(find.byType(ElevatedButton).first);
-      await tester.tap(find.byType(ElevatedButton).first, warnIfMissed: false);
-      await settle(tester, const Duration(seconds: 2));
-      await shot(tester, '07_keyword_added');
-      expect(server.requests, contains('POST /keyword-alerts'));
-      expect(find.text('바비큐'), findsWidgets);
+      // 손님에게는 사장님만 받는 알림(키워드 새 요청·내 서비스 리뷰)을 보이지 않는다 (Q311)
+      expect(find.text('키워드 알림'), findsNothing);
+      expect(find.text('리뷰 알림'), findsNothing);
+      expect(find.text('제안·예약 알림'), findsOneWidget);
 
       // 기본값(마케팅만 꺼짐) 그대로 저장해도 서버 알림은 켜져 있어야 한다 — 꺼지면 서버가 모든 알림을 만들지 않는다
       await tester.ensureVisible(find.text('저장하기'));
@@ -657,6 +650,33 @@ void main() {
       await settle(tester);
       await shot(tester, '12_new_request_on_visit');
       expect(find.text('30명 워크숍 펜션 급구'), findsOneWidget);
+      expect(qaErrors, isEmpty);
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
+  testWidgets('사장님: 새 요청 알림 키워드 추가가 서버에 저장된다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_host');
+    final server = FakeBackend(asHost: true);
+    await http.runWithClient(() async {
+      await _login(tester);
+      await settle(tester, const Duration(seconds: 2));
+      await tab(tester, '마이');
+      await settle(tester);
+      await tester.scrollUntilVisible(find.text('새 요청 알림 키워드'), 300, scrollable: find.byType(Scrollable).first);
+      await tapText(tester, '새 요청 알림 키워드');
+      await settle(tester, const Duration(seconds: 2));
+      expect(find.text('리뷰 알림'), findsOneWidget, reason: '사장님에겐 내 서비스 리뷰 알림이 보인다');
+      final keyword = find.widgetWithText(TextField, '예) 워크숍, 바비큐, 청주');
+      await tester.ensureVisible(keyword);
+      await settle(tester);
+      await tester.enterText(keyword, '바비큐');
+      await settle(tester);
+      await tapText(tester, '추가', contains: false);
+      await settle(tester, const Duration(seconds: 2));
+      await shot(tester, '13_keyword_added');
+      expect(server.requests, contains('POST /keyword-alerts'));
+      expect(find.text('바비큐'), findsWidgets);
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);

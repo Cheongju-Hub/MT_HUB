@@ -113,11 +113,18 @@ Future<void> runTour(WidgetTester tester) async {
     await back(tester);
   }
 
-  // 설정(톱니) → 알림 설정 → 키워드 알림
+  // 설정(톱니) → 알림 설정. 키워드 알림은 사장님 알림이라 손님 모드엔 없다(Q311) → 사장님 메뉴 "새 요청 알림 키워드"로
   await tab(tester, '마이');
   await scrollToTop(tester);
   if (await tapIcon(tester, Icons.settings_outlined) && await tapText(tester, '알림 설정')) {
     await shot(tester, '21_alarm_settings');
+    expect(find.text('키워드 알림'), findsNothing);
+    await back(tester);
+  }
+  await tab(tester, '마이');
+  await scrollToTop(tester);
+  if (await tapText(tester, '새 요청 알림 키워드')) {
+    await settle(tester);
     await expectAboveKeyboard(tester, '추가', '21a_alarm_keyboard', focus: find.byType(TextField).first); // 키워드는 추가 즉시 저장 — 입력 중 필요한 버튼은 옆의 추가
     await tester.enterText(find.byType(TextField).first, '워크숍');
     await tapText(tester, '추가', contains: false);

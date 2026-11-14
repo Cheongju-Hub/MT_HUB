@@ -298,11 +298,14 @@ Future<void> expectAboveKeyboard(WidgetTester tester, String label, String shotN
 
 /// 홈 위쪽 손님/사장님 모드 전환 — 두 칸이면 가려는 쪽을, 좁은 화면의 칩 하나면 지금 모드 칩을 누른다
 Future<void> switchMode(WidgetTester tester, {required bool toHost}) async {
-  final target = find.text(toHost ? '사장님' : '손님');
-  if (target.evaluate().isNotEmpty) {
-    await tapText(tester, toHost ? '사장님' : '손님', contains: false);
-  } else {
-    await tapText(tester, toHost ? '손님' : '사장님', contains: false);
+  final want = toHost ? '사장님' : '손님';
+  final other = toHost ? '손님' : '사장님';
+  final both = find.text(want).evaluate().isNotEmpty && find.text(other).evaluate().isNotEmpty;
+  if (both) {
+    await tapText(tester, want, contains: false);
+  } else if (find.text(other).evaluate().isNotEmpty) {
+    // 좁은 화면 칩은 지금 모드만 보인다 — 다른 모드 칩이면 눌러 바꾸고, 이미 가려는 모드면 그대로 둔다
+    await tapText(tester, other, contains: false);
   }
   await settle(tester);
 }

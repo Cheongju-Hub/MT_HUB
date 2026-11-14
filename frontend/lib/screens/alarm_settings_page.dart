@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 
 class AlarmSettingsPage extends StatefulWidget {
   final VoidCallback onBack;
@@ -42,6 +43,9 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   }
 
   final _keywordKey = GlobalKey();
+
+  /// 사장님 모드이거나 사장님 메뉴 "새 요청 알림 키워드"로 들어왔을 때만 사장님 알림 항목을 보인다
+  bool get _host => isHostMode || widget.focusKeywords;
 
   @override
   void dispose() {
@@ -167,15 +171,19 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
                     _buildAlarmTile('전체 알림 켜기', '마케팅을 뺀 모든 알림을 한 번에 설정해요', _notiAll, (v) => _toggleAll(v)),
                   ]),
                   const SizedBox(height: 12),
-                  // 활동 알림
+                  // 활동 알림 — 손님 모드엔 사장님만 받는 알림(내 서비스 리뷰·키워드 요청)을 보이지 않는다 (알림 화면 Q308과 같은 기준, 켜 둔 값은 그대로)
                   _buildAlarmSection('활동 알림', [
-                    _buildAlarmTile('제안·견적 알림', '제안·견적, 예약 확정·취소, AI 픽·키워드 요청 알림', _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
+                    _buildAlarmTile(_host ? '견적·예약 알림' : '제안·예약 알림',
+                        _host ? '견적 수락·거절, 받은 예약·취소, AI 픽·키워드 요청 알림' : '새 제안 도착, 예약 확정·취소 알림',
+                        _notiQuote, (v) { setState(() => _notiQuote = v); _syncAll(); }),
                     _buildAlarmTile('채팅 알림', '새 메시지 도착 알림', _notiChat, (v) { setState(() => _notiChat = v); _syncAll(); }),
-                    _buildAlarmTile('리뷰 알림', '내 서비스에 새 리뷰가 달리면 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
+                    if (_host) _buildAlarmTile('리뷰 알림', '내 서비스에 새 리뷰가 달리면 알림', _notiReview, (v) { setState(() => _notiReview = v); _syncAll(); }),
                   ]),
                   const SizedBox(height: 12),
-                  KeyedSubtree(key: _keywordKey, child: _buildKeywordSection()),
-                  const SizedBox(height: 12),
+                  if (_host) ...[
+                    KeyedSubtree(key: _keywordKey, child: _buildKeywordSection()),
+                    const SizedBox(height: 12),
+                  ],
                   // 기타 알림
                   _buildAlarmSection('기타 알림', [
                     _buildAlarmTile('마케팅 알림', '이벤트 및 혜택 소식', _notiMarketing, (v) { setState(() => _notiMarketing = v); _syncAll(); }),

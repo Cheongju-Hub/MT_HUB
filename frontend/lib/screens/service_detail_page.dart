@@ -63,7 +63,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       if (_reviews.isNotEmpty) '★ $_score (리뷰 ${_reviews.length}개)',
       if (most > 0) '최대 $most명까지',
       '',
-      'SPACE HUB에서 "${item.title}"을(를) 검색해 보세요',
+      'SPACE HUB에서 "${item.title}" 검색해 보세요',
       _webBase,
     ].join('\n');
   }
