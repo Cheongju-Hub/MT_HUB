@@ -51,4 +51,21 @@ void main() {
     expect(list.where((r) => r['reservationStatus'] == 'CANCELLED').length, 1);
     expect(tester.takeException(), isNull);
   });
+
+  // 전시 APK 점검(11/15): 이용이 끝난 결제 완료 예약(시연 리뷰 장면)에도 "예약 취소"가 있었다 — 서버가 막아 오류만 남
+  testWidgets('이용이 끝난 예약은 이용 완료로 보이고 취소 버튼이 없다', (tester) async {
+    String day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
+    ApiService.mockPutHostReservation({
+      'reservationId': 'mock-host-res-past', 'guestName': '김지난', 'serviceTitle': '청주 숲속 독채 펜션', 'optionName': '독채 전체 (복층)',
+      'startDate': day(-2), 'endDate': day(-1), 'headcount': 10, 'price': 250000, 'reservationStatus': 'CONFIRMED', 'paymentStatus': 'PAID',
+    });
+    await open(tester);
+    await tester.scrollUntilVisible(find.text('김지난'), 300);
+    await tester.pump(const Duration(milliseconds: 300));
+    final card = find.ancestor(of: find.text('김지난'), matching: find.byType(Column)).first;
+    expect(find.descendant(of: card, matching: find.text('이용 완료')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('예약 취소')), findsNothing);
+    // 아직 이용 전인 확정 예약은 그대로 취소할 수 있다
+    expect(find.text('예약 취소', skipOffstage: false), findsWidgets);
+  });
 }

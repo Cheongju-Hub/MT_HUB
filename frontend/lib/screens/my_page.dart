@@ -1966,10 +1966,12 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                         },
                                         child: const Text('사장님과 채팅', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800)),
                                       ),
-                                    TextButton(
-                                    onPressed: () => _cancelReservation(r),
-                                    child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
-                                  ),
+                                    // 이용이 시작된 예약은 서버가 취소를 막는다 — 눌러도 오류만 나므로 숨긴다 (에뮬레이터 전시 점검 11/15)
+                                    if (!reservationStarted(r['startDate'] as String?))
+                                      TextButton(
+                                        onPressed: () => _cancelReservation(r),
+                                        child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
+                                      ),
                                   ],
                                 ),
                               ],

@@ -55,6 +55,14 @@ class MainPage extends StatefulWidget {
 }
 
 /// 진행 중인 일 하나 — 내 요청이거나 예약
+/// 이용 마지막 날(끝나는 날, 없으면 시작일)이 오늘이거나 지났는지 — 날짜를 모르면 false
+bool _usageEndedOf(Map<String, dynamic> r) {
+  final last = DateTime.tryParse('${r['endDate'] ?? r['startDate'] ?? ''}');
+  if (last == null) return false;
+  final now = DateTime.now();
+  return !DateTime(last.year, last.month, last.day).isAfter(DateTime(now.year, now.month, now.day));
+}
+
 class _Task {
   final PostData? post;
   final Map<String, dynamic>? reservation;
@@ -62,6 +70,8 @@ class _Task {
 
   bool get paid => reservation?['paymentStatus'] == 'PAID';
   bool get reserved => reservation != null;
+  /// 결제까지 끝났고 이용 마지막 날이 됐거나 지난 예약 — 다음 할 일은 리뷰 (마이 "리뷰 작성 대기"와 같은 기준)
+  bool get usageEnded => paid && reservation?['reservationStatus'] == 'CONFIRMED' && _usageEndedOf(reservation!);
   int get bids => post == null ? 0 : bidCountOf(post!);
 
   /// 0 요청 · 1 제안 도착 · 2 예약 · 3 결제 완료
@@ -97,6 +107,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         _subClosedAt = DateTime.now();
       });
   List<Map<String, dynamic>> _reservations = const [];
+  final Set<String> _reviewedIds = {}; // 리뷰를 쓴 예약 — 이용 끝난 예약을 진행 중에서 빼는 데 쓴다
   final _scroll = ScrollController();
   bool _scrolled = false;
   int get _notifUnread => kNotifs.where((n) => !n.isRead && !mutedNotiTypes.contains(n.type)).length;
@@ -205,6 +216,16 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     } catch (_) {
       // 예약 조회 실패 — 요청 현황만 보여준다
     }
+    // 이용이 끝난 예약 중 리뷰를 쓴 것은 진행 중에서 뺀다. 실패하면 "리뷰 쓰기"로 남을 뿐이다
+    if (!_reservations.any((r) => r['paymentStatus'] == 'PAID' && _usageEndedOf(r))) return;
+    try {
+      final reviews = await ApiService.fetchMyReviews();
+      if (mounted) {
+        setState(() => _reviewedIds
+          ..clear()
+          ..addAll(reviews.where((r) => r['reservationId'] != null).map((r) => '${r['reservationId']}')));
+      }
+    } catch (_) {}
   }
 
 
@@ -384,9 +405,11 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   /// 내 요청 + 예약을 "할 일" 목록으로 묶는다 (예약은 제안 수락으로 생긴 경우 해당 요청에 붙인다)
   List<_Task> _tasks() {
     // 이용일이 지났는데 결제 안 한 예약은 이제 결제할 수 없다 — "결제할 예약"으로 맨 위에 올리지 않는다
+    // 이용이 끝나고 리뷰까지 쓴 예약은 더는 "진행 중"이 아니다 (전에는 지난 예약이 계속 "예약 확인하기"로 남았다 — 전시 APK 점검 11/15)
     final active = _reservations
         .where((r) => r['reservationStatus'] != 'CANCELLED')
         .where((r) => r['paymentStatus'] == 'PAID' || !reservationStarted(r['startDate'] as String?))
+        .where((r) => !(r['paymentStatus'] == 'PAID' && _usageEndedOf(r) && _reviewedIds.contains('${r['reservationId']}')))
         .toList();
     final used = <Map<String, dynamic>>{};
     final out = <_Task>[];
@@ -1024,6 +1047,8 @@ class _TaskCard extends StatelessWidget {
     // 지금 할 행동
     final (String label, IconData icon, bool primary, VoidCallback onTap) = switch (task.step) {
       2 => ('${won(r?['price'] as int? ?? 0)} 결제하기', Icons.credit_card_rounded, true, () { payTarget.value = '${r?['reservationId']}'; onOpenReservations(); }),
+      // 이용이 끝난 예약은 리뷰가 다음 할 일 — 예약 내역에 "리뷰 쓰기" 버튼이 있다
+      3 when task.usageEnded => ('이용은 어떠셨어요? 리뷰 쓰기', Icons.rate_review_rounded, true, onOpenReservations),
       3 => ('예약 확인하기', Icons.event_available_rounded, false, onOpenReservations),
       1 => ('제안 ${task.bids}개 비교하고 고르기', Icons.compare_arrows_rounded, true, () => onOpenPost(p!)),
       _ => ('사장님들이 제안을 준비 중이에요', Icons.hourglass_top_rounded, false, () => onOpenPost(p!)),

@@ -874,6 +874,10 @@ class ApiService {
   }();
   static final Map<String, List<Map<String, dynamic>>> _mockMessages = {};
   static void mockPutMessages(String roomId, List<Map<String, dynamic>> messages) => _mockMessages[roomId] = List.of(messages);
+  /// 테스트용: 사장님 받은 예약에 한 건 더 (지난 예약처럼 기본 Mock에 없는 장면)
+  static void mockPutHostReservation(Map<String, dynamic> r) => _mockHostReservations.add(r);
+  /// 테스트용: 손님 내 예약에 한 건 더 (이용 끝난 결제 완료 예약 등)
+  static void mockPutReservation(Map<String, dynamic> r) => _mockReservations.add(r);
 
   static int _digits(String s) => int.tryParse(s.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
 

@@ -82,7 +82,9 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
     // 이용일이 지난 대기 예약은 확정하면 손님이 취소·환불도 못 하는 예약이 된다 — 확정 대기에서 빼고 "기간 지남"으로 (통합테스트 I-07)
     bool actionable(Map<String, dynamic> r) => r['reservationStatus'] == 'PENDING' && !reservationStarted(r['startDate'] as String?);
     final pending = _reservations.where(actionable).toList();
-    final others = _reservations.where((r) => !actionable(r)).toList();
+    // 처리한 예약은 이용일 최근 순 (서버 순서 그대로면 11/01·10/31·11/13처럼 섞였다)
+    final others = _reservations.where((r) => !actionable(r)).toList()
+      ..sort((a, b) => '${b['startDate'] ?? ''}'.compareTo('${a['startDate'] ?? ''}'));
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -157,8 +159,10 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
     // 견적 수락으로 확정됐어도 손님이 아직 결제하지 않았으면 "결제 대기" — "확정됨"이면 준비를 시작해 버릴 수 있다
     final awaitingPay = status == 'CONFIRMED' && (r['paymentStatus'] ?? 'PENDING') == 'PENDING';
     final lapsed = status == 'PENDING' && reservationStarted(r['startDate'] as String?);
-    final statusColor = lapsed ? AppColors.light : awaitingPay ? AppColors.orange : _kStatusColor[status] ?? AppColors.mid;
-    final statusLabel = lapsed ? '기간 지남' : awaitingPay ? '손님 결제 대기' : _kStatusLabel[status] ?? status;
+    // 결제까지 끝나고 이용 마지막 날이 지난 예약 — "확정됨"보다 "이용 완료"가 지금 상태다
+    final used = status == 'CONFIRMED' && r['paymentStatus'] == 'PAID' && reservationStarted((r['endDate'] ?? r['startDate']) as String?);
+    final statusColor = lapsed || used ? AppColors.light : awaitingPay ? AppColors.orange : _kStatusColor[status] ?? AppColors.mid;
+    final statusLabel = lapsed ? '기간 지남' : used ? '이용 완료' : awaitingPay ? '손님 결제 대기' : _kStatusLabel[status] ?? status;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -211,10 +215,12 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
                     onPressed: () => widget.onNavigateToChat!(r['guestName'] as String, postId: '${r['postId']}'),
                     child: const Text('손님과 채팅', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 12)),
                   ),
-                TextButton(
-                  onPressed: () => _cancel(r, title: '예약 취소', actionLabel: '취소하기'),
-                  child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
-                ),
+                // 이용이 시작·종료된 예약은 서버가 취소를 막는다 — 지난 예약(시연 리뷰 장면 포함)에 누르면 오류만 났다 (에뮬레이터 전시 점검 11/15)
+                if (!reservationStarted(r['startDate'] as String?))
+                  TextButton(
+                    onPressed: () => _cancel(r, title: '예약 취소', actionLabel: '취소하기'),
+                    child: const Text('예약 취소', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700, fontSize: 12)),
+                  ),
               ],
             ),
           ],
