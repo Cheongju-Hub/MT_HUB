@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +55,11 @@ class SpaceHubApp extends StatelessWidget {
       navigatorKey: rootNavigatorKey,
       title: 'SPACE HUB',
       debugShowCheckedModeBanner: false,
+      // 웹(전시 노트북)에서는 마우스로 끌어도 목록이 안 움직였다 — 휠은 세로만이라 지역·종류 칩, 키워드, 사진 넘기기 같은
+      // 가로 줄 뒤쪽에 닿을 방법이 없었다. 폰처럼 마우스·트랙패드로 끌어서 넘기게 한다(폰은 원래 터치라 그대로)
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: {PointerDeviceKind.touch, PointerDeviceKind.mouse, PointerDeviceKind.trackpad, PointerDeviceKind.stylus},
+      ),
       // 날짜 선택 등 기본 위젯도 한국어로
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [Locale('ko', 'KR')],
@@ -193,6 +199,12 @@ class _WebIntro extends StatelessWidget {
                     ),
                   ]),
                 ),
+              // 전시 관람객 절반은 사장님 모드를 본다 — 소개가 손님 쪽만 있어 사장님 입장에서 무엇을 하는지 몰랐다
+              const SizedBox(height: 12),
+              const Text.rich(TextSpan(children: [
+                TextSpan(text: '사장님이라면  ', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w900)),
+                TextSpan(text: '맞는 요청을 골라 먼저 견적을 보내요'),
+              ]), style: TextStyle(fontSize: 14, color: AppColors.mid, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
