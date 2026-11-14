@@ -22,7 +22,7 @@ void main() {
       await look(tester, 't02_detail');
       await scrollShot(tester, 't02b_detail_scrolled', by: 900);
       await scrollToTop(tester);
-      await tapIcon(tester, Icons.favorite_border_rounded);
+      await tapIcon(tester, Icons.favorite_border, last: true);
       await settle(tester);
       await look(tester, 't03_wished');
       if (await tapText(tester, '예약하기', contains: false)) {

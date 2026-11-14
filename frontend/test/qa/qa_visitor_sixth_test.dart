@@ -273,7 +273,7 @@ void main() {
       await scrollToTop(tester);
       await tapText(tester, '식당', contains: false);
       await look(tester, 's86_board_food');
-      if (await tapText(tester, '제안 ')) {
+      if (await tapText(tester, '견적 1개')) {
         await look(tester, 's87_host_other_category_post');
         await scrollShot(tester, 's87b_post_bottom', by: 900);
         dumpTexts(tester, 's87b_post_bottom');
