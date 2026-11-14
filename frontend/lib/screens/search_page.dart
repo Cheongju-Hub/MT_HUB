@@ -489,9 +489,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       _ResultBar(
         label: searching
             ? '‘$_svcQuery’ 결과'
-            : (_region == '지역 무관' && _svcCat == '전체')
+            : (_region == '지역 무관' && _svcCat == '전체' && _minPeople == 0)
                 ? '전체 서비스'
-                : [if (_region != '지역 무관') _region, if (_svcCat != '전체') _svcCat].join(' '),
+                : [if (_region != '지역 무관') _region, if (_svcCat != '전체') _svcCat, if (_minPeople > 0) '$_minPeople명 이상'].join(' '),
         count: results.length,
         sort: _svcSort,
         sorts: _svcSorts,
@@ -514,7 +514,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       else
         for (var i = 0; i < results.length; i++)
           TweenAnimationBuilder<double>(
-            key: ValueKey('${results[i].id}-$_svcSort-$_svcCat-$_region-$_svcQuery'),
+            key: ValueKey('${results[i].id}-$_svcSort-$_svcCat-$_region-$_minPeople-$_svcQuery'),
             tween: Tween(begin: 0, end: 1),
             duration: Duration(milliseconds: 260 + math.min(i, 6) * 50),
             curve: Curves.easeOutCubic,
@@ -842,15 +842,16 @@ class _ResultBar extends StatelessWidget {
         children: [
           Row(
             children: [
+              // 조건이 길어지면(지역·종류·인원) 글만 줄이고 개수는 항상 보이게
               Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: label,
-                    children: [TextSpan(text: '  $count', style: const TextStyle(color: AppColors.primary))],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -0.3)),
+                    ),
+                    Text('  $count', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary, letterSpacing: -0.3)),
+                  ],
                 ),
               ),
               const SizedBox(width: 8),
