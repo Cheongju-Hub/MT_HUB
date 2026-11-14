@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../core/korean_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/reverse_data.dart' show hostPhotoOf;
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 import '../services/chat_socket_service.dart';
 import '../widgets/common.dart';
 import 'chat_room_page.dart';
@@ -41,6 +43,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
   void initState() {
     super.initState();
     _fetchChatRooms(openHostName: widget.initialHostName, openPostId: widget.initialPostId);
+    savedHostMode.addListener(_onModeChanged);
     _socket.subscribe('/user/queue/messages', _onLiveMessage);
     _socket.onReconnected = () => _fetchChatRooms(silent: true); // 끊긴 사이의 새 메시지를 목록에 반영
     _socket.connect();
@@ -74,6 +77,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
 
   @override
   void dispose() {
+    savedHostMode.removeListener(_onModeChanged);
     _lifecycle.dispose();
     _socket.dispose();
     super.dispose();
@@ -162,7 +166,9 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
       body: ListView.builder(itemCount: 5, itemBuilder: (_, _) => const _ChatRoomSkeleton()),
     );
     }
-    final totalUnread = _unreadCounts.values.fold(0, (sum, v) => sum + v);
+    final rooms = _rooms;
+    final otherMode = kChatRooms.length - rooms.length;
+    final totalUnread = rooms.fold(0, (sum, r) => sum + (_unreadCounts[r.id] ?? 0));
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -194,13 +200,13 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
             Container(height: 1, color: AppColors.border),
             // 채팅방 목록
             Expanded(
-              child: kChatRooms.isEmpty
-                  ? (_loadFailed ? ErrorView(message: '채팅 목록을 불러오지 못했어요', onRetry: _fetchChatRooms) : _buildEmptyChat())
+              child: rooms.isEmpty
+                  ? (_loadFailed ? ErrorView(message: '채팅 목록을 불러오지 못했어요', onRetry: _fetchChatRooms) : _buildEmptyChat(otherMode))
                   : RefreshIndicator(onRefresh: _fetchChatRooms, child: ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                      itemCount: kChatRooms.length,
+                      itemCount: rooms.length + (otherMode > 0 ? 1 : 0),
                       separatorBuilder: (_, _) => Container(height: 1, color: AppColors.border, margin: const EdgeInsets.only(left: 80)),
-                      itemBuilder: (ctx, i) => _buildRoomTile(kChatRooms[i]),
+                      itemBuilder: (ctx, i) => i < rooms.length ? _buildRoomTile(rooms[i]) : _otherModeHint(otherMode),
                     )),
             ),
           ],
@@ -216,7 +222,7 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
       _ when quoteClosedForGuest(room) => ('마감 ${room.quotePrice}', AppColors.light, AppColors.bg), // 다른 제안을 수락한 요청 (Q285)
       // 사장님에게는 "선택 안 됨" — L-05 이후에는 손님이 다른 제안을 고른 경우도 REJECTED라 "거절됨"은 사실과 다를 수 있다
       'REJECTED' => (room.isGuest ? '거절함' : '선택 안 됨', AppColors.light, AppColors.bg),
-      _ => ('제안 ${room.quotePrice}', AppColors.primary, AppColors.primary3),
+      _ => ('${room.isGuest ? '제안' : '견적'} ${room.quotePrice}', AppColors.primary, AppColors.primary3),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -327,9 +333,48 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
     );
   }
 
-  Widget _buildEmptyChat() {
-    // 서비스를 등록한 사장님에게 "조건을 올리면 사장님이 먼저 연락해요"는 맞지 않았다 — 사장님은 견적을 보내면 방이 열린다 (Q287)
-    final host = ApiService.myServiceCategories().isNotEmpty && widget.onOpenHostRequests != null;
+  /// 모드를 바꾸면 그 모드의 방이 아닌 열린 방은 닫고 목록을 다시 그린다
+  void _onModeChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (_openRoom != null && _openRoom!.isGuest == isHostMode) _openRoom = null;
+    });
+  }
+
+  /// 손님/사장님 모드 — 지금 모드의 방만 보인다 (Q304). 겸용 계정이 사장님 모드로 바꿨는데 손님으로 받은 제안 방이 섞여 있었다
+  List<ChatRoom> get _rooms {
+    final host = isHostMode;
+    return kChatRooms.where((r) => r.isGuest != host).toList();
+  }
+
+  /// 다른 모드의 대화가 있으면 사라진 게 아니라는 걸 알리고 바로 바꾸게 한다
+  Widget _otherModeHint(int count) {
+    final toGuest = isHostMode;
+    final who = toGuest ? '손님' : '사장님';
+    final unread = kChatRooms.where((r) => r.isGuest == toGuest).fold(0, (s, r) => s + (_unreadCounts[r.id] ?? 0));
+    return InkWell(
+      onTap: () => setHostMode(!toGuest),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        child: Row(
+          children: [
+            Icon(toGuest ? Icons.person_outline_rounded : Icons.storefront_rounded, size: 18, color: AppColors.light),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(keepWords('$who으로 나눈 대화 $count개${unread > 0 ? '(새 메시지 $unread)' : ''}는 $who 모드에서 보여요'),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: unread > 0 ? AppColors.dark : AppColors.mid)),
+            ),
+            const SizedBox(width: 8),
+            Text('$who 모드로 →', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyChat(int otherMode) {
+    // 사장님 모드에서 "조건을 올리면 사장님이 먼저 연락해요"는 맞지 않았다 — 사장님은 견적을 보내면 방이 열린다 (Q287, Q304부터 모드 기준)
+    final host = isHostMode && widget.onOpenHostRequests != null;
     final onTap = host ? widget.onOpenHostRequests : widget.onOpenRequest;
     return Center(
       child: Column(
@@ -360,6 +405,10 @@ class ChatPageState extends State<ChatPage> with AutomaticKeepAliveClientMixin i
                 ),
               ),
             ),
+          if (otherMode > 0) ...[
+            const SizedBox(height: 28),
+            _otherModeHint(otherMode),
+          ],
         ],
       ),
     );

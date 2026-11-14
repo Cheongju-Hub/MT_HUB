@@ -973,6 +973,26 @@ class ApiService {
           ...post.bids,
           BidItem(id: quoteId, hostName: UserSession.instance.name, badge: '사장님', price: '₩${_formatWon(price)}', message: description, time: '방금', color: AppColors.primary, hostId: UserSession.instance.userId),
         ]);
+        // 실서버처럼 견적을 보내면 그 손님과의 방이 생긴다 — 사장님 쪽 방(isGuest: false), 상대 이름은 손님 (Q304)
+        _mockChatRooms.insert(0, ChatRoom(
+          id: 'mock-room-$quoteId',
+          postId: post.id,
+          postTitle: post.title,
+          hostName: post.authorName,
+          hostType: '${post.catEmoji} ${post.cat}',
+          lastMessage: '보낸 견적 ₩${_formatWon(price)}',
+          time: '방금',
+          color: AppColors.primary,
+          icon: Icons.person_rounded,
+          isOnline: false,
+          isGuest: false,
+          quotePrice: '₩${_formatWon(price)}',
+          quotePeriod: post.schedule,
+          quotePeople: post.count,
+          quoteDescription: description,
+          quoteId: quoteId,
+          quoteStatus: 'PENDING',
+        ));
       }
       return;
     }

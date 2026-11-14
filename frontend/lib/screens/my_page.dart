@@ -5,6 +5,7 @@ import '../core/profile_rules.dart';
 import '../models/models.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart' show savedHostMode, isHostMode, setHostMode;
 import '../models/reverse_data.dart';
 import '../widgets/cancel_reservation_dialog.dart';
 import '../core/korean_text.dart';
@@ -195,6 +196,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       _subPage = widget.initialSubPage;
     }
     payTarget.addListener(_onPayTarget);
+    savedHostMode.addListener(_onModeChanged);
     _fetchReservations();
     _fetchReviews();
     _fetchMyPosts();
@@ -330,7 +332,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   @override
   void dispose() {
     payTarget.removeListener(_onPayTarget);
+    savedHostMode.removeListener(_onModeChanged);
     super.dispose();
+  }
+
+  /// 손님/사장님 모드를 바꾸면 열려 있던 하위 화면을 닫는다 (Q304) — 사장님 모드 마이 탭에 손님 예약 내역이 그대로 떠 있었다
+  void _onModeChanged() {
+    if (!mounted || (_subPage == null && _selectedQuotePost == null && _selectedWishItem == null)) return;
+    setState(() { _subPage = null; _selectedQuotePost = null; _selectedWishItem = null; _externalSub = null; });
   }
 
   // ── 결제하기 — 결제 화면(CheckoutPage)에서 수단 선택·결제·영수증까지 처리 ──
@@ -700,8 +709,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   ],
                 ),
                 const SizedBox(height: 18),
-                // 활동 통계 요약
-                ValueListenableBuilder<Set<String>>(
+                // 활동 통계 요약 — 손님 활동이라 사장님 모드에선 뺀다 (사장님 현황은 홈에) (Q304)
+                if (!isHostMode) ValueListenableBuilder<Set<String>>(
                   valueListenable: wishedServiceIds,
                   builder: (_, wished, _) {
                     final items = [
@@ -757,6 +766,20 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
           const SizedBox(height: 10),
 
+          // 사장님 모드: 사장님 메뉴가 맨 위, 손님 활동(보관함·리뷰)은 손님 모드로 보내는 한 줄 (Q304)
+          if (isHostMode) ...[
+            _hostMenuCard(),
+            const SizedBox(height: 10),
+            _buildSectionCard(
+              title: '손님 활동',
+              icon: Icons.person_outline_rounded,
+              iconColor: AppColors.mid,
+              children: [
+                _buildMenuItem(icon: Icons.swap_horiz_rounded, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 요청·예약 내역·리뷰는 손님 모드에서', onTap: () => setHostMode(false)),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ] else ...[
           // ── 보관함 ──────────────────────────────────
           ValueListenableBuilder<Set<String>>(
             valueListenable: wishedServiceIds,
@@ -775,24 +798,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           const SizedBox(height: 10),
 
           // ── 호스트 관리 ───────────────────────────
-          _buildSectionCard(
-            title: '사장님 메뉴',
-            icon: Icons.storefront_outlined,
-            iconColor: AppColors.primary,
-            // 서비스가 없는 손님에게 빈 사장님 화면 4개를 보여주지 않고, 사장님이 되는 입구 하나만 둔다
-            children: _serviceCountLoaded && _myServiceCount == 0
-                ? [
-                    _buildMenuItem(icon: Icons.add_business_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '서비스 등록하고 사장님 시작하기', onTap: () => setState(() => _subPage = 'hostServices')),
-                  ]
-                : [
-              _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', badge: _myServiceCount > 0 ? '$_myServiceCount' : null, onTap: () => setState(() => _subPage = 'hostServices')),
-              _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
-              _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
-              _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),
-              // 서버는 새 요청을 키워드를 등록한 사장님에게만 알린다 — 알림 설정 깊은 곳에만 있어 사장님이 모르고 지나가기 쉬웠다
-              _buildMenuItem(icon: Icons.notifications_active_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '새 요청 알림 키워드', onTap: () => setState(() => _subPage = 'keywordSettings')),
-            ],
-          ),
+          _hostMenuCard(),
 
           const SizedBox(height: 10),
 
@@ -808,6 +814,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
           ),
 
           const SizedBox(height: 10),
+          ],
 
           // ── 회원정보 ───────────────────────────────
           _buildSectionCard(
@@ -876,6 +883,28 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   }
 
 
+
+  /// 사장님 메뉴 — 손님 모드에서는 보관함 아래, 사장님 모드에서는 맨 위 (Q304)
+  Widget _hostMenuCard() {
+    return _buildSectionCard(
+      title: '사장님 메뉴',
+      icon: Icons.storefront_outlined,
+      iconColor: AppColors.primary,
+      // 서비스가 없는 손님에게 빈 사장님 화면 4개를 보여주지 않고, 사장님이 되는 입구 하나만 둔다
+      children: _serviceCountLoaded && _myServiceCount == 0
+          ? [
+              _buildMenuItem(icon: Icons.add_business_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '서비스 등록하고 사장님 시작하기', onTap: () => setState(() => _subPage = 'hostServices')),
+            ]
+          : [
+        _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', badge: _myServiceCount > 0 ? '$_myServiceCount' : null, onTap: () => setState(() => _subPage = 'hostServices')),
+        _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
+        _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
+        _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),
+        // 서버는 새 요청을 키워드를 등록한 사장님에게만 알린다 — 알림 설정 깊은 곳에만 있어 사장님이 모르고 지나가기 쉬웠다
+        _buildMenuItem(icon: Icons.notifications_active_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '새 요청 알림 키워드', onTap: () => setState(() => _subPage = 'keywordSettings')),
+      ],
+    );
+  }
 
   Widget _buildSectionCard({
     required String title,

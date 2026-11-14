@@ -62,6 +62,9 @@ void main() {
       await tab(tester, '마이');
       await look(tester, 'h20_my_host');
       await scrollShot(tester, 'h21_my_host_scrolled', by: 600);
+      await scrollToTop(tester); // 사장님 모드 마이는 사장님 메뉴가 맨 위 (Q304)
+      expect(find.text('내 서비스 관리'), findsOneWidget);
+      expect(find.text('찜 목록'), findsNothing, reason: '사장님 모드 마이에 손님 보관함이 섞이지 않는다');
       for (final menu in ['보낸 견적', '받은 예약', '받은 리뷰']) {
         if (await tapText(tester, menu)) {
           await look(tester, 'h22_${menu.replaceAll(' ', '_')}');

@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../models/reverse_data.dart';
 import '../models/user_session.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart' show isHostMode;
 import '../widgets/common.dart';
 import 'post_detail_page.dart';
 import 'service_detail_page.dart';
@@ -309,7 +310,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   // ── 요청 보드 ──────────────────────────────────
-  bool get _mine => _mineSel ?? kPosts.any(isMyPost);
+  bool get _mine => !isHostMode && (_mineSel ?? kPosts.any(isMyPost)); // 사장님 모드에는 내 요청 탭이 없다 (Q304)
+  /// 사장님 모드는 요청 보드만 — 서비스 예약(손님이 찾는 곳)·조건 올리기는 손님 모드에서 (Q304)
+  _Mode get _shown => isHostMode ? _Mode.requests : _mode;
 
   bool _matchesQuery(PostData p) {
     final q = _searchCtrl.text.trim().toLowerCase();
@@ -364,19 +367,20 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             _buildHeader(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: _ModeSwitch(
-                services: _mode == _Mode.services,
-                onChanged: (s) => setState(() => _mode = s ? _Mode.services : _Mode.requests),
+            if (!isHostMode)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: _ModeSwitch(
+                  services: _shown == _Mode.services,
+                  onChanged: (s) => setState(() => _mode = s ? _Mode.services : _Mode.requests),
+                ),
               ),
-            ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               child: Column(
-                key: ValueKey(_mode),
+                key: ValueKey(_shown),
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: _mode == _Mode.services ? _buildServices() : _buildRequests(),
+                children: _shown == _Mode.services ? _buildServices() : _buildRequests(),
               ),
             ),
           ],
@@ -386,7 +390,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   Widget _buildHeader() {
-    final services = _mode == _Mode.services;
+    final services = _shown == _Mode.services;
+    final host = isHostMode;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 16, 0),
       child: Row(
@@ -396,16 +401,17 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('탐색', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -1.2)),
+                // 사장님 모드의 탭 이름은 "요청 보드" — 머리글도 같게 (Q304)
+                Text(host ? '요청 보드' : '탐색', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -1.2)),
                 const SizedBox(height: 4),
                 // 요청 보드는 손님에겐 내 요청·제안을 보는 곳, 사장님에겐 손님 요청에 견적을 보내는 곳
-                Text(keepWords(services ? '원하는 곳을 찾아 바로 예약해요' : !_mine && ApiService.myServiceCategories().isNotEmpty ? '손님 요청을 보고 견적을 보내요' : '올린 조건과 도착한 제안을 한눈에'),
+                Text(keepWords(services ? '원하는 곳을 찾아 바로 예약해요' : host || (!_mine && ApiService.myServiceCategories().isNotEmpty) ? '손님 요청을 보고 견적을 보내요' : '올린 조건과 도착한 제안을 한눈에'),
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.mid)),
               ],
             ),
           ),
-          // 톡백에서 머리글("탐색 · 안내")과 한 덩어리 버튼으로 묶였다 — 따로 읽히는 버튼으로 분리
-          Semantics(button: true, container: true, child: GestureDetector(
+          // 톡백에서 머리글("탐색 · 안내")과 한 덩어리 버튼으로 묶였다 — 따로 읽히는 버튼으로 분리. 조건 올리기는 손님 일이라 사장님 모드에선 뺀다
+          if (!host) Semantics(button: true, container: true, child: GestureDetector(
             onTap: widget.onNavigateToQuote,
             child: Container(
               margin: const EdgeInsets.only(top: 4),
@@ -533,8 +539,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     final showTools = !_mine || mine.length > 3;
     final categories = ApiService.myServiceCategories();
     final matchCount = kPosts.where((p) => _matchesMyService(p, categories)).length;
+    final host = isHostMode;
     return [
-      Padding(
+      if (!host) Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
         child: _BoardTabs(
           mine: _mine,
@@ -559,7 +566,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: _SearchField(
             controller: _searchCtrl,
-            hint: _mine ? '내 요청에서 찾기' : '다른 사람들의 요청 둘러보기',
+            hint: _mine ? '내 요청에서 찾기' : host ? '손님 요청 찾기 (지역·제목·내용)' : '다른 사람들의 요청 둘러보기',
             onChanged: (_) => setState(() {}),
             onClear: () => setState(() => _searchCtrl.clear()),
           ),
