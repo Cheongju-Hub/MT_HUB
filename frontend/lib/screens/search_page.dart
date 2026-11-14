@@ -832,7 +832,9 @@ class _ResultBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hint = SearchPageState._sortHints[sort];
+    // 정렬 값은 그대로 두고 사장님 모드에서만 "제안"을 "견적"으로 보여 준다 (Q327: 제안=손님, 견적=사장님)
+    String shown(String s) => isHostMode ? s.replaceAll('제안', '견적') : s;
+    final hint = SearchPageState._sortHints[sort] == null ? null : shown(SearchPageState._sortHints[sort]!);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 12, 10),
       child: Column(
@@ -863,9 +865,9 @@ class _ResultBar extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(s, style: TextStyle(fontSize: 14, fontWeight: s == sort ? FontWeight.w900 : FontWeight.w600)),
+                              Text(shown(s), style: TextStyle(fontSize: 14, fontWeight: s == sort ? FontWeight.w900 : FontWeight.w600)),
                               if (SearchPageState._sortHints[s] case final h?)
-                                Text(h, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                Text(shown(h), style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ))
@@ -876,7 +878,7 @@ class _ResultBar extends StatelessWidget {
                     children: [
                       const Icon(Icons.swap_vert_rounded, size: 16, color: AppColors.mid),
                       const SizedBox(width: 3),
-                      Text(sort, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
+                      Text(shown(sort), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mid)),
                     ],
                   ),
                 ),
@@ -1485,7 +1487,7 @@ class _Offers extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('제안 $bids개', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+              Text(isHostMode && !mine ? '견적 $bids개' : '제안 $bids개', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
               const Spacer(),
               if (low > 0) ...[
                 const Text('최저 ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),

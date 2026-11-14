@@ -441,7 +441,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 child: const Icon(Icons.hourglass_empty_rounded, size: 26, color: AppColors.light),
                               ),
                               const SizedBox(height: 12),
-                              const Text('아직 제안이 없어요', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                              Text(!_isOwner && isHostMode ? '아직 견적이 없어요' : '아직 제안이 없어요', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark)),
                               const SizedBox(height: 4),
                               // 모집 중인 내 요청은 위의 진행 상황 패널 — 여기는 남의 요청이거나 마감된 내 요청
                               Text(_isOwner ? '제안 없이 마감된 요청이에요' : (isHostMode ? '첫 견적을 보내보세요' : '사장님의 제안을 기다리는 요청이에요'),
@@ -1099,7 +1099,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('제안가', style: TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                        Text(!_isOwner && isHostMode ? '견적가' : '제안가', style: const TextStyle(fontSize: 10, color: AppColors.mid, fontWeight: FontWeight.w600)),
                         Row(
                           children: [
                             Text(bid.price, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: bid.color)),

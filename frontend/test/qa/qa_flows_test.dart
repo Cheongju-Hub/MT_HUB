@@ -338,7 +338,7 @@ void main() {
       await shot(tester, '03_post_detail');
       expect(find.byTooltip('뒤로'), findsWidgets); // 아이콘만 있는 뒤로 버튼도 화면 읽기에서 이름이 있다
       await scrollShot(tester, '04_post_detail_bids', by: 900);
-      // 사장님이 금액을 정할 때 다른 사장님 제안의 최저가도 보인다 (상세에서 이미 보이는 정보)
+      // 사장님이 금액을 정할 때 다른 사장님 견적의 최저가도 보인다 (상세에서 이미 보이는 정보)
       // 손님 모드에서는 견적 버튼이 없고 사장님 모드로 가는 길만 있다 (Q312) → 바꾸면 같은 화면에서 견적 버튼
       expect(find.text('이 요청에 견적 보내기'), findsNothing);
       expect(await tapText(tester, '사장님 모드로', contains: false), isTrue);
@@ -346,7 +346,7 @@ void main() {
       expect(await tapText(tester, '이 요청에 견적 보내기'), isTrue);
       await settle(tester);
       await shot(tester, '05_quote_sheet_lowest');
-      expect(find.text('다른 사장님 제안 2개 · 지금 최저 ₩1,200,000'), findsOneWidget);
+      expect(find.text('다른 사장님 견적 2개 · 지금 최저 ₩1,200,000'), findsOneWidget);
       // 입력한 금액이 지금 최저보다 비싼지 싼지 바로 보인다 (예산보다 낮아도 최저보다 비쌀 수 있다)
       final price = find.byType(TextField).first;
       await tester.enterText(price, '1300000');
@@ -362,14 +362,14 @@ void main() {
       await settle(tester);
       await shot(tester, '06b_quote_typo');
       expect(findTextLoose('예산의 9%예요 · 금액의 0 개수를 다시 확인해 주세요'), findsOneWidget);
-      expect(findTextLoose('가장 싼 제안이 돼요'), findsNothing);
+      expect(findTextLoose('가장 싼 견적이 돼요'), findsNothing);
       // 빠른 금액 칩: 예산 칩만 있으면 최저보다 비싼 금액만 고를 수 있다 → 최저 기준 칩 (120만 × 0.95 = 114만)
       await tester.ensureVisible(find.text('최저보다 5% 낮게')); // 작은 폰·큰 글씨에서는 칩 줄이 시트 안에서 스크롤해야 보인다
       await settle(tester);
       await tester.tap(find.text('최저보다 5% 낮게'));
       await settle(tester);
       expect(tester.widget<TextField>(price).controller!.text, '1140000');
-      expect(findTextLoose('가장 싼 제안이 돼요'), findsOneWidget);
+      expect(findTextLoose('가장 싼 견적이 돼요'), findsOneWidget);
       await back(tester);
     }
     writeQaReport();

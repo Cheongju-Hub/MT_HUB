@@ -164,7 +164,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           if (_otherPrices case final others when others.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              '다른 사장님 제안 ${others.length}개 · 지금 최저 ₩${formatWon(others.reduce((a, b) => a < b ? a : b))}',
+              '다른 사장님 견적 ${others.length}개 · 지금 최저 ₩${formatWon(others.reduce((a, b) => a < b ? a : b))}',
               style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800, height: 1.4),
             ),
           ],
@@ -225,9 +225,9 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     final low = others.reduce((a, b) => a < b ? a : b);
     final gap = v - low;
     final versus = gap < 0
-        ? '지금 최저보다 ₩${formatWon(-gap)} 낮아요 · 가장 싼 제안이 돼요'
+        ? '지금 최저보다 ₩${formatWon(-gap)} 낮아요 · 가장 싼 견적이 돼요'
         : gap == 0
-            ? '지금 최저 제안과 같은 금액이에요'
+            ? '지금 최저 견적과 같은 금액이에요'
             : '지금 최저(₩${formatWon(low)})보다 ₩${formatWon(gap)} 높아요 · 설명에 차이를 적어 주세요';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
