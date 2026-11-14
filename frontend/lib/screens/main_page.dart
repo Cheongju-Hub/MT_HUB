@@ -1968,7 +1968,7 @@ class _HostDashboard extends StatelessWidget {
     final offered = p.bidCount > 0 ? ' · 견적 ${p.bidCount}' : ''; // 사장님 화면은 "견적"(손님 화면만 "제안") — Q327
     return Semantics(
       button: true,
-      label: '${p.title} 요청에 제안하기',
+      label: '${p.title} 요청에 견적 보내기',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
