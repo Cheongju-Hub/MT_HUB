@@ -1451,7 +1451,7 @@ class _Offers extends StatelessWidget {
                 ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.light))
                 : const Icon(Icons.hourglass_empty_rounded, size: 14, color: AppColors.light),
             const SizedBox(width: 8),
-            Expanded(child: Text(closed ? '제안 없이 마감됐어요' : mine ? '사장님들이 제안을 준비하고 있어요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
+            Expanded(child: Text(closed ? '제안 없이 마감됐어요' : mine ? '사장님들이 제안을 준비하고 있어요' : isHostMode ? '아직 견적이 없어요 · 첫 견적을 보내보세요' : isHost ? '아직 제안이 없어요 · 첫 제안을 보내보세요' : '아직 제안이 없어요',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid))),
           ],
         ),
@@ -1464,7 +1464,7 @@ class _Offers extends StatelessWidget {
         decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(12)),
         child: Row(
           children: [
-            Text('제안 $bids개', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)),
+            Text(isHostMode ? '견적 $bids개' : '제안 $bids개', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.primary)), // 사장님 모드는 "견적" — Q327
             const Spacer(),
             if (low > 0) ...[
               const Text('최저 ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.mid)),

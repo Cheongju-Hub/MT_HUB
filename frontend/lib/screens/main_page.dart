@@ -1965,7 +1965,7 @@ class _HostDashboard extends StatelessWidget {
   Widget _request(PostData p) {
     final meta = catMeta(p.cat);
     final days = daysLeftOf(p);
-    final offered = p.bidCount > 0 ? ' · 제안 ${p.bidCount}' : '';
+    final offered = p.bidCount > 0 ? ' · 견적 ${p.bidCount}' : ''; // 사장님 화면은 "견적"(손님 화면만 "제안") — Q327
     return Semantics(
       button: true,
       label: '${p.title} 요청에 제안하기',
@@ -2003,7 +2003,7 @@ class _HostDashboard extends StatelessWidget {
                   if (days != null)
                     Text(days == 0 ? '오늘' : 'D-$days', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: days <= 3 ? AppColors.orange : AppColors.light)),
                   const SizedBox(height: 2),
-                  const Text('제안하기 ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.primary)),
+                  const Text('견적 보내기 ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.primary)),
                 ],
               ),
             ],

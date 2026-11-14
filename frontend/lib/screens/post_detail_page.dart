@@ -1168,7 +1168,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ),
                         child: const Text('거절', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.mid)),
                       ),
-                      // 견적 수락 (최저가 카드에는 강조)
+                      // 견적 수락 — 카드마다 같은 이름 "수락하기", 최저가 카드는 색으로만 강조 (Q328)
                       ElevatedButton(
                         onPressed: () => _showBidAcceptSheet(bid),
                         style: ElevatedButton.styleFrom(
@@ -1179,7 +1179,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           elevation: 0,
                           side: isTop ? BorderSide.none : const BorderSide(color: AppColors.border, width: 1.5),
                         ),
-                        child: Text(isTop ? '수락하기 ✓' : '수락', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: isTop ? Colors.white : AppColors.mid)),
+                        child: Text('수락하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: isTop ? Colors.white : AppColors.mid)),
                       ),
                       ],
                     ],

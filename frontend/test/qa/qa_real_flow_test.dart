@@ -212,8 +212,8 @@ void main() {
       expect(findTextLoose('어떤 모임'), findsNothing);
       expect(find.text('조건 올리기'), findsNothing);
       // 현황판 안에서 맞는 요청을 바로 연다 → 견적 보내기
-      expect(find.text('제안하기 ›'), findsOneWidget);
-      await tapText(tester, '제안하기 ›');
+      expect(find.text('견적 보내기 ›'), findsOneWidget);
+      await tapText(tester, '견적 보내기 ›');
       await settle(tester);
       await shot(tester, '00b_host_home_request');
       expect(find.text('이 요청에 견적 보내기'), findsOneWidget);
