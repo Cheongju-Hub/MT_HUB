@@ -11,7 +11,11 @@
 // ② demo-host-2(사장님 대표): 확정을 기다리는 앞으로의 예약이 없으면 demo-guest-6(시드의 가족 모임 손님)이 풀빌라를 바로 예약한다
 //    → 사장님 "받은 예약 → 확정" 장면
 // ③ REVIEW_SCENE: demo-guest-1에게 "이용 끝·결제 완료·리뷰 안 씀" 예약이 없으면 demo-host-2 풀빌라에 어제 끝난 예약을 만들고
-//    확정 → 결제 완료(PATCH /pay). 운영 서버에 통합테스트 I-11 수정이 배포되면 결제 완료가 막힌다 → 앱에서 토스 테스트 결제로 한 번 결제
+//    확정 → 결제 완료(PATCH /pay). 운영 서버에 통합테스트 I-11 수정이 배포되면 결제 완료가 막히고, 지난 예약은 앱에서도 결제할 수 없다
+//    → 그때는 지난 예약을 만들지 않고 ④를 쓰라고 알려 준다
+// ④ REVIEW_AHEAD=YYYY-MM-DD(이용 끝나는 날): demo-guest-1이 그 전날~그날 풀빌라를 예약 → demo-host-2 확정 → (I-11 전이면 결제 완료,
+//    뒤면 이용일 전에 앱에서 토스 테스트 결제 — 결제 전에 REVIEW_AHEAD 없이 다시 돌리면 ①이 취소하니 바로 결제).
+//    날짜가 지나면 "리뷰 쓰기" 장면이 된다. 예: 앱 테스트용 2026-11-21, 전시용 2026-11-23
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/services/api_service.dart';
 import 'package:space_hub/services/demo_catalog.dart';
@@ -20,6 +24,7 @@ import 'demo_tools.dart';
 
 const _run = bool.fromEnvironment('DEMO_RESET');
 const _reviewScene = bool.fromEnvironment('REVIEW_SCENE');
+const _reviewAhead = String.fromEnvironment('REVIEW_AHEAD');
 
 void _log(String s) {
   // ignore: avoid_print
@@ -65,7 +70,8 @@ void main() {
     for (final r in await ApiService.fetchMyReservations()) {
       final start = _date(r['startDate']);
       final unpaidOpen = r['paymentStatus'] == 'PENDING' && r['reservationStatus'] != 'CANCELLED';
-      if (unpaidOpen && start != null && start.isAfter(t)) {
+      final aheadScene = _reviewAhead.isNotEmpty && _date(r['endDate']) == DateTime.tryParse(_reviewAhead); // ④가 만든, 결제 기다리는 예약
+      if (unpaidOpen && !aheadScene && start != null && start.isAfter(t)) {
         await ApiService.cancelReservation('${r['reservationId']}', reason: '시연 초기화');
         _log('① 결제 전 예약 취소: ${r['reservationId']}');
       }
@@ -106,6 +112,10 @@ void main() {
           !(_date(r['endDate'] ?? r['startDate'])?.isAfter(t) ?? false) && !reviewed.contains('${r['reservationId']}'));
       if (ready.isNotEmpty) {
         _log('③ 리뷰 쓸 예약 있음 (${ready.length}건)');
+      } else if (await markPaidBlocked()) {
+        // 지난 예약을 만들면 결제도 취소도 못 하는 "결제 대기" 예약만 남는다(앱은 지난 미결제 예약에 결제를 권하지 않음)
+        _log('③ 서버가 결제 없는 결제 완료를 막아요(I-11 배포 뒤) — 지난 예약은 만들지 않음. '
+            '이용일 전에 --dart-define=REVIEW_AHEAD=YYYY-MM-DD(이용 끝나는 날)로 미리 만들고 앱에서 토스 테스트 결제');
       } else {
         final start = t.subtract(const Duration(days: 2));
         final people = host2Option.capacity < 10 ? host2Option.capacity : 10;
@@ -115,6 +125,29 @@ void main() {
         await loginAs(main.author, guest1);
         final paid = await tryMarkPaid(id);
         _log(paid ? '③ 어제 끝난 결제 완료 예약 만듦: $id (마이 → 리뷰 쓰기)' : '③ 예약 $id 확정까지만 — 앱에서 demo-guest-1로 토스 테스트 결제 한 번 해 주세요');
+      }
+    }
+
+    // ── ④ REVIEW_AHEAD: 리뷰 장면을 미리 — I-11 뒤에는 이용일이 지나면 결제가 안 되므로, 이용 전에 결제해 두고 날짜가 지나가게 한다 ──
+    if (_reviewAhead.isNotEmpty) {
+      final end = DateTime.tryParse(_reviewAhead);
+      final start = end?.subtract(const Duration(days: 1));
+      expect(start != null && start.isAfter(t), isTrue, reason: 'REVIEW_AHEAD는 모레 이후 날짜(이용 끝나는 날, YYYY-MM-DD)로 주세요');
+      await loginAs(main.author, guest1);
+      final same = (await ApiService.fetchMyReservations()).where((r) =>
+          r['reservationStatus'] != 'CANCELLED' && r['reservationStatus'] != 'REJECTED' && _date(r['endDate']) == end);
+      if (same.isNotEmpty) {
+        _log('④ $_reviewAhead에 끝나는 예약 이미 있음: ${same.first['reservationId']} (${same.first['paymentStatus']})');
+      } else {
+        final people = host2Option.capacity < 10 ? host2Option.capacity : 10;
+        final id = await ApiService.createReservation(optionId: host2Option.id, startDate: start!, endDate: end!, headcount: people);
+        await loginAs(host2Name, host2);
+        expect(await ApiService.confirmReservation(id), isTrue, reason: '리뷰 장면 예약 확정 실패');
+        await loginAs(main.author, guest1);
+        final paid = !await markPaidBlocked() && await tryMarkPaid(id);
+        _log(paid
+            ? '④ $_reviewAhead에 끝나는 결제 완료 예약 만듦: $id — 그 다음 날부터 리뷰 쓰기 장면'
+            : '④ 예약 $id 확정까지 만듦 — ${isoDate(start)} 전에 앱에서 demo-guest-1로 이 예약을 토스 테스트 결제해 주세요');
       }
     }
   }, skip: _run ? false : 'DEMO_RESET=true 로 실행하세요 (실제 서버 데이터를 바꿔요)', timeout: const Timeout(Duration(minutes: 5)));

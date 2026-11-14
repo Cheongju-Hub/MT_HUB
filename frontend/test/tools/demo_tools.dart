@@ -67,6 +67,10 @@ Future<List<Map<String, dynamic>>> rawGetList(String path) async {
   return ((body['data'] as List?) ?? const []).cast<Map<String, dynamic>>();
 }
 
+/// 운영 서버가 결제 없는 결제 완료(PATCH /pay)를 막는지 — I-11 배포 뒤면 true.
+/// 서버는 예약을 찾기 전에 막으므로 없는 예약 번호(0)로 물어본다 → 데이터는 바뀌지 않는다
+Future<bool> markPaidBlocked() async => (await rawCall('PATCH', '/reservations/0/pay'))?.contains('결제 인증') ?? false;
+
 /// 사장님이 확정한 예약을 결제 완료로 — 지금 운영 서버(PATCH /pay가 열려 있음)에서만 된다.
 /// 통합테스트 I-11 수정이 배포되면 실제 결제사 서버에서는 막힌다 → false
 Future<bool> tryMarkPaid(String reservationId) async {
