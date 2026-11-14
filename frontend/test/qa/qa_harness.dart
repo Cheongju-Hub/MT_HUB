@@ -171,6 +171,17 @@ Future<bool> tapText(WidgetTester tester, String text, {bool contains = true, bo
   return true;
 }
 
+/// 긴 목록 아래쪽이라 아직 안 그려진 글자가 나올 때까지 목록을 내린다 (작은 폰·큰 글씨에서 요청서의 인원 칸 등)
+Future<bool> scrollToText(WidgetTester tester, String text) async {
+  final f = find.text(text);
+  final lists = find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).hitTestable();
+  for (var i = 0; i < 8 && f.evaluate().isEmpty && lists.evaluate().isNotEmpty; i++) {
+    await tester.drag(lists.first, const Offset(0, -250), warnIfMissed: false);
+    await settle(tester, const Duration(milliseconds: 300));
+  }
+  return f.evaluate().isNotEmpty;
+}
+
 /// 기간 달력에서 20일과 바로 다음 날(같은 달 21일)을 고른다.
 /// 달력은 여러 달을 이어 그려서 '21'을 따로 찾으면 다른 달이 잡혀 몇 달짜리 기간이 된다
 Future<void> pickOvernightRange(WidgetTester tester) async {

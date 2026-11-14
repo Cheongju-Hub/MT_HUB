@@ -693,7 +693,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(color: AppColors.primary3, borderRadius: BorderRadius.circular(20)),
-                                child: Text(_myServiceCount > 0 ? '사장님' : '손님', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                                child: Text(isHostMode ? '사장님' : '손님', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.primary)),
                               ),
                             ],
                           ),

@@ -304,6 +304,10 @@ void main() {
       expect(find.byTooltip('뒤로'), findsWidgets); // 아이콘만 있는 뒤로 버튼도 화면 읽기에서 이름이 있다
       await scrollShot(tester, '04_post_detail_bids', by: 900);
       // 사장님이 금액을 정할 때 다른 사장님 제안의 최저가도 보인다 (상세에서 이미 보이는 정보)
+      // 손님 모드에서는 견적 버튼이 없고 사장님 모드로 가는 길만 있다 (Q312) → 바꾸면 같은 화면에서 견적 버튼
+      expect(find.text('이 요청에 견적 보내기'), findsNothing);
+      expect(await tapText(tester, '사장님 모드로', contains: false), isTrue);
+      await settle(tester);
       expect(await tapText(tester, '이 요청에 견적 보내기'), isTrue);
       await settle(tester);
       await shot(tester, '05_quote_sheet_lowest');

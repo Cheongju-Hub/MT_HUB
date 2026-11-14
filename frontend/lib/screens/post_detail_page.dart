@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../models/user_session.dart';
 import '../models/reverse_data.dart';
 import '../services/api_service.dart';
+import '../services/app_mode.dart';
 import '../widgets/post_edit_sheet.dart';
 import '../core/korean_text.dart';
 import '../widgets/quote_sheet.dart';
@@ -47,6 +48,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     // 전에는 배너만 뜨고 이 화면은 "아직 제안이 없어요"로 남았다 (전시 시연의 핵심 장면)
     postsRevision.addListener(_wishListener);
     nudgedServices.addListener(_wishListener);
+    savedHostMode.addListener(_wishListener); // "사장님 모드로"를 누르면 아래 버튼이 바로 바뀐다
     // 홈의 "제안 N개 비교하고 고르기"로 들어왔는데 첫 화면은 그림·내가 쓴 조건뿐이고 제안은 스크롤해야 보였다.
     // 모집 중인 내 요청에 제안이 있으면 제안 목록으로 바로 내려 준다 (조건은 위로 올리면 그대로 있다)
     if (_isOwner && _post.isOpen && _post.bids.isNotEmpty) {
@@ -67,6 +69,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     wishedPostIds.removeListener(_wishListener);
     postsRevision.removeListener(_wishListener);
     nudgedServices.removeListener(_wishListener);
+    savedHostMode.removeListener(_wishListener);
     super.dispose();
   }
 
@@ -637,6 +640,32 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                 openMySubPage.value = 'hostServices';
                               },
                               child: const Text('사장님 시작', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
+                            ),
+                          ]),
+                        )
+                      : !_isOwner && !isHostMode
+                      // ── 남의 게시글 + 손님 모드인 겸용 계정: 손님 화면에는 견적 버튼을 두지 않고 사장님 모드로 가는 길만 (Q312) ──────
+                      // (손님 모드에서 견적을 보내면 채팅방은 사장님 모드에만 생겨 어디 갔는지 몰랐다)
+                      ? Container(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                          decoration: BoxDecoration(color: AppColors.bg, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.border, width: 1.5)),
+                          child: Row(children: [
+                            const Icon(Icons.storefront_rounded, size: 20, color: AppColors.mid),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('다른 손님의 요청이에요', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
+                                  SizedBox(height: 2),
+                                  Text('견적은 사장님 모드에서 보내요', style: TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => setHostMode(true),
+                              child: const Text('사장님 모드로', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.primary)),
                             ),
                           ]),
                         )
@@ -1283,7 +1312,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                     widget.onNavigateToChat?.call(_post.authorName, postId: _post.id);
                   },
                   style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                  child: const Text('채팅방 열기', style: TextStyle(fontWeight: FontWeight.w900)),
+                  // 작은 폰·큰 글씨에서 "채팅방 / 열기" 두 줄로 꺾였다 — 한 줄에 맞춰 줄인다
+                  child: const FittedBox(fit: BoxFit.scaleDown, child: Text('채팅방 열기', maxLines: 1, style: TextStyle(fontWeight: FontWeight.w900))),
                 ),
               ),
             ],

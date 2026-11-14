@@ -593,6 +593,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         _searchPageKey.currentState?.updateCategory('전체', mode: 'posts', hostMatch: true);
       },
       onOpenHostReservations: () => _openMySubPage('hostReservations'),
+      onOpenMyRequests: () {
+        _onTabTapped(1);
+        _searchPageKey.currentState?.showMine();
+      },
+      onOpenOtherRequests: () {
+        _onTabTapped(1);
+        _searchPageKey.currentState?.updateCategory('전체', mode: 'posts');
+      },
     ),
     SearchPage(
       key: _searchPageKey,
@@ -727,6 +735,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           if (index != _currentIndex) {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             HapticFeedback.selectionClick(); // 탭을 옮길 때 짧은 손맛 — 기본 앱처럼
+          } else {
+            // 같은 탭을 다시 누르면 그 탭 안에 열린 화면(알림·요청 상세·채팅방·마이 하위 화면)을 닫는다 (Q314)
+            // — 전에는 아무 일도 없어서, 안쪽 화면에서 길을 잃은 사람이 탭을 눌러도 탭 첫 화면으로 못 돌아갔다.
+            // 탭바를 직접 누를 때만: 화면들이 부르는 _onTabTapped(같은 탭)에서는 닫지 않는다
+            _mySubReturnTab = null; // 마이 탭을 눌렀으면 온 탭이 아니라 마이 첫 화면으로
+            final tab = <GlobalKey>[_mainPageKey, _searchPageKey, _aiPickPageKey, _chatPageKey, _myPageKey][index].currentState;
+            if (tab is TabBackHandler && (tab as TabBackHandler).handleTabBack()) return;
           }
           _onTabTapped(index);
         },

@@ -40,6 +40,8 @@ void main() {
         // Q311 — 공유 글에 "을(를)" 같은 기계 조사를 쓰지 않는다
         expect(findTextLoose('을(를)'), findsNothing);
         expect(findTextLoose('"속리산 숲속 풀빌라" 검색해 보세요'), findsOneWidget);
+        // Q316 — 작은 폰·큰 글씨에서도 공유 창이 넘치지 않는다 ("글 복사하기" 버튼이 잘렸다)
+        expect(qaErrors.where((e) => e.contains('overflowed')), isEmpty);
         await back(tester);
       }
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000), warnIfMissed: false);

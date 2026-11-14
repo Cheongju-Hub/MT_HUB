@@ -313,6 +313,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   bool get _mine => !isHostMode && (_mineSel ?? kPosts.any(isMyPost)); // 사장님 모드에는 내 요청 탭이 없다 (Q304)
   /// 사장님 모드는 요청 보드만 — 서비스 예약(손님이 찾는 곳)·조건 올리기는 손님 모드에서 (Q304)
   _Mode get _shown => isHostMode ? _Mode.requests : _mode;
+  bool get _matchOn => _matchOnly && isHostMode; // 사장님 모드에서 켠 "맞는 요청만"이 손님 모드까지 따라오지 않게
 
   bool _matchesQuery(PostData p) {
     final q = _searchCtrl.text.trim().toLowerCase();
@@ -326,7 +327,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   List<PostData> get _visible {
     final categories = ApiService.myServiceCategories();
     final list = kPosts
-        .where((p) => !_matchOnly || _mine || _matchesMyService(p, categories))
+        .where((p) => !_matchOn || _mine || _matchesMyService(p, categories))
         .where((p) => (_mine ? isMyPost(p) : !isMyPost(p)) && (_cat == '전체' || p.cat == _cat) && _matchesQuery(p))
         .toList();
     if (_sort == '제안 많은순') {
@@ -405,7 +406,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
                 Text(host ? '요청 보드' : '탐색', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.dark, letterSpacing: -1.2)),
                 const SizedBox(height: 4),
                 // 요청 보드는 손님에겐 내 요청·제안을 보는 곳, 사장님에겐 손님 요청에 견적을 보내는 곳
-                Text(keepWords(services ? '원하는 곳을 찾아 바로 예약해요' : host || (!_mine && ApiService.myServiceCategories().isNotEmpty) ? '손님 요청을 보고 견적을 보내요' : '올린 조건과 도착한 제안을 한눈에'),
+                Text(keepWords(services ? '원하는 곳을 찾아 바로 예약해요' : host ? '손님 요청을 보고 견적을 보내요' : _mine ? '올린 조건과 도착한 제안을 한눈에' : '다른 손님은 얼마에 제안받았는지 참고해요'),
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.mid)),
               ],
             ),
@@ -555,7 +556,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           }),
         ),
       ),
-      if (!_mine && categories.isNotEmpty)
+      // 맞는 요청 모아 보기는 사장님 도구 — 손님 모드의 "다른 요청"은 참고용이라 보이지 않는다 (Q312)
+      if (host && categories.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: _HostMatchBanner(count: matchCount, active: _matchOnly, onTap: () => setState(() => _matchOnly = !_matchOnly)),
@@ -572,7 +574,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
           ),
         ),
         // 검색한 말로 바로 키워드 알림 — 마이 > 알림 설정까지 가지 않아도 된다 (팀 테스트 11/11, 중고거래 앱의 검색 알림처럼)
-        if (!_mine && _searchCtrl.text.trim().length >= 2 && _searchCtrl.text.trim().length <= 30)
+        // 새 요청 키워드 알림은 사장님이 받는 알림 — 손님 모드에는 두지 않는다 (알림 설정 Q311과 같은 기준)
+        if (host && _searchCtrl.text.trim().length >= 2 && _searchCtrl.text.trim().length <= 30)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
             child: _KeywordAlertRow(
@@ -585,7 +588,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         _CategoryChips(selected: _cat, onSelect: (c) => setState(() => _cat = c)),
       ],
       _ResultBar(
-        label: _mine ? '진행 중인 요청' : _matchOnly ? '내 서비스에 맞는 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
+        label: _mine ? '진행 중인 요청' : _matchOn ? '내 서비스에 맞는 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
         count: items.length,
         sort: _sort,
         sorts: _sorts,

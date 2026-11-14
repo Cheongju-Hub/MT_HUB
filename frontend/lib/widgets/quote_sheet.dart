@@ -168,6 +168,15 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w800, height: 1.4),
             ),
           ],
+          // 견적은 서비스와 묶이지 않아 펜션 사장님도 식당 요청에 보낼 수 있다 — 막지는 않고, 종류가 다르다는 것만 알린다 (Q315)
+          if (!_editing)
+            if (ApiService.myServiceCategories() case final mine when mine.isNotEmpty && p.cat.isNotEmpty && !mine.contains(p.cat)) ...[
+              const SizedBox(height: 6),
+              Text(
+                keepWords('${p.cat} 요청이에요. 내 서비스(${mine.join('·')})와 종류가 달라요 — 맞출 수 있을 때만 보내 주세요'),
+                style: const TextStyle(fontSize: 12, color: AppColors.orange, fontWeight: FontWeight.w700, height: 1.4),
+              ),
+            ],
         ],
       ),
     );

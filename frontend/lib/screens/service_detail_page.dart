@@ -73,11 +73,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     final text = _shareText();
     await showModalBottomSheet<void>(
       context: context,
+      // 작은 폰·큰 글씨에서는 글이 기본 높이(화면의 9/16)를 넘어 "글 복사하기" 버튼이 잘렸다 (Q316) — 내용만큼 키우고, 그래도 넘치면 스크롤
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetCtx).size.height * 0.9),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         decoration: const BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-        child: Column(
+        child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -116,7 +119,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -998,16 +1001,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                             .toList();
                         return similar.map((s) => GestureDetector(
                           onTap: () {
-                            // ✅ 유사 서비스 → 현재 상세 교체 (State에서 _selectedDetail 교체)
-                            // ServiceDetailPage는 StatefulWidget이라 직접 내부 State 교체 불가
-                            // → onBack 후 SearchPage에서 새 상세 진입
+                            // 비슷한 서비스 → 지금 상세를 닫고 새 상세를 연다.
+                            // 닫히는 이 화면의 context로 나중에 pop하면 오류가 나서 새 상세의 뒤로 버튼이 먹지 않았다 (Q313)
+                            // → Navigator를 닫기 전에 잡아 두고 그걸로 열고 닫는다
+                            final nav = Navigator.of(context);
                             widget.onBack();
-                            // onBack은 _selectedDetail = null로 돌아감
-                            // SearchPage에서는 직접 탭을 구현해야 하므로 현재 구조상
-                            // SearchPage._selectedDetail에 접근 불가 → Navigator push로 해결
-                            Navigator.of(context).push(SlideRoute(page: ServiceDetailPage(
+                            nav.push(SlideRoute(page: ServiceDetailPage(
                               item: s,
-                              onBack: () => Navigator.pop(context),
+                              onBack: () => nav.pop(),
                               onRequestQuote: widget.onRequestQuote,
                               onNavigateToChat: widget.onNavigateToChat,
                             )));

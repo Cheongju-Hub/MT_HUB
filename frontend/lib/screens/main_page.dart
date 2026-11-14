@@ -32,6 +32,8 @@ class MainPage extends StatefulWidget {
   final void Function(String hostName, {String? postId})? onNavigateToChat;
   final VoidCallback? onOpenHostRequests; // 사장님: 내 서비스에 맞는 요청 모아 보기
   final VoidCallback? onOpenHostReservations; // 사장님: 받은 예약 요청
+  final VoidCallback? onOpenMyRequests; // 진행 중 전체보기 → 요청 보드 > 내 요청
+  final VoidCallback? onOpenOtherRequests; // 다른 사람들의 요청 전체보기 → 요청 보드 > 다른 요청
   const MainPage({
     super.key,
     required this.onRequestQuote,
@@ -44,6 +46,8 @@ class MainPage extends StatefulWidget {
     this.onNavigateToChat,
     this.onOpenHostRequests,
     this.onOpenHostReservations,
+    this.onOpenMyRequests,
+    this.onOpenOtherRequests,
   });
 
   @override
@@ -536,7 +540,8 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                       child: _HowItWorks(onStart: () => widget.onRequestQuote(null)),
                     ),
                   ] else ...[
-                    _sectionTitle('진행 중', count: tasks.length, onMore: widget.onNavigateToSearch),
+                    // 전체보기는 내 요청 목록으로 — 전에는 탐색 탭만 열어 서비스 목록이 나왔다 (Q312)
+                    _sectionTitle('진행 중', count: tasks.length, onMore: widget.onOpenMyRequests ?? widget.onNavigateToSearch),
                     for (final (i, t) in tasks.take(3).indexed)
                       EntranceFade(playUntil: _entranceUntil, order: 2 + i, child: Padding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
@@ -557,7 +562,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _sectionTitle('다른 사람들의 요청', sub: '비슷한 조건에 얼마의 제안이 왔는지 참고해보세요', onMore: widget.onNavigateToSearch),
+                        _sectionTitle('다른 사람들의 요청', sub: '비슷한 조건에 얼마의 제안이 왔는지 참고해보세요', onMore: widget.onOpenOtherRequests ?? widget.onNavigateToSearch),
                         if (_loading)
                           SizedBox(
                             height: 210,
@@ -1962,7 +1967,7 @@ class _HostDashboard extends StatelessWidget {
                   children: [
                     Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.dark)),
                     const SizedBox(height: 2),
-                    Text('${p.loc} · ${p.count} · ${p.budget}$offered', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
+                    Text(keepWords('${p.loc} · ${p.count} · ${p.budget}$offered'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.mid)),
                   ],
                 ),
               ),

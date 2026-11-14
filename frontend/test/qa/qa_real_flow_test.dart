@@ -370,8 +370,9 @@ void main() {
       await tapText(tester, '같은 조건으로 다시 요청');
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '07_request_again');
-      expect(find.text('20명'), findsWidgets); // 지난 요청의 인원이 채워진다
       expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
+      await scrollToText(tester, '20명'); // 가장 큰 글씨에서는 인원 칸이 화면 아래
+      expect(find.text('20명'), findsWidgets); // 지난 요청의 인원이 채워진다
       expect(qaErrors, isEmpty);
       await _finish(tester);
     }, () => server.client);
@@ -538,9 +539,8 @@ void main() {
       expect(find.text('제안·예약 알림'), findsOneWidget);
 
       // 기본값(마케팅만 꺼짐) 그대로 저장해도 서버 알림은 켜져 있어야 한다 — 꺼지면 서버가 모든 알림을 만들지 않는다
-      await tester.ensureVisible(find.text('저장하기'));
-      await settle(tester);
-      await tester.tap(find.text('저장하기'), warnIfMissed: false);
+      // 가장 큰 글씨에서는 저장 버튼이 목록 아래쪽이라 아직 안 그려져 있다 — tapText가 목록을 내려 찾는다
+      expect(await tapText(tester, '저장하기', contains: false), isTrue);
       await settle(tester, const Duration(seconds: 2));
       expect(server.requests, contains('PATCH /users/me/notification-setting'));
       expect(server.notificationsEnabled, isTrue);
@@ -572,6 +572,7 @@ void main() {
       expect(await tapText(tester, '요청 올려서 제안 받기'), isTrue);
       await settle(tester, const Duration(seconds: 2));
       expect(find.text('사장님들께 제안 요청하기'), findsOneWidget);
+      await scrollToText(tester, '20명');
       expect(find.text('20명'), findsWidgets);
       expect(qaErrors, isEmpty);
       await _finish(tester);

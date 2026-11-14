@@ -24,7 +24,7 @@ void _add(PostData p) {
   kPosts.insert(0, p);
 }
 
-Future<void> _openBoard(WidgetTester tester, String title) async {
+Future<void> _openBoard(WidgetTester tester, String title, {bool asHost = false}) async {
   await tab(tester, '탐색');
   await tapText(tester, '요청 보드');
   await settle(tester);
@@ -33,6 +33,11 @@ Future<void> _openBoard(WidgetTester tester, String title) async {
   await settle(tester);
   await tapText(tester, title);
   await settle(tester);
+  // 데모 계정은 손님 모드로 시작한다 — 손님 모드에선 견적 버튼 대신 "사장님 모드로"가 나온다 (Q312)
+  if (asHost && find.text('사장님 모드로').evaluate().isNotEmpty) {
+    await tapText(tester, '사장님 모드로', contains: false);
+    await settle(tester);
+  }
 }
 
 void main() {
@@ -44,7 +49,7 @@ void main() {
     await startLoggedIn(tester);
     _add(_post('post-other', '30명 워크숍 장소', author: '이웃 주민', userId: 9999));
 
-    await _openBoard(tester, '30명 워크숍 장소');
+    await _openBoard(tester, '30명 워크숍 장소', asHost: true);
     await tapText(tester, '이 요청에 견적 보내기');
     await settle(tester);
     await shot(tester, '01_quote_sheet');

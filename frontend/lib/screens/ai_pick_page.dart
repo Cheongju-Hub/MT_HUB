@@ -1048,7 +1048,8 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Flexible(child: Text('사진·가격 자세히 보기', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _Ai.yellow))),
+                            // 작은 폰·큰 글씨에서 "자세히 …"로 잘렸다 — 자르지 않고 칸에 맞춰 줄인다
+                            Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('사진·가격 자세히 보기', maxLines: 1, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _Ai.yellow)))),
                             Icon(Icons.chevron_right_rounded, size: 16, color: _Ai.yellow),
                           ],
                         ),
