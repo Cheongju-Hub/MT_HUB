@@ -77,6 +77,7 @@ class _Parsed {
 class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMixin {
   static const _maxLen = 300;
   final _ctrl = TextEditingController();
+  int _exampleIdx = 0; // "예시 문장으로 해보기"를 누를 때마다 다음 예시
 
   @override
   bool get wantKeepAlive => true;
@@ -391,17 +392,31 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
                       ),
                     ),
                     // 처음 쓰는 사람이 긴 글을 다 치지 않고도 바로 해 보게 — 예시 문장을 그대로 채운다 (고쳐 쓸 수 있다)
+                    // 누를 때마다 다른 종류(펜션 → 회식 → 파티룸)의 예시가 채워진다 — 화면 모양은 그대로
                     if (empty)
                       Positioned(
                         left: 14,
                         bottom: 6,
                         child: TextButton.icon(
                           onPressed: () => setState(() {
-                            _ctrl.text = _exampleHint().replaceFirst('예) ', '');
+                            final examples = _exampleSentences();
+                            _ctrl.text = examples[_exampleIdx % examples.length];
+                            _exampleIdx++;
                             _ctrl.selection = TextSelection.collapsed(offset: _ctrl.text.length);
                           }),
                           icon: const Icon(Icons.auto_awesome, size: 14, color: _Ai.yellow),
                           label: const Text('예시 문장으로 해보기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _Ai.yellow)),
+                        ),
+                      )
+                    // 결과를 보고 돌아와 다른 문장으로 다시 해 볼 때 — 폰 자판으로 긴 글을 한 글자씩 지우지 않게 (예시 버튼과 같은 자리)
+                    else
+                      Positioned(
+                        left: 14,
+                        bottom: 6,
+                        child: TextButton.icon(
+                          onPressed: () => setState(_ctrl.clear),
+                          icon: const Icon(Icons.refresh_rounded, size: 15, color: _Ai.sub),
+                          label: const Text('지우고 다시 쓰기', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _Ai.sub)),
                         ),
                       ),
                     Positioned(
@@ -442,6 +457,21 @@ String _exampleHint() {
   final range = d.month == n.month ? '${d.month}월 ${d.day}일~${n.day}일' : '${d.month}월 ${d.day}일~${n.month}월 ${n.day}일';
   return '예) $range 1박, 청주 근처로 찾고 있어요. 인원은 20명 정도이고 1인당 3~5만원 선이면 좋겠어요. '
       '바비큐장이랑 노래방이 있으면 더 좋고, 주차 공간도 넉넉했으면 해요!';
+}
+
+/// "예시 문장으로 해보기"가 차례로 채우는 문장 — 첫 번째는 입력칸 안내 글과 같은 펜션 예시,
+/// 다음부터는 회식·파티룸(펜션만 되는 앱으로 보이지 않게). 지역은 데모 서비스가 있는 청주
+List<String> _exampleSentences() {
+  var d = DateTime.now().add(const Duration(days: 7));
+  while (d.weekday != DateTime.friday) {
+    d = d.add(const Duration(days: 1));
+  }
+  final day = '${d.month}월 ${d.day}일';
+  return [
+    _exampleHint().replaceFirst('예) ', ''),
+    '$day 저녁에 청주에서 동아리 회식을 하려고 해요. 인원은 30명이고 1인당 4만원 정도면 좋겠어요. 단독 룸이 있고 주차가 되는 식당을 찾아요.',
+    '$day 저녁에 청주에서 종강 파티를 하려고 해요. 20명 정도이고 예산은 25만원이에요. 빔프로젝터랑 음향이 있는 파티룸이면 좋겠어요.',
+  ];
 }
 
 String _man(int won) {

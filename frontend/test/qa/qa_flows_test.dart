@@ -257,6 +257,41 @@ void main() {
     writeQaReport();
   });
 
+  // 결과를 보고 돌아와 다른 문장으로 다시 — 긴 글을 자판으로 지우지 않고 "지우고 다시 쓰기", 예시는 누를 때마다 다른 종류
+  testWidgets('흐름: AI 픽 지우고 다른 예시로 다시', (tester) async {
+    setUpQaView(tester, folder: 'flow_aipick_again');
+    await startLoggedIn(tester);
+    await tab(tester, 'AI픽');
+    String text() => tester.widget<TextField>(find.byType(TextField).first).controller!.text;
+    expect(find.text('지우고 다시 쓰기'), findsNothing); // 처음 화면은 팀원 시안 그대로
+    await tapText(tester, '예시 문장으로 해보기');
+    await settle(tester);
+    expect(text(), contains('1박'));
+    await shot(tester, '01_filled_with_clear');
+    expect(await tapText(tester, '지우고 다시 쓰기'), isTrue);
+    await settle(tester);
+    expect(text(), isEmpty);
+    await tapText(tester, '예시 문장으로 해보기');
+    await settle(tester);
+    expect(text(), contains('회식'));
+    await shot(tester, '02_second_example');
+    await tester.tap(find.text('AI 매칭 시작하기'));
+    await settle(tester, const Duration(seconds: 5));
+    await shot(tester, '03_food_result');
+    expect(find.text('청주 한우 단체연회장'), findsOneWidget);
+    await tapText(tester, '나중에 보낼게요');
+    await settle(tester);
+    await tapText(tester, '지우고 다시 쓰기');
+    await tapText(tester, '예시 문장으로 해보기');
+    await settle(tester);
+    expect(text(), contains('종강 파티'));
+    await tester.tap(find.text('AI 매칭 시작하기'));
+    await settle(tester, const Duration(seconds: 5));
+    await shot(tester, '04_party_result');
+    expect(find.text('충대 앞 루프탑 파티룸'), findsOneWidget);
+    writeQaReport();
+  });
+
   testWidgets('흐름: AI 픽 입력 → 결과 → 사장님 알림', (tester) async {
     setUpQaView(tester, folder: 'flow_aipick');
     await startLoggedIn(tester);
@@ -329,6 +364,8 @@ void main() {
       expect(findTextLoose('예산의 9%예요 · 금액의 0 개수를 다시 확인해 주세요'), findsOneWidget);
       expect(findTextLoose('가장 싼 제안이 돼요'), findsNothing);
       // 빠른 금액 칩: 예산 칩만 있으면 최저보다 비싼 금액만 고를 수 있다 → 최저 기준 칩 (120만 × 0.95 = 114만)
+      await tester.ensureVisible(find.text('최저보다 5% 낮게')); // 작은 폰·큰 글씨에서는 칩 줄이 시트 안에서 스크롤해야 보인다
+      await settle(tester);
       await tester.tap(find.text('최저보다 5% 낮게'));
       await settle(tester);
       expect(tester.widget<TextField>(price).controller!.text, '1140000');
