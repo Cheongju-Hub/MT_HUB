@@ -59,6 +59,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   String _svcSort = '추천순';
   int _minPeople = 0; // 단체 인원 조건 — 옵션 최대 수용 인원 기준
   static const _peopleSteps = [0, 20, 40, 60];
+  String _region = '지역 무관'; // 지역 조건 — 서비스 주소로 판단 (Q303)
   bool _loadingServices = false;
   bool _servicesFailed = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
@@ -233,6 +234,32 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     return most >= _minPeople;
   }
 
+  // 탐색 지역 버튼 — 요청서 지역 칸과 같은 묶음. 주소(시·도/시·군)로 판단한다
+  static const _regionWords = {
+    '청주·충북': ['충북', '충청북도', '청주', '충주', '제천', '보은', '괴산', '옥천', '영동', '진천', '음성', '증평', '단양'],
+    '충남·대전': ['충남', '충청남도', '대전', '세종', '공주', '천안', '아산', '보령', '태안', '논산', '부여', '당진', '서산'],
+    '경기': ['경기', '서울', '인천', '가평', '양평', '용인', '수원', '파주', '포천', '이천'],
+    '강원': ['강원', '강릉', '속초', '춘천', '평창', '양양', '원주', '홍천', '삼척', '동해'],
+  };
+
+  static String? _regionOf(ServiceItem s) {
+    final where = s.location.trim().isEmpty ? s.title : s.location;
+    for (final e in _regionWords.entries) {
+      if (e.value.any(where.contains)) return e.key;
+    }
+    return null;
+  }
+
+  bool _fitsRegion(ServiceItem s) => _region == '지역 무관' || _regionOf(s) == _region;
+
+  /// 실제로 서비스가 있는 지역만 버튼으로 — 눌렀는데 0건인 버튼은 전시장에서 실망만 준다
+  List<String> get _regionChoices {
+    final have = kServices.map(_regionOf).toSet();
+    final list = _regionWords.keys.where(have.contains).toList();
+    if (_region != '지역 무관' && !list.contains(_region)) list.add(_region);
+    return list.length < 2 ? const [] : ['지역 무관', ...list];
+  }
+
   static double _rating(ServiceItem s) => double.tryParse(s.score) ?? 0;
   static int _reviews(ServiceItem s) => int.tryParse(s.reviewCount) ?? 0;
   static int _price(ServiceItem s) {
@@ -241,7 +268,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   }
 
   List<ServiceItem> get _svcResults {
-    final list = kServices.where((s) => (_svcCat == '전체' || s.category == _svcCat) && _svcMatches(s) && _fitsPeople(s)).toList();
+    final list = kServices.where((s) => (_svcCat == '전체' || s.category == _svcCat) && _svcMatches(s) && _fitsPeople(s) && _fitsRegion(s)).toList();
     switch (_svcSort) {
       case '평점순':
         list.sort((a, b) => _rating(b).compareTo(_rating(a)));
@@ -444,9 +471,20 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       ],
       const SizedBox(height: 14),
       _CategoryChips(selected: _svcCat, onSelect: (c) => setState(() => _svcCat = c)),
-      _PeopleChips(steps: _peopleSteps, selected: _minPeople, onSelect: (n) => setState(() => _minPeople = n)),
+      if (_regionChoices.isNotEmpty)
+        _PillRow(icon: Icons.place_rounded, labels: _regionChoices, selected: _region, onSelect: (r) => setState(() => _region = r)),
+      _PillRow(
+        icon: Icons.groups_rounded,
+        labels: [for (final n in _peopleSteps) n == 0 ? '인원 무관' : '$n명 이상'],
+        selected: _minPeople == 0 ? '인원 무관' : '$_minPeople명 이상',
+        onSelect: (l) => setState(() => _minPeople = int.tryParse(l.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0),
+      ),
       _ResultBar(
-        label: searching ? '‘$_svcQuery’ 결과' : (_svcCat == '전체' ? '전체 서비스' : _svcCat),
+        label: searching
+            ? '‘$_svcQuery’ 결과'
+            : (_region == '지역 무관' && _svcCat == '전체')
+                ? '전체 서비스'
+                : [if (_region != '지역 무관') _region, if (_svcCat != '전체') _svcCat].join(' '),
         count: results.length,
         sort: _svcSort,
         sorts: _svcSorts,
@@ -469,7 +507,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       else
         for (var i = 0; i < results.length; i++)
           TweenAnimationBuilder<double>(
-            key: ValueKey('${results[i].id}-$_svcSort-$_svcCat-$_svcQuery'),
+            key: ValueKey('${results[i].id}-$_svcSort-$_svcCat-$_region-$_svcQuery'),
             tween: Tween(begin: 0, end: 1),
             duration: Duration(milliseconds: 260 + math.min(i, 6) * 50),
             curve: Curves.easeOutCubic,
@@ -1561,12 +1599,13 @@ class _HostMatchBanner extends StatelessWidget {
   }
 }
 
-/// 단체 인원 조건 — 이 인원을 받을 수 있는 곳만 본다
-class _PeopleChips extends StatelessWidget {
-  final List<int> steps;
-  final int selected;
-  final ValueChanged<int> onSelect;
-  const _PeopleChips({required this.steps, required this.selected, required this.onSelect});
+/// 조건 버튼 한 줄 — 지역(어디서), 인원(몇 명 받는 곳)
+class _PillRow extends StatelessWidget {
+  final IconData icon;
+  final List<String> labels;
+  final String selected;
+  final ValueChanged<String> onSelect;
+  const _PillRow({required this.icon, required this.labels, required this.selected, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
@@ -1574,14 +1613,14 @@ class _PeopleChips extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Row(
         children: [
-          const Icon(Icons.groups_rounded, size: 16, color: AppColors.mid),
+          Icon(icon, size: 16, color: AppColors.mid),
           const SizedBox(width: 6),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final n in steps)
+                  for (final n in labels)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: GestureDetector(
@@ -1594,7 +1633,7 @@ class _PeopleChips extends StatelessWidget {
                             border: Border.all(color: selected == n ? AppColors.dark : AppColors.border),
                           ),
                           child: Text(
-                            n == 0 ? '인원 무관' : '$n명 이상',
+                            n,
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected == n ? Colors.white : AppColors.mid),
                           ),
                         ),
