@@ -4,7 +4,7 @@ import 'package:space_hub/services/api_service.dart';
 
 void main() {
   test('자동 테스트 글은 숨김 대상', () {
-    for (final t in ['e2e 요청 1794353342568', 'e2e 거절 요청', 'e2e 알림 문구', 'E2E 요청 1 수정', ' e2e 요청 <script>alert(1)</script>']) {
+    for (final t in ['e2e 요청 1794353342568', 'e2e 거절 요청', 'e2e 알림 문구', 'e2e 펜션','E2E 요청 1 수정', ' e2e 요청 <script>alert(1)</script>']) {
       expect(ApiService.isE2eTestTitle(t), isTrue, reason: t);
     }
   });

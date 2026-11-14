@@ -1125,7 +1125,11 @@ class ApiService {
   static Future<List<ServiceItem>> fetchServices() async {
     if (isMockMode) return List<ServiceItem>.unmodifiable(_mockServices);
     // 실패하면 예외를 던진다 — 호출하는 쪽이 "서비스가 없음"과 "못 불러옴"을 구분한다
-    final list = await _request('GET', '/services') as List<dynamic>;
+    var list = await _request('GET', '/services') as List<dynamic>;
+    // 전시 빌드만: 운영에 남은 자동 테스트 서비스("e2e 펜션" 4건, 11/15)를 탐색·검색에서 숨긴다 — fetchPosts와 같은 규칙
+    if (const bool.fromEnvironment('DEMO_ACCOUNTS')) {
+      list = list.where((s) => !isE2eTestTitle((s as Map<String, dynamic>)['title'] as String? ?? '')).toList();
+    }
     return await Future.wait(list.map((s) => _toServiceItem(s as Map<String, dynamic>)));
   }
 
