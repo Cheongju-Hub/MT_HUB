@@ -280,6 +280,10 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               if (_budget > 0) ...[
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: [
+                  // 다른 제안이 예산보다 한참 낮으면 예산 칩(-10%까지)은 다 최저보다 비싸다
+                  // (운영 시연: 예산 120만·최저 80만 → 칩 120/114/108만 모두 지는 금액) → 최저 기준 칩을 앞에
+                  if (_otherPrices case final others when others.isNotEmpty)
+                    _chip('최저보다 5% 낮게', () => _setPrice((others.reduce((a, b) => a < b ? a : b) * 0.95).round())),
                   _chip('예산 그대로', () => _setPrice(_budget)),
                   _chip('예산 -5%', () => _setPrice((_budget * 0.95).round())),
                   _chip('예산 -10%', () => _setPrice((_budget * 0.9).round())),

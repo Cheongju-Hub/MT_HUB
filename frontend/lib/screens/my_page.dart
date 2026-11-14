@@ -418,6 +418,22 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   String get _userName  => UserSession.instance.name;
   String get _userEmail => UserSession.instance.email;
 
+  /// 전시 시연 계정 — 관람객이 비밀번호·이름을 바꾸면 다음 관람객의 "시연 계정" 버튼 로그인이 막히거나
+  /// 시연 장면 이름이 달라진다 → 계정 정보 수정만 막는다 (요청·견적·예약 같은 체험은 그대로)
+  bool get _isDemoAccount => _userEmail.startsWith('demo-') && _userEmail.endsWith('@spacehub.test');
+
+  /// 시연 계정이면 안내만 하고 false
+  bool _allowAccountEdit() {
+    if (!_isDemoAccount) return true;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(keepWords('시연 계정은 이름·비밀번호를 바꿀 수 없어요. 다음 관람객도 같은 계정을 써요')),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.mid,
+      duration: Duration(seconds: 2),
+    ));
+    return false;
+  }
+
   // ✅ kMyQuotes 전역 참조 — QuotePage 등록 시 실시간 반영
   List<Map<String, String>> get _quotes => kMyQuotes;
   final List<Map<String, dynamic>> _reviews = [];
@@ -701,7 +717,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           Text(_userEmail, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
                           GestureDetector(
-                            onTap: () => _showProfileEdit(context), // ✅ 실제 수정 다이얼로그
+                            onTap: () { if (_allowAccountEdit()) _showProfileEdit(context); }, // ✅ 실제 수정 다이얼로그
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
@@ -831,8 +847,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             icon: Icons.manage_accounts_outlined,
             iconColor: AppColors.mid,
             children: [
-              _buildMenuItem(icon: Icons.person_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '회원정보 수정', onTap: () => setState(() => _subPage = 'editProfile')),
-              _buildMenuItem(icon: Icons.lock_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '비밀번호 변경', onTap: () => setState(() => _subPage = 'changePw')),
+              _buildMenuItem(icon: Icons.person_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '회원정보 수정', onTap: () { if (_allowAccountEdit()) setState(() => _subPage = 'editProfile'); }),
+              _buildMenuItem(icon: Icons.lock_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '비밀번호 변경', onTap: () { if (_allowAccountEdit()) setState(() => _subPage = 'changePw'); }),
               _buildMenuItem(icon: Icons.notifications_outlined, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '알림 설정', onTap: () => setState(() => _subPage = 'alarmSettings')),
             ],
           ),

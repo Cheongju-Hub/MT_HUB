@@ -328,6 +328,11 @@ void main() {
       await shot(tester, '06b_quote_typo');
       expect(findTextLoose('예산의 9%예요 · 금액의 0 개수를 다시 확인해 주세요'), findsOneWidget);
       expect(findTextLoose('가장 싼 제안이 돼요'), findsNothing);
+      // 빠른 금액 칩: 예산 칩만 있으면 최저보다 비싼 금액만 고를 수 있다 → 최저 기준 칩 (120만 × 0.95 = 114만)
+      await tester.tap(find.text('최저보다 5% 낮게'));
+      await settle(tester);
+      expect(tester.widget<TextField>(price).controller!.text, '1140000');
+      expect(findTextLoose('가장 싼 제안이 돼요'), findsOneWidget);
       await back(tester);
     }
     writeQaReport();
