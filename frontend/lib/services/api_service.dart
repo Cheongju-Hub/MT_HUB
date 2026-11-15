@@ -1631,31 +1631,25 @@ class ApiService {
   /// 로그인 직후 찜 상태 복원용 — wishedServiceIds에 채워 넣는다
   static Future<Set<String>> fetchMyWishServiceIds() async {
     if (isMockMode) return Set<String>.from(_mockWishedServices);
-    try {
-      final list = await _request('GET', '/wishes/me') as List<dynamic>;
-      return list
-          .map((w) => w as Map<String, dynamic>)
-          .where((w) => w['serviceId'] != null)
-          .map((w) => '${w['serviceId']}')
-          .toSet();
-    } catch (_) {
-      return {};
-    }
+    // 실패하면 예외 — 빈 찜으로 돌려주면 홈이 하트를 모두 지웠다 (홈은 실패하면 지금 찜을 그대로 둔다)
+    final list = await _request('GET', '/wishes/me') as List<dynamic>;
+    return list
+        .map((w) => w as Map<String, dynamic>)
+        .where((w) => w['serviceId'] != null)
+        .map((w) => '${w['serviceId']}')
+        .toSet();
   }
 
   /// 로그인 직후 찜 상태 복원용 — wishedPostIds에 채워 넣는다
   static Future<Set<String>> fetchMyWishPostIds() async {
     if (isMockMode) return Set<String>.from(_mockWishedPosts);
-    try {
-      final list = await _request('GET', '/wishes/me') as List<dynamic>;
-      return list
-          .map((w) => w as Map<String, dynamic>)
-          .where((w) => w['postId'] != null)
-          .map((w) => '${w['postId']}')
-          .toSet();
-    } catch (_) {
-      return {};
-    }
+    // 실패하면 예외 — 빈 찜으로 돌려주면 홈이 하트를 모두 지웠다 (홈은 실패하면 지금 찜을 그대로 둔다)
+    final list = await _request('GET', '/wishes/me') as List<dynamic>;
+    return list
+        .map((w) => w as Map<String, dynamic>)
+        .where((w) => w['postId'] != null)
+        .map((w) => '${w['postId']}')
+        .toSet();
   }
 
   // ── 채팅 ──────────────────────────────────────

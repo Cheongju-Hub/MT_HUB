@@ -30,13 +30,18 @@ class NumberInputFormatter extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    var digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final end = newValue.selection.end.clamp(0, newValue.text.length);
+    // 콤마 바로 뒤에서 지우기 — 콤마만 빠지고 숫자는 그대로라 다시 같은 글이 돼, 아무리 눌러도 안 지워졌다 → 그 앞 숫자를 지운다
+    final before = newValue.text.substring(0, end).replaceAll(RegExp(r'[^0-9]'), '').length;
+    if (grouping && newValue.text.length < oldValue.text.length && before > 0 && digits == oldValue.text.replaceAll(RegExp(r'[^0-9]'), '')) {
+      digits = digits.substring(0, before - 1) + digits.substring(before);
+    }
     if (digits.length > maxDigits) return oldValue;
     // 앞자리 0 제거 (0012 → 12), 0 하나는 그대로
     final trimmed = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
     final text = grouping && trimmed.isNotEmpty ? formatWon(int.parse(trimmed)) : trimmed;
     // 커서는 뒤에서 몇 번째 숫자였는지를 지킨다 (콤마가 늘거나 줄어도 입력 위치가 튀지 않게)
-    final end = newValue.selection.end.clamp(0, newValue.text.length);
     final digitsAfter = newValue.text.substring(end).replaceAll(RegExp(r'[^0-9]'), '').length;
     var offset = text.length;
     for (var seen = 0; offset > 0 && seen < digitsAfter; offset--) {
@@ -69,9 +74,10 @@ class PendingSave {
 /// 아무 표시가 없어 같은 버튼을 다시 누르거나 앱이 멈춘 줄 알았다
 Future<T> runWithProgress<T>(BuildContext context, Future<T> Function() task, {String label = '처리하고 있어요'}) async {
   final nav = Navigator.of(context, rootNavigator: true);
-  showDialog<void>(
+  // 닫을 때는 이 진행 창만 — 기다리는 사이 알림 배너를 눌러 다른 화면이 위에 열리거나 세션 만료로 로그인 화면이 되면
+  // pop()은 그 화면을 닫아 버리고 진행 창은 영영 남았다
+  final route = DialogRoute<void>(
     context: context,
-    useRootNavigator: true,
     barrierDismissible: false,
     builder: (_) => PopScope(
       canPop: false,
@@ -94,10 +100,11 @@ Future<T> runWithProgress<T>(BuildContext context, Future<T> Function() task, {S
       ),
     ),
   );
+  nav.push(route);
   try {
     return await task();
   } finally {
-    nav.pop();
+    if (route.isActive) nav.removeRoute(route);
   }
 }
 

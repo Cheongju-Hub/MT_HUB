@@ -27,6 +27,16 @@ void main() {
     expect(v.selection.baseOffset, 4);
   });
 
+  test('금액 입력: 콤마 바로 뒤에서 지우면 그 앞 숫자가 지워진다', () {
+    // "1,|430,000"에서 지우기 → 콤마만 빠져 다시 같은 글로 돌아오면 아무리 눌러도 안 지워졌다
+    final v = NumberInputFormatter.won.formatEditUpdate(
+      const TextEditingValue(text: '1,430,000', selection: TextSelection.collapsed(offset: 2)),
+      const TextEditingValue(text: '1430,000', selection: TextSelection.collapsed(offset: 1)),
+    );
+    expect(v.text, '430,000');
+    expect(v.selection.baseOffset, 0);
+  });
+
   test('인원 입력: 숫자 4자리까지', () {
     expect(_type(NumberInputFormatter.people, '', '20명').text, '20');
     expect(_type(NumberInputFormatter.people, '1000', '10000').text, '1000');

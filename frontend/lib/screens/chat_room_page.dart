@@ -26,6 +26,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   final _socket = ChatSocketService(); // ✅ 실시간 수신 — 연결 실패해도 REST 폴백으로 계속 동작
   List<Map<String, dynamic>> _messages = [];
   final List<Map<String, dynamic>> _sending = []; // 보내는 중인 내 말풍선 (서버가 받기 전)
+  final Map<Map<String, dynamic>, int> _sendBaseline = {}; // 보낼 때 화면에 있던 같은 글의 내 메시지 수
   bool _hasText = false; // ✅ 전송 버튼 활성/비활성 상태
   late final AppLifecycleListener _lifecycle;
   bool _isLoading = true;
@@ -88,8 +89,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       if (!mounted) return;
       setState(() {
         // 아직 보내는 중인 내 말풍선은 남긴다 — 앱 복귀·재연결로 다시 받을 때 사라져, 다시 보내 중복이 되곤 했다
-        final tail = fetched.reversed.take(5).toList();
-        final pending = _sending.where((m) => !tail.any((f) => f['isMe'] == true && f['text'] == m['text']));
+        // 서버에 이미 들어간 것만 뺀다: 보낼 때보다 같은 글의 내 메시지가 늘었으면 들어간 것 ("네"를 또 보낼 때 앞의 "네"로 착각하지 않게)
+        int mine(String text) => fetched.where((f) => f['isMe'] == true && f['text'] == text).length;
+        final pending = _sending.where((m) => mine(m['text'] as String) <= (_sendBaseline[m] ?? 0));
         _messages = [...fetched, ...pending];
         _isLoading = false;
       });
@@ -247,6 +249,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final sent = <String, dynamic>{'isMe': true, 'text': text, 'time': _nowTimeStr()};
+    _sendBaseline[sent] = _messages.where((m) => m['isMe'] == true && m['text'] == text && !_sending.contains(m)).length;
     _sending.add(sent);
     setState(() {
       _messages.add(sent);
@@ -262,8 +265,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       );
     }
     // 전송은 REST로 한다 — 성공·실패를 확실히 알 수 있고, 서버가 상대에게 실시간으로 전달한다
-    ApiService.sendMessage(widget.room.id, text).then<void>((_) { _sending.remove(sent); }).catchError((e) {
+    ApiService.sendMessage(widget.room.id, text).then<void>((_) { _sending.remove(sent); _sendBaseline.remove(sent); }).catchError((e) {
       _sending.remove(sent);
+      _sendBaseline.remove(sent);
       // 목록 미리보기도 보내기 전으로 — 전에는 못 보낸 글이 "방금"으로 남았다
       final i = kChatRooms.indexWhere((r) => r.id == widget.room.id);
       if (before != null && i >= 0 && kChatRooms[i].lastMessage == text) kChatRooms[i] = before;
