@@ -236,21 +236,23 @@
 - ✅ P1 ⑤ 채팅 메시지마다 MESSAGE_RECEIVED 알림이 안 읽음으로 쌓이고, 방을 열어도 안 읽음 그대로
 - ✅ P1 ② 실서버에서 첫 서비스 등록 직후 견적 버튼·사장님 홈이 안 나옴(kServices가 홈·탐색에서만 갱신, Mock은 됨)
 - ✅ P2 ①② 취소·리뷰·예약 확정/거절 뒤 홈 "진행 중"·"확정 대기 N건"이 30초 동안 옛 상태(postsRevision 안 올림)
-- P2 ①②⑤ 서버 이유를 버리는 곳: 리뷰 등록(409 이미 작성 → 계속 "실패"), 서비스 생성/수정/삭제·옵션 삭제(오프라인인데 "예약이 있는 서비스는…"), 예약 확정, 찜(실패해도 하트 그대로)
+- ✅ P2 ①②⑤ 서버 이유를 버리는 곳: 리뷰 등록(409 이미 작성 → 계속 "실패"), 서비스 생성/수정/삭제·옵션 삭제(오프라인인데 "예약이 있는 서비스는…"), 예약 확정, 찜(실패해도 하트 그대로)
 - ✅ P2 전체 서버 검증 오류가 "headcount: 인원수는…"처럼 영어 필드명째 보임 → errorMessage에서 앞 "필드: " 제거
-- P2 ①② 저장 중 시트·대화상자를 닫으면 결과가 버려짐(견적 시트·서비스/옵션 폼·취소/거절 대화상자·예약 시트·리뷰 시트) + 닫힌 시트에 setState
+- ✅ P2 ①② 저장 중 시트·대화상자를 닫으면 결과가 버려짐(견적 시트·서비스/옵션 폼·취소/거절 대화상자·예약 시트·리뷰 시트) + 닫힌 시트에 setState
 - ✅ P2 ④ AI 픽 "0곳의 사장님에게 알림을 보냈어요!" 가짜 성공(서버 sentCount 0)
 - ✅ P2 ⑤ 가입 실패를 모두 "이미 가입된 이메일인지 확인"으로 보여 줌(오프라인·5xx·가입 후 자동 로그인 실패 포함)
-- P2 ① 지난 날짜 임시저장 복원 → 서버 400 + 날짜 고르기 assert / 시작일 지난 모집 중 요청은 제목만 고쳐도 저장 안 됨
-- P2 ② 요청 보드 불러오기 실패가 "요청이 없어요"로 보임(재시도 없음)
-- P2 ①② 견적 보내기 연타 시 시트 2개, 거절 연타, 수락 뒤 진행 표시 없음·새로고침 실패 삼킴
-- P3 ①② 글마다 견적 조회 하나가 실패하면 "제안 0개"(_toPostData가 bids=[])
-- P3 ③ 서비스 제목 200·지역 100·옵션명 100자 제한이 입력칸에 없음 → 500 / ✅ 금액·인원 숫자만·자릿수 제한(NumberInputFormatter)
-- P3 ⑤ 채팅 전송 실패해도 목록 미리보기에 보낸 글이 남음, 재조회가 보내는 중 말풍선을 지움, NotificationService start/stop 경쟁(타이머 2개), 로그아웃 뒤 배너 탭 setState
-- P3 ⑤ 홈 Future.wait 하나(찜 목록 등) 실패에 홈 전체가 비어 보임
-- P3 ① 웹 Safari에서 await 뒤 window.open → 토스 팝업 차단 가능(브라우저 확인 못 함)
-- P3 ③ 사진 원본 해상도로 디코드(cacheWidth 없음), 사진 고르기 예외 미처리
+- ✅ P2 ① 지난 날짜 임시저장 복원 → 서버 400 + 날짜 고르기 assert / 시작일 지난 모집 중 요청은 제목만 고쳐도 저장 안 됨
+- ✅ P2 ② 요청 보드 불러오기 실패가 "요청이 없어요"로 보임(재시도 없음)
+- ✅ P2 ①② 견적 보내기 연타 시 시트 2개, 거절 연타, 수락 뒤 진행 표시 없음·새로고침 실패 삼킴
+- ✅ P3 ①② 글마다 견적 조회 하나가 실패하면 "제안 0개"(_toPostData가 bids=[])
+- ✅ P3 ③ 서비스 제목 200·지역 100·옵션명 100자 제한이 입력칸에 없음 → 500 / ✅ 금액·인원 숫자만·자릿수 제한(NumberInputFormatter)
+- ✅ P3 ⑤ 채팅 전송 실패해도 목록 미리보기에 보낸 글이 남음, 재조회가 보내는 중 말풍선을 지움, NotificationService start/stop 경쟁(타이머 2개), 로그아웃 뒤 배너 탭 setState
+- ✅ P3 ⑤ 홈 Future.wait 하나(찜 목록 등) 실패에 홈 전체가 비어 보임
+- (보류) P3 ① 웹 Safari에서 await 뒤 window.open → 토스 팝업 차단 가능(브라우저 확인 못 함) — 판단: 전시는 Chrome(지금 동작), 미리 빈 창을 열면 Mock 결제사일 때 빈 창이 번쩍이고 여기서 확인할 수 없어 손대지 않음
+- ✅ P3 ③ 사진 원본 해상도로 디코드(cacheWidth 없음), 사진 고르기 예외 미처리
 - 백엔드 필요: 목록 N+1(요청마다 /quotes, 서비스마다 /reviews, 채팅방마다 post+quotes+messages = 20방이면 GET 61개) → 목록 응답에 견적 수·최저가·평점·마지막 메시지 / AI 픽 알림 반복 제한(서버에 중복 방지 없음) / 채팅 안 읽음 수 서버 저장
 - 팀 결정: 없음(새로 생긴 것)
 
 **Q338 (11/16 02:40, P1 + P2 일부)**: ① 계정 데이터: `ApiService.resetAccountData()` — 로그아웃·세션 만료 때 kPosts·kServices·kNotifs·kChatRooms·kMyQuotes·mutedNotiTypes·nudgedServices·payTarget·openChatRoomId·거절 기록 비움(`test/account_reset_test.dart`) ② 알림 읽음 한 곳으로: `NotifItem.asRead()`, `ApiService.markNotifsRead(test)`(kNotifs 바꾸고 안 읽은 것만 PATCH, `notifsRevision` 신호), 알림 화면 탭·모두 읽음·배너 탭이 이걸 씀, 홈이 `notifsRevision`을 들어 종 배지 다시 셈, 채팅방을 열면 그 방 메시지 알림 읽음(다음 프레임), 열어 둔 방에 온 메시지 알림은 바로 읽음(`test/notif_read_test.dart`) ③ 사장님: 내 서비스 목록을 받을 때 공개 목록(kServices) 속 내 서비스 바꿔 끼우고 바뀌면 postsRevision(실서버 첫 서비스 등록 직후 견적 버튼·사장님 홈), 서비스 삭제 뒤도 ④ 갱신: 취소/거절 대화상자 성공·예약 확정·리뷰 등록 뒤 postsRevision, 취소 대화상자는 보내는 중 닫기 막음(PopScope), 서비스/옵션 저장 중 시트를 닫아도 목록 다시 받음 ⑤ 서버 이유: createService·updateService·deleteService·deleteServiceOption·confirmReservation·createReview가 false/null 대신 ApiException → 화면이 서버 문구(리뷰 409 "이미 리뷰"면 등록된 것으로 닫음), `ApiService.serverMessage`가 "headcount: …"의 영어 필드명을 뗌(`test/server_message_test.dart`) ⑥ 입력: `NumberInputFormatter`(widgets/common.dart) — 견적·옵션 금액 9자리+콤마, 인원 4자리, 요청 수정 예산 만원 5자리, 읽기는 `digitsOf`(`test/number_input_test.dart`, qa 기대값 '1,140,000'·'700,000') ⑦ AI 픽 보낸 수 0이면 "지금은 알림을 받는 사장님이 없었어요" ⑧ 가입 실패: 이메일 중복이면 서버 문구+이메일 칸, 네트워크면 그 자리에서 "다시 시도", 가입은 됐는데 자동 로그인만 실패면 로그인 화면으로(`qa_real_flow_test` 새 케이스). 테스트 도구(backend_e2e·cleanup_e2e_api)도 새 예외 동작에 맞춤. 검증: analyze(info 4)·실서버 경로 45+1·관련 Mock QA 52 통과. **다음**: 목록 P2 남은 것(저장 중 시트 닫힘 — 견적·예약·리뷰 시트, 지난 날짜 임시저장/수정, 요청 보드 오류 상태, 견적 버튼 연타·거절 연타·수락 진행 표시, 찜 실패 되돌림)
+
+**Q339 (11/16 03:00, P2 나머지 + P3)**: ① 저장 중 닫힘: `PendingSave`(widgets/common.dart) — 견적 시트가 끌려 닫혀도 연 쪽이 보내던 저장을 끝까지 기다려 결과를 받음, 견적·예약 시트는 보내는 중 PopScope, 예약 시트 실패 시 닫힌 시트에 setState 안 함 ② 연타·진행 표시: `runWithProgress`(common) — 제안 수락(+목록 새로고침, 실패해도 postsRevision)·거절에 진행 창, 거절은 같은 제안 두 번 안 보냄, "이 요청에 견적 보내기"는 확인 중 두 번 눌러도 시트 하나 ③ 찜: `ApiService.toggleWish(id, post:)` 하나로 — 실패하면 하트 되돌리고 `showWishFailed` 안내(홈·탐색·서비스 상세·요청 상세·마이 찜 목록, `test/wish_toggle_test.dart`) ④ 지난 날짜: 요청서 임시저장 복원 때 지난 날짜 버림·날짜 고르기 초기값 보정·제출 때 지난 날짜면 다시 고르게, 요청 수정은 시작일이 지났으면 "일정을 다시 골라 주세요" ⑤ 요청 보드: 목록이 비었고 불러오기 실패면 `ErrorView`+다시 시도(전엔 "요청이 없어요") ⑥ 견적 조회 하나 실패 → 앞서 받은 같은 글의 견적 유지(`_toPostData`, `test/quotes_fallback_test.dart`) ⑦ 글자 수: 서비스 제목 200·지역 100·옵션명 100·요청 수정 지역 100 ⑧ 채팅: 전송 실패면 목록 미리보기 되돌림, 재조회 때 보내는 중 말풍선 유지(`_sending`) ⑨ 알림 폴링: stop 뒤 끝난 start가 타이머를 만들지 않음(`_generation`), 배너 탭은 화면이 사라졌으면 무시 + 홈 배지도 줄임 ⑩ 홈: 찜 목록·알림 조회 실패가 홈 전체를 비우지 않음(이전 값 유지) ⑪ 사진: `AppImage`가 그려지는 칸 크기(×기기 배율×2)로 줄여 디코드, 갤러리 열기 중복·권한 거절 안내. 검증: analyze(info 4)·실서버 경로+새 단위 테스트·관련 Mock QA 통과. **다음**: 04:30 CI 전체(analyze·Mock+e2e_title_filter·실서버 경로·xl) → 두 번째 기둥별 훑기(코드: 사장님 받은 예약·내 서비스·AI 픽 결과·마이 예약 내역의 상태/갱신)

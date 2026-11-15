@@ -797,13 +797,16 @@ class ApiService {
     final postId = m['postId'];
     final category = m['category'] as String? ?? 'ETC';
     List<dynamic> quotes = [];
+    // 견적 조회가 실패하면(여러 글을 한꺼번에 받다 하나만 시간 초과 등) 견적 0개로 보이면 안 된다 — 손님에겐 "제안 0개",
+    // 이미 견적을 보낸 사장님에겐 다시 "견적 보내기"(서버는 중복으로 거절)가 떴다 → 앞서 받아 둔 같은 글의 견적을 그대로 쓴다
+    PostData? previous;
     try {
       quotes = await _request('GET', '/quotes?postId=$postId') as List<dynamic>;
     } catch (_) {
-      // 견적 조회 실패해도 게시글 자체는 표시
+      previous = kPosts.where((p) => p.id == '$postId').firstOrNull;
     }
     const bidColors = [AppColors.primary, AppColors.green, AppColors.orange, AppColors.blue];
-    final bids = <BidItem>[];
+    final bids = <BidItem>[...?previous?.bids];
     for (var i = 0; i < quotes.length; i++) {
       final qm = quotes[i] as Map<String, dynamic>;
       if (qm['status'] == 'REJECTED') {
@@ -1566,6 +1569,27 @@ class ApiService {
   }
 
   // ── 찜 ────────────────────────────────────────
+  /// 찜 켜고 끄기 (서비스·요청 공통) — 화면은 바로 바꾸고, 서버가 실패하면 되돌린다. 성공하면 true.
+  /// 전에는 화면마다 따로 처리했고 API가 실패를 삼켜, 오프라인에서도 하트가 찬 채로 있다가 다음 새로고침에 말없이 꺼졌다
+  static Future<bool> toggleWish(String id, {bool post = false}) async {
+    final notifier = post ? wishedPostIds : wishedServiceIds;
+    final was = notifier.value.contains(id);
+    notifier.value = was ? ({...notifier.value}..remove(id)) : {...notifier.value, id};
+    try {
+      if (isMockMode) {
+        await (post ? (was ? removePostWish(id) : addPostWish(id)) : (was ? removeWish(id) : addWish(id)));
+      } else {
+        await _request(was ? 'DELETE' : 'POST', post ? '/wishes/posts/$id' : '/wishes/$id');
+      }
+      return true;
+    } catch (_) {
+      final back = {...notifier.value};
+      was ? back.add(id) : back.remove(id);
+      notifier.value = back;
+      return false;
+    }
+  }
+
   static Future<void> addWish(String serviceId) async {
     if (isMockMode) {
       _mockWishedServices.add(serviceId);

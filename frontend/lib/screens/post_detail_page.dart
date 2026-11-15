@@ -89,7 +89,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   /// 서비스를 등록한 호스트만 견적을 보낼 수 있다. 확인이 실패하면 서버 판단에 맡긴다
+  bool _openingQuote = false; // 확인하는 동안 두 번 누르면 시트가 두 개 열렸다
+
   Future<void> _openQuoteSheet() async {
+    if (_openingQuote) return;
+    _openingQuote = true;
+    try {
+      await _openQuoteSheetOnce();
+    } finally {
+      _openingQuote = false;
+    }
+  }
+
+  Future<void> _openQuoteSheetOnce() async {
     try {
       final mine = await ApiService.fetchMyServices();
       if (!mounted) return;
@@ -172,16 +184,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  void _toggleWish() {
-    final next = Set<String>.from(wishedPostIds.value);
-    if (_isWished) {
-      next.remove(widget.post.id);
-      ApiService.removePostWish(widget.post.id);
-    } else {
-      next.add(widget.post.id);
-      ApiService.addPostWish(widget.post.id);
-    }
-    wishedPostIds.value = next;
+  Future<void> _toggleWish() async {
+    if (!await ApiService.toggleWish(widget.post.id, post: true) && mounted) showWishFailed(context);
   }
 
   @override
@@ -1195,6 +1199,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   // ── 견적 거절 ────────────────────────────────
+  final _rejecting = <String>{};
+
   void _confirmRejectBid(BidItem bid) {
     showDialog(
       context: context,
@@ -1207,9 +1213,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
+              if (!_rejecting.add(bid.id)) return; // 같은 제안을 두 번 거절하면 두 번째는 서버 오류였다
               try {
-                await ApiService.rejectQuote(bid.id);
+                await runWithProgress(context, () => ApiService.rejectQuote(bid.id), label: '제안을 거절하고 있어요');
               } catch (e) {
+                _rejecting.remove(bid.id);
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                   content: Text(ApiService.errorMessage(e, fallback: '제안 거절에 실패했어요')),
@@ -1461,8 +1469,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (_accepting) return;
     _accepting = true;
     // ✅ 견적 수락 — 백엔드가 자동으로 채팅방 생성 + 게시글 마감 처리
+    // 수락 + 목록 새로고침(마감 반영)까지 진행 표시 — 실서버에서 몇 초 걸려 그동안 멈춘 것처럼 보였다
     try {
-      await ApiService.acceptQuote(bid.id);
+      await runWithProgress(context, () async {
+        await ApiService.acceptQuote(bid.id);
+        // 수락하면 서버가 글을 마감한다 — 이 화면과 목록에 바로 반영 (새로고침이 실패해도 홈 진행 카드·예약은 다시 받게 신호는 보낸다)
+        try {
+          await _refreshPosts();
+        } catch (_) {
+          postsRevision.value++;
+        }
+      }, label: '제안을 수락하고 있어요');
     } catch (e) {
       _accepting = false;
       if (!mounted) return;
@@ -1479,10 +1496,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
     if (_isWished) ApiService.removePostWish(widget.post.id);
     final next = Set<String>.from(wishedPostIds.value)..remove(widget.post.id);
     wishedPostIds.value = next;
-    // 수락하면 서버가 글을 마감한다 — 이 화면과 목록에 바로 반영
-    try {
-      await _refreshPosts();
-    } catch (_) {}
     if (!mounted) return;
     setState(() {});
     // ✅ 수락 안내 다이얼로그

@@ -99,6 +99,12 @@ class _PostEditSheetState extends State<_PostEditSheet> {
       setState(() => _error = '예산을 숫자로 입력해주세요');
       return;
     }
+    // 시작일이 지난 모집 중 요청은 제목만 고쳐도 서버가 "시작 날짜는 오늘 이후"로 막았다 — 무엇을 할지 먼저 알린다
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (_range != null && DateUtils.dateOnly(_range!.start).isBefore(today)) {
+      setState(() => _error = '시작일이 지났어요. 일정을 다시 골라 주세요');
+      return;
+    }
     setState(() { _saving = true; _error = null; });
     try {
       await ApiService.updatePost(widget.post.id, PostEditData(
@@ -181,7 +187,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                 _label('제목'),
                 TextField(controller: _title, textInputAction: TextInputAction.next, maxLength: 200, decoration: _deco('요청 제목').copyWith(counterText: '')),
                 _label('지역'),
-                TextField(controller: _region, textInputAction: TextInputAction.next, decoration: _deco('예: 충북 청주')),
+                TextField(controller: _region, textInputAction: TextInputAction.next, maxLength: 100, decoration: _deco('예: 충북 청주').copyWith(counterText: '')),
                 _label('일정'),
                 GestureDetector(
                   onTap: _pickDates,

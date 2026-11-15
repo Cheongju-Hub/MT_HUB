@@ -1400,10 +1400,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               ),
                               // ✅ 찜 해제 버튼
                               GestureDetector(
-                                onTap: () {
-                                  final next = Set<String>.from(wishedServiceIds.value)..remove(s.id);
-                                  wishedServiceIds.value = next;
-                                  ApiService.removeWish(s.id);
+                                onTap: () async {
+                                  if (!await ApiService.toggleWish(s.id) && context.mounted) showWishFailed(context);
                                 },
                                 child: const Padding(
                                   padding: EdgeInsets.only(right: 12),

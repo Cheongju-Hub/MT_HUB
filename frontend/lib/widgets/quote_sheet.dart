@@ -11,13 +11,14 @@ import 'common.dart';
 /// [postId]를 주면(수정일 때도) 손님 요청의 인원·예산·일정을 함께 보여 주고, 금액을 예산과 비교해 준다.
 Future<bool> showQuoteSheet(BuildContext context, {String? postId, String? quoteId, int? price, String? description}) async {
   assert(postId != null || quoteId != null);
+  final pending = PendingSave();
   final saved = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _QuoteSheet(postId: postId, quoteId: quoteId, price: price, description: description),
+    builder: (_) => _QuoteSheet(postId: postId, quoteId: quoteId, price: price, description: description, pending: pending),
   );
-  return saved ?? false;
+  return pending.result(saved);
 }
 
 class _QuoteSheet extends StatefulWidget {
@@ -25,7 +26,8 @@ class _QuoteSheet extends StatefulWidget {
   final String? quoteId;
   final int? price;
   final String? description;
-  const _QuoteSheet({this.postId, this.quoteId, this.price, this.description});
+  final PendingSave pending;
+  const _QuoteSheet({this.postId, this.quoteId, this.price, this.description, required this.pending});
 
   @override
   State<_QuoteSheet> createState() => _QuoteSheetState();
@@ -94,11 +96,11 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     }
     setState(() { _submitting = true; _error = null; });
     try {
-      if (_editing) {
-        await ApiService.updateQuote(quoteId: widget.quoteId!, price: price, description: description);
-      } else {
-        await ApiService.createQuote(postId: widget.postId!, price: price, description: description);
-      }
+      final save = _editing
+          ? ApiService.updateQuote(quoteId: widget.quoteId!, price: price, description: description)
+          : ApiService.createQuote(postId: widget.postId!, price: price, description: description);
+      widget.pending.future = save;
+      await save;
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -242,7 +244,8 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   @override
   Widget build(BuildContext context) {
     final hint = _priceHint();
-    return Padding(
+    // 보내는 중에는 뒤로가기·바깥 누르기로 닫히지 않게
+    return PopScope(canPop: !_submitting, child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
@@ -338,6 +341,6 @@ class _QuoteSheetState extends State<_QuoteSheet> {
           ],
         ),
       ),
-    );
+    ));
   }
 }

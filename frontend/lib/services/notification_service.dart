@@ -21,18 +21,23 @@ class NotificationService {
   final _seen = <String>{};
   Timer? _poll;
   bool _started = false;
+  int _generation = 0; // stop()마다 올라간다 — 로그아웃 중에 끝난 start()가 타이머를 새로 만들지 않게(다음 로그인에 폴링이 두 겹이 됐다)
 
   Future<void> start() async {
     if (_started || ApiService.isMockMode) return;
     _started = true;
+    final generation = _generation;
 
     // 지금 이미 있는 알림은 "새 알림"이 아니므로 먼저 기록만 해둔다
     try {
       _seen.addAll((await ApiService.fetchNotifications()).map((n) => n.id));
     } catch (_) {}
+    if (generation != _generation) return;
 
     _socket.subscribe(_queue, (m) => _emit(ApiService.notifFromServer(m)));
     await _socket.connect();
+    if (generation != _generation) return;
+    _poll?.cancel();
     _poll = Timer.periodic(_pollInterval, (_) => _checkNew());
   }
 
@@ -52,6 +57,7 @@ class NotificationService {
   }
 
   void stop() {
+    _generation++;
     _poll?.cancel();
     _poll = null;
     _socket.dispose();

@@ -552,8 +552,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       title: n.title,
       body: n.body,
       onTap: () {
-        ApiService.markNotifRead(n.id);
-        _openNotifTarget(n).then((moved) { if (!moved && !n.canOpen) _onTabTapped(0); }); // 이동 대상이 없으면 홈(종 아이콘)으로
+        // 배너는 5초 동안 남는다 — 그사이 로그아웃·세션 만료로 이 화면이 사라졌으면 아무것도 하지 않는다
+        if (!mounted) return;
+        ApiService.markNotifsRead((e) => e.id == n.id); // 홈 종 배지도 함께 줄어든다
+        _openNotifTarget(n).then((moved) { if (!moved && !n.canOpen && mounted) _onTabTapped(0); }); // 이동 대상이 없으면 홈(종 아이콘)으로
       },
     );
   }

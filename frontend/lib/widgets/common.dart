@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
@@ -45,6 +46,71 @@ class NumberInputFormatter extends TextInputFormatter {
   }
 }
 
+/// 시트 안에서 보내는 중인 저장. 보내는 중에 시트가 아래로 끌려 닫혀도(PopScope는 끌기를 못 막는다) 연 쪽이
+/// [PendingSave.result]로 끝까지 기다려 결과를 받는다 — 전에는 서버엔 저장됐는데 화면은 "안 보냄"으로 남았다
+class PendingSave {
+  Future<void>? future;
+
+  /// 시트가 돌려준 값이 있으면 그것, 없으면(끌어서 닫힘) 보내던 저장이 성공했는지
+  Future<bool> result(bool? popped) async {
+    if (popped != null) return popped;
+    final f = future;
+    if (f == null) return false;
+    try {
+      await f;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// 서버 결과를 기다리는 동안 화면을 막고 진행 표시를 띄운다. 확인 창을 닫은 뒤 수락·거절이 몇 초 걸리는 동안
+/// 아무 표시가 없어 같은 버튼을 다시 누르거나 앱이 멈춘 줄 알았다
+Future<T> runWithProgress<T>(BuildContext context, Future<T> Function() task, {String label = '처리하고 있어요'}) async {
+  final nav = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    useRootNavigator: true,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: Center(
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+                const SizedBox(height: 12),
+                Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  try {
+    return await task();
+  } finally {
+    nav.pop();
+  }
+}
+
+/// 찜을 서버에 저장하지 못했을 때 — 하트는 이미 되돌려졌고, 왜 안 됐는지만 알린다
+void showWishFailed(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+    content: Text('찜을 저장하지 못했어요. 네트워크를 확인하고 다시 눌러 주세요'),
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: AppColors.orange,
+    duration: Duration(seconds: 2),
+  ));
+}
+
 /// 입력칸 글에서 숫자만 읽는다 ("1,430,000" → 1430000). 숫자가 없으면 null
 int? digitsOf(String text) => int.tryParse(text.replaceAll(RegExp(r'[^0-9]'), ''));
 
@@ -63,8 +129,18 @@ class AppImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 올린 사진은 최대 1920px — 40~48px 썸네일에도 원본 크기로 풀어 사장님 서비스 화면(서비스 × 사진 10장)에서 메모리를 크게 썼다.
+    // 그려지는 칸에 맞춰 줄여 푼다. cover는 사진의 짧은 변이 칸을 채워야 해서 긴 변을 칸의 큰 쪽 2배까지(가로세로 2:1 사진까지 선명)
+    return LayoutBuilder(builder: (context, box) {
+      final side = math.max(box.maxWidth, box.maxHeight);
+      final target = side.isFinite && side > 0 ? (side * MediaQuery.devicePixelRatioOf(context) * 2).ceil() : null;
+      return _image(target == null ? appImageProvider(url) : ResizeImage(appImageProvider(url), width: target, height: target, policy: ResizeImagePolicy.fit));
+    });
+  }
+
+  Widget _image(ImageProvider provider) {
     return Image(
-      image: appImageProvider(url),
+      image: provider,
       fit: fit,
       width: double.infinity,
       height: double.infinity,

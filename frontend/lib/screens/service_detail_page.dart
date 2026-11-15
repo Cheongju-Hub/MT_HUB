@@ -268,7 +268,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) => StatefulBuilder(
-        builder: (sheetCtx, setSheetState) => Container(
+        // 예약을 만드는 중에는 뒤로가기·바깥 누르기로 닫히지 않게
+        builder: (sheetCtx, setSheetState) => PopScope(canPop: !isSubmitting, child: Container(
         padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(sheetCtx).viewInsets.bottom + 28),
         decoration: const BoxDecoration(
           color: AppColors.surface,
@@ -444,7 +445,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       headcount: headcount,
                     );
                   } catch (e) {
-                    setSheetState(() { isSubmitting = false; sheetError = ApiService.errorMessage(e, fallback: '예약에 실패했어요. 다시 시도해주세요'); });
+                    if (sheetCtx.mounted) setSheetState(() { isSubmitting = false; sheetError = ApiService.errorMessage(e, fallback: '예약에 실패했어요. 다시 시도해주세요'); });
                     return;
                   }
                   // 예약이 만들어지면 시트를 닫고 결제 화면으로
@@ -495,21 +496,14 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           ],
         ),
         ),
-        ),
+        )),
       ),
     );
   }
 
-  void _toggleWish() {
-    final next = Set<String>.from(wishedServiceIds.value);
-    if (_isWished) {
-      next.remove(widget.item.id);
-      ApiService.removeWish(widget.item.id); // 🔄 DELETE /wishes/:id
-    } else {
-      next.add(widget.item.id);
-      ApiService.addWish(widget.item.id); // 🔄 POST /wishes
-    }
-    wishedServiceIds.value = next;
+  Future<void> _toggleWish() async {
+    // 🔄 POST·DELETE /wishes/:id — 서버가 실패하면 하트를 되돌리고 알린다
+    if (!await ApiService.toggleWish(widget.item.id) && mounted) showWishFailed(context);
   }
 
   @override

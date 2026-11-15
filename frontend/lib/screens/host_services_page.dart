@@ -29,6 +29,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
   bool _loadError = false;
   final ImagePicker _picker = ImagePicker();
   final Set<String> _photoBusy = {}; // 사진 업로드·삭제 중인 서비스
+  bool _picking = false; // 갤러리를 여는 중
 
   @override
   void initState() {
@@ -94,10 +95,21 @@ class _HostServicesPageState extends State<HostServicesPage> {
       return [];
     }
     // pickMultiImage의 limit은 2 이상이어야 한다
-    final files = remaining == 1
-        // 폰 사진은 수 MB라 서버 제한(장당 10MB)과 업로드 시간을 넘기기 쉽다 — 긴 변 1920px로 줄여 보낸다
-        ? [?await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1920, maxHeight: 1920)]
-        : await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1920, maxHeight: 1920, limit: remaining);
+    if (_picking) return []; // 갤러리가 열리는 사이 한 번 더 누르면 already_active 오류가 났다
+    _picking = true;
+    final List<XFile> files;
+    try {
+      files = remaining == 1
+          // 폰 사진은 수 MB라 서버 제한(장당 10MB)과 업로드 시간을 넘기기 쉽다 — 긴 변 1920px로 줄여 보낸다
+          ? [?await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1920, maxHeight: 1920)]
+          : await _picker.pickMultiImage(imageQuality: 85, maxWidth: 1920, maxHeight: 1920, limit: remaining);
+    } catch (_) {
+      // 사진 접근 권한 거절 등 — 아무 반응 없이 끝나지 않게 알린다
+      _snack('사진을 가져오지 못했어요. 설정에서 사진 접근을 허용했는지 확인해주세요');
+      return [];
+    } finally {
+      _picking = false;
+    }
     if (files.length > remaining) {
       _snack('최대 ${ApiService.maxImages}장까지라 앞의 $remaining장만 올릴게요');
       return files.take(remaining).toList();
@@ -513,7 +525,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 TextField(
                   controller: titleCtrl,
                   textInputAction: TextInputAction.next,
+                  maxLength: 200, // 서버 칸 길이 — 넘으면 "서버 오류"만 떴다
                   decoration: InputDecoration(
+                    counterText: '',
                     hintText: '예: 대청호 프라이빗 펜션',
                     filled: true, fillColor: AppColors.bg,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -526,7 +540,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 TextField(
                   controller: regionCtrl,
                   textInputAction: TextInputAction.next,
+                  maxLength: 100,
                   decoration: InputDecoration(
+                    counterText: '',
                     hintText: '예: 충북 청주',
                     filled: true, fillColor: AppColors.bg,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
@@ -830,7 +846,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                   ),
                 const SizedBox(height: 14),
                 _fieldLabel('옵션명'),
-                TextField(controller: nameCtrl, textInputAction: TextInputAction.next, decoration: _fieldDecoration('예: 큰방 (복층)')),
+                TextField(controller: nameCtrl, textInputAction: TextInputAction.next, maxLength: 100, decoration: _fieldDecoration('예: 큰방 (복층)').copyWith(counterText: '')),
                 const SizedBox(height: 14),
                 _fieldLabel('가격 (${priceUnitOf(s.category).isEmpty ? '기본' : priceUnitOf(s.category)} 기준)'),
                 TextField(controller: priceCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.won], decoration: _fieldDecoration('예: 300,000', suffix: '원')),

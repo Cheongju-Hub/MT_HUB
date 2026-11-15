@@ -63,6 +63,8 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   String _region = '지역 무관'; // 지역 조건 — 서비스 주소로 판단 (Q303)
   bool _loadingServices = false;
   bool _servicesFailed = false;
+  bool _postsFailed = false; // 요청 목록을 못 불러옴 — 비어 있어도 "요청이 없어요"가 아니라 다시 시도를 보여 준다
+  bool _retryingPosts = false;
   static const _svcSorts = ['추천순', '평점순', '리뷰 많은순', '낮은 가격순'];
   // 정렬마다 무엇을 기준으로 줄 세우는지 — "추천순은 어떤 기준인지" 설명 (팀 테스트 11/11)
   static const _sortHints = {
@@ -191,11 +193,21 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     _lastVisitRefresh = now;
     try {
       final posts = await ApiService.fetchPosts();
+      if (_postsFailed && mounted) setState(() => _postsFailed = false);
       if (posts.isEmpty) return; // 빈 결과로 화면의 목록을 지우지 않는다
       kPosts..clear()..addAll(posts);
       postsRevision.value++;
       if (mounted) setState(() {});
-    } catch (_) {} // 조용한 새로고침 — 실패해도 지금 목록을 그대로 보여준다
+    } catch (_) {
+      // 조용한 새로고침 — 실패해도 지금 목록을 그대로 보여준다. 목록이 비어 있을 때만 실패를 화면에 알린다
+      if (mounted) setState(() => _postsFailed = true);
+    }
+  }
+
+  Future<void> _retryPosts() async {
+    setState(() => _retryingPosts = true);
+    await refreshOnVisit(force: true);
+    if (mounted) setState(() => _retryingPosts = false);
   }
 
   /// 당겨서 새로고침 — 요청글·서비스를 다시 받아 모든 화면에 반영
@@ -594,7 +606,14 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
         sorts: _sorts,
         onSort: (s) => setState(() => _sort = s),
       ),
-      if (items.isEmpty)
+      if (items.isEmpty && kPosts.isEmpty && _retryingPosts)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary)),
+        )
+      else if (items.isEmpty && kPosts.isEmpty && _postsFailed)
+        ErrorView(message: '요청 목록을 불러오지 못했어요', onRetry: _retryPosts)
+      else if (items.isEmpty)
         _Empty(mine: _mine, searching: _searchCtrl.text.trim().isNotEmpty, onNew: widget.onNavigateToQuote)
       else
         ...items.map((p) => Padding(
@@ -910,17 +929,8 @@ class _ServiceRow extends StatelessWidget {
   const _ServiceRow({required this.item, required this.query, required this.onTap, this.heroTag});
   Widget _heroWrap(Widget photo) => heroTag == null ? photo : Hero(tag: heroTag!, child: photo);
 
-  Future<void> _toggleWish(bool wished) async {
-    final next = Set<String>.from(wishedServiceIds.value);
-    wished ? next.remove(item.id) : next.add(item.id);
-    wishedServiceIds.value = next;
-    try {
-      wished ? await ApiService.removeWish(item.id) : await ApiService.addWish(item.id);
-    } catch (_) {
-      final back = Set<String>.from(wishedServiceIds.value);
-      wished ? back.add(item.id) : back.remove(item.id);
-      wishedServiceIds.value = back;
-    }
+  Future<void> _toggleWish(BuildContext context) async {
+    if (!await ApiService.toggleWish(item.id) && context.mounted) showWishFailed(context);
   }
 
   @override
@@ -1053,7 +1063,7 @@ class _ServiceRow extends StatelessWidget {
               final on = wished.contains(item.id);
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => _toggleWish(on),
+                onTap: () => _toggleWish(context),
                 child: SizedBox(
                   width: 48,
                   height: 48,

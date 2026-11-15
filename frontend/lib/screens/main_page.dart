@@ -176,9 +176,10 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
       final results = await Future.wait([
         ApiService.fetchPosts(),
         ApiService.fetchServices(),
-        ApiService.fetchMyWishServiceIds(),
-        ApiService.fetchMyWishPostIds(),
-        ApiService.fetchNotifications().catchError((_) => <NotifItem>[]),
+        // 찜 목록은 곁가지 — 하나만 실패해도 홈 전체가 "못 불러옴"으로 비었다. 실패하면 지금 찜 상태를 그대로 둔다
+        ApiService.fetchMyWishServiceIds().catchError((_) => wishedServiceIds.value),
+        ApiService.fetchMyWishPostIds().catchError((_) => wishedPostIds.value),
+        ApiService.fetchNotifications().catchError((_) => List<NotifItem>.of(kNotifs)), // 실패하면 지금 알림을 지우지 않는다
       ]);
       if (!mounted) return;
       setState(() {
@@ -1274,18 +1275,8 @@ class _ServiceCard extends StatelessWidget {
   ServiceItem get item => match.item;
   Widget _heroWrap(Widget photo) => heroTag == null ? photo : Hero(tag: heroTag!, child: photo);
 
-  Future<void> _toggleWish(bool wished) async {
-    final next = Set<String>.from(wishedServiceIds.value);
-    wished ? next.remove(item.id) : next.add(item.id);
-    wishedServiceIds.value = next; // 화면은 바로 반영
-    try {
-      wished ? await ApiService.removeWish(item.id) : await ApiService.addWish(item.id);
-    } catch (_) {
-      // 실패하면 되돌린다
-      final back = Set<String>.from(wishedServiceIds.value);
-      wished ? back.add(item.id) : back.remove(item.id);
-      wishedServiceIds.value = back;
-    }
+  Future<void> _toggleWish(BuildContext context) async {
+    if (!await ApiService.toggleWish(item.id) && context.mounted) showWishFailed(context);
   }
 
   @override
@@ -1331,7 +1322,7 @@ class _ServiceCard extends StatelessWidget {
                     builder: (_, wished, _) {
                       final on = wished.contains(item.id);
                       return GestureDetector(
-                        onTap: () => _toggleWish(on),
+                        onTap: () => _toggleWish(context),
                         child: Container(
                           width: 32,
                           height: 32,

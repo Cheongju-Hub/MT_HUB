@@ -163,8 +163,9 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         final val = pre[f.key];
         switch (f.type) {
           case NeedType.date:
-            if (val is DateTime) _v[f.key] = val;
-            if (val is String) _v[f.key] = DateTime.tryParse(val);
+            // 지난 날짜(지난주에 임시저장한 글 등)는 버린다 — 그대로 두면 서버가 "시작 날짜는 오늘 이후"로 막고, 날짜 고르기도 열리지 않았다
+            final d = val is DateTime ? val : val is String ? DateTime.tryParse(val) : null;
+            if (d != null && !_isPast(d)) _v[f.key] = d;
             break;
           case NeedType.text:
             if (val is String) _tc[f.key]!.text = val;
@@ -308,11 +309,17 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
     return '${d.year}.$m.$day (${w[d.weekday - 1]})';
   }
 
+  static bool _isPast(DateTime d) {
+    final now = DateTime.now();
+    return DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final current = _v['date'] as DateTime?;
     final picked = await showDatePicker(
       context: context,
-      initialDate: (_v['date'] as DateTime?) ?? now.add(const Duration(days: 7)),
+      initialDate: current != null && !_isPast(current) ? current : now.add(const Duration(days: 7)),
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
     );
@@ -363,6 +370,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   Future<void> _submit() async {
     if (_submitting) return;
     for (final f in _fields) {
+      if (f.type == NeedType.date && _v[f.key] is DateTime && _isPast(_v[f.key] as DateTime)) _v[f.key] = null; // 작성 중에 날짜가 지났으면 다시 고르게
       if (f.type == NeedType.date && _v[f.key] == null) {
         setState(() => _showValidation = true);
         _scrollToField(f);
