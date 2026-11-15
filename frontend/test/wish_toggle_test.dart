@@ -7,6 +7,8 @@ import 'package:space_hub/services/api_service.dart';
 
 /// 찜: 서버가 실패하면 하트를 되돌린다 (전에는 실패를 삼켜 하트가 찬 채로 남았다)
 void main() {
+  // 가짜 HTTP로 실서버 경로를 본다 — Mock 모드(MOCK_MODE=true)에서는 HTTP를 타지 않아 건너뛴다
+  if (ApiService.isMockMode) return;
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() {
     SharedPreferences.setMockInitialValues({});

@@ -9,6 +9,8 @@ import 'package:space_hub/services/api_service.dart';
 
 /// 요청 목록을 받을 때 한 글의 견적 조회만 실패해도 "제안 0개"로 바뀌지 않는다 — 앞서 받은 견적을 쓴다
 void main() {
+  // 가짜 HTTP로 실서버 경로를 본다 — Mock 모드(MOCK_MODE=true)에서는 HTTP를 타지 않아 건너뛴다
+  if (ApiService.isMockMode) return;
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 

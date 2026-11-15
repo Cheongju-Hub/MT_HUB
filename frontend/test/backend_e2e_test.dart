@@ -598,10 +598,10 @@ void main() {
 
     test('내 정보 수정, 알림 설정, 비밀번호 변경', () async {
       await asGuest();
-      expect(await ApiService.updateProfile(name: '게스트2', phone: '010-0000-0000'), isTrue);
+      await ApiService.updateProfile(name: '게스트2', phone: '010-0000-0000');
       expect((await ApiService.fetchMe())['name'], '게스트2');
       // 앱이 번호를 모르는 상태로 이름만 저장해도 서버의 번호가 지워지면 안 된다
-      expect(await ApiService.updateProfile(name: '게스트3', phone: ''), isTrue);
+      await ApiService.updateProfile(name: '게스트3', phone: '');
       expect((await ApiService.fetchMe())['phone'], '010-0000-0000');
       await ApiService.updateNotificationsEnabled(false);
       expect(await ApiService.fetchNotificationsEnabled(), isFalse);

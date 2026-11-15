@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:space_hub/models/user_session.dart';
+import 'package:space_hub/models/models.dart';
+import 'package:space_hub/services/api_service.dart';
 
 import 'qa_harness.dart';
 
@@ -45,6 +47,12 @@ void main() {
     await tester.enterText(fields.at(1), 'newpass123');
     await tester.enterText(fields.at(2), 'newpass123');
     await settle(tester);
+    // 쓰는 중에 채팅 알림이 와서 화면 전체가 다시 그려져도 쓰던 글이 남는다 (전에는 build마다 입력칸을 새로 만들어 지워졌다)
+    ApiService.incomingNotifs.add(const NotifItem(id: 'qa-live-1', type: 'chat', title: '새 메시지', body: '안녕하세요', time: '방금', isRead: false,
+        kind: 'MESSAGE_RECEIVED', targetType: 'CHAT_ROOM', targetId: 'qa-room'));
+    await settle(tester, const Duration(seconds: 6)); // 배너가 사라질 때까지
+    expect(tester.widget<TextField>(fields.at(0)).controller!.text, 'oldpass123');
+    expect(tester.widget<TextField>(fields.at(1)).controller!.text, 'newpass123');
     await shot(tester, '02_filled');
     await tapText(tester, '변경하기', last: true);
     await settle(tester);

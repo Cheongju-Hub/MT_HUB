@@ -1157,16 +1157,12 @@ class ApiService {
   }
 
   /// 백엔드는 name/phone만 지원 (email/birth는 개념 자체가 없음 — 로컬 표시용으로만 유지)
-  static Future<bool> updateProfile({required String name, String? phone}) async {
-    if (isMockMode) return true;
-    try {
-      // 서버는 보낸 값으로 전화번호를 덮어쓴다 — 앱이 번호를 모르면 먼저 받아 지워지지 않게 한다
-      final keep = phone == null || phone.isEmpty ? (await fetchMe())['phone'] : phone;
-      await _request('PATCH', '/users/me', body: {'name': name, 'phone': keep});
-      return true;
-    } catch (_) {
-      return false;
-    }
+  /// 실패하면 ApiException — 서버가 준 이유(이름 길이 등)를 화면에 그대로 보여 준다
+  static Future<void> updateProfile({required String name, String? phone}) async {
+    if (isMockMode) return;
+    // 서버는 보낸 값으로 전화번호를 덮어쓴다 — 앱이 번호를 모르면 먼저 받아 지워지지 않게 한다
+    final keep = phone == null || phone.isEmpty ? (await fetchMe())['phone'] : phone;
+    await _request('PATCH', '/users/me', body: {'name': name, 'phone': keep});
   }
 
   /// 내가 등록한 게시글(견적 요청) 목록

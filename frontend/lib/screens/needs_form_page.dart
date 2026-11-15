@@ -463,15 +463,25 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
         serverPostId = created.id;
       }
     } catch (e) {
-      // 서버에 저장되지 않았으면 성공 처리하지 않는다 (내 화면에만 보이는 글이 생기지 않게)
-      if (!mounted) return;
-      setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('요청 등록에 실패했어요. ${ApiService.errorMessage(e)}'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.orange,
-      ));
-      return;
+      // 시간 초과는 서버엔 저장됐을 수 있다 — 실패로 보고 다시 누르면 같은 요청이 두 번 올라가 사장님들이 두 번 봤다.
+      // 내 요청에서 방금 쓴 글(제목·내용 같음)을 찾으면 성공으로 이어 간다
+      if (e is ApiException && e.message.startsWith('서버 응답이 늦어지고')) {
+        try {
+          final mine = await ApiService.fetchMyPosts();
+          serverPostId = mine.where((p) => p.title == title && p.detail == detail && p.isOpen).firstOrNull?.id;
+        } catch (_) {}
+      }
+      if (serverPostId == null) {
+        // 서버에 저장되지 않았으면 성공 처리하지 않는다 (내 화면에만 보이는 글이 생기지 않게)
+        if (!mounted) return;
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('요청 등록에 실패했어요. ${ApiService.errorMessage(e)}'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.orange,
+        ));
+        return;
+      }
     }
     if (_resumedDraft) ApiService.deleteDraft().catchError((_) {});
     if (!mounted) return;

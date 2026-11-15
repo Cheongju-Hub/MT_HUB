@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
@@ -196,6 +197,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       _subPage = widget.initialSubPage;
     }
     payTarget.addListener(_onPayTarget);
+    postsRevision.addListener(_onRevision); // 다른 화면에서 제안 수락·취소·결제하면 내 요청·예약도 바로 (전엔 탭을 다시 들어와야 바뀌었다)
     savedHostMode.addListener(_onModeChanged);
     _fetchReservations();
     _fetchReviews();
@@ -236,7 +238,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
         _quotesFailed = false;
         kMyQuotes
           ..clear()
-          ..addAll(posts.map((p) => {
+          ..addAll(newestFirst(posts).map((p) => { // 서버는 오래된 글부터 준다
             'postId': p.id,
             'title': p.title,
             'cat': p.cat,
@@ -331,10 +333,53 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (r != null) _payReservation(r);
   }
 
+  /// 신호가 몰려 와도(홈 새로고침 + 수락 등) 한 번만 다시 받는다
+  Timer? _revisionDebounce;
+  void _onRevision() {
+    _revisionDebounce?.cancel();
+    _revisionDebounce = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted || UserSession.instance.token == null) return;
+      _fetchMyPosts();
+      _fetchReservations();
+    });
+  }
+
+  // 회원정보·비밀번호 입력칸 — 전에는 build 안에서 새로 만들어, 채팅·알림이 와서 화면이 다시 그려질 때마다 쓰던 글이 지워졌다
+  final _editName = TextEditingController();
+  final _editEmail = TextEditingController();
+  final _editPhone = TextEditingController();
+  final _pwCurrent = TextEditingController();
+  final _pwNew = TextEditingController();
+  final _pwConfirm = TextEditingController();
+  bool _obscureCurrent = true;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  bool _changingPw = false;
+
+  /// 회원정보 수정·비밀번호 변경을 열 때만 칸을 채우거나 비운다
+  void _openAccountPage(String page) {
+    if (page == 'editProfile') {
+      _editName.text = _userName;
+      _editEmail.text = _userEmail;
+      _editPhone.text = UserSession.instance.phone;
+    } else {
+      for (final c in [_pwCurrent, _pwNew, _pwConfirm]) {
+        c.clear();
+      }
+      _obscureCurrent = _obscureNew = _obscureConfirm = true;
+    }
+    setState(() => _subPage = page);
+  }
+
   @override
   void dispose() {
     payTarget.removeListener(_onPayTarget);
+    postsRevision.removeListener(_onRevision);
+    _revisionDebounce?.cancel();
     savedHostMode.removeListener(_onModeChanged);
+    for (final c in [_editName, _editEmail, _editPhone, _pwCurrent, _pwNew, _pwConfirm]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -352,7 +397,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   }
 
   // ── 결제하기 — 결제 화면(CheckoutPage)에서 수단 선택·결제·영수증까지 처리 ──
+  bool _openingCheckout = false; // 빠르게 두 번 누르면 결제 화면이 두 개 겹쳐 열렸다
+
   Future<void> _payReservation(Map<String, dynamic> r) async {
+    if (_openingCheckout) return;
     // 이용일이 지난 예약은 결제하면 취소·환불도 못 한다(서버가 시작된 예약 취소를 막음) — 결제 화면으로 보내지 않는다
     if (reservationStarted(r['startDate'] as String?)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -363,7 +411,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       ));
       return;
     }
-    await openCheckout(context, CheckoutOrder(
+    _openingCheckout = true;
+    try {
+      await openCheckout(context, CheckoutOrder(
       reservationId: r['reservationId'] as String,
       title: r['title'] as String,
       // 누구에게 결제하는지 — 결제 화면 주문 정보·완료 화면("○○님께 예약이 전달됐어요")에 쓰인다. 전에는 넘기지 않아 업체 이름이 빠졌다
@@ -372,6 +422,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       headcount: int.tryParse('${r['people']}'.replaceAll(RegExp(r'[^\d]'), '')),
       amount: r['priceRaw'] as int,
     ));
+    } finally {
+      _openingCheckout = false;
+    }
     // 결제 없이 나와도 다시 받는다 — 승인 응답만 끊겨 서버에서는 결제가 끝났을 수 있다
     if (!mounted) return;
     await _fetchReservations();
@@ -513,11 +566,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
         onSaved: (name) async {
           final before = UserSession.instance.name;
           setState(() => UserSession.instance.name = name);
-          final ok = await ApiService.updateProfile(name: name, phone: UserSession.instance.phone);
+          String? failure;
+          try {
+            await ApiService.updateProfile(name: name, phone: UserSession.instance.phone);
+          } catch (e) {
+            failure = ApiService.errorMessage(e, fallback: '프로필 저장에 실패했어요');
+          }
+          final ok = failure == null;
           if (!ok && mounted) setState(() => UserSession.instance.name = before); // 저장 못 했으면 화면도 되돌린다
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(ok ? '프로필이 수정됐어요! ✅' : '프로필 저장에 실패했어요'),
+            content: Text(failure ?? '프로필이 수정됐어요! ✅'),
             behavior: SnackBarBehavior.floating,
             backgroundColor: ok ? AppColors.green : AppColors.orange,
             duration: const Duration(seconds: 2),
@@ -847,8 +906,8 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             icon: Icons.manage_accounts_outlined,
             iconColor: AppColors.mid,
             children: [
-              _buildMenuItem(icon: Icons.person_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '회원정보 수정', onTap: () { if (_allowAccountEdit()) setState(() => _subPage = 'editProfile'); }),
-              _buildMenuItem(icon: Icons.lock_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '비밀번호 변경', onTap: () { if (_allowAccountEdit()) setState(() => _subPage = 'changePw'); }),
+              _buildMenuItem(icon: Icons.person_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '회원정보 수정', onTap: () { if (_allowAccountEdit()) _openAccountPage('editProfile'); }),
+              _buildMenuItem(icon: Icons.lock_outline_rounded, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '비밀번호 변경', onTap: () { if (_allowAccountEdit()) _openAccountPage('changePw'); }),
               _buildMenuItem(icon: Icons.notifications_outlined, iconBg: AppColors.bg, iconColor: AppColors.mid, label: '알림 설정', onTap: () => setState(() => _subPage = 'alarmSettings')),
             ],
           ),
@@ -1997,9 +2056,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
   // ── 회원정보 수정 ───────────────────────────────
   Widget _buildEditProfilePage(BuildContext context) {
-    final nameCtrl = TextEditingController(text: _userName);
-    final emailCtrl = TextEditingController(text: _userEmail);
-    final phoneCtrl = TextEditingController(text: UserSession.instance.phone);
+    final nameCtrl = _editName;
+    final emailCtrl = _editEmail;
+    final phoneCtrl = _editPhone;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -2067,17 +2126,20 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                         }
                         final newName = nameCtrl.text.trim();
                         final newPhone = formatPhone(phoneCtrl.text);
-                        final ok = await ApiService.updateProfile(name: newName, phone: newPhone);
-                        if (!context.mounted) return;
-                        if (!ok) {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                            content: Text('회원정보 저장에 실패했어요'),
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: AppColors.orange,
-                            duration: Duration(seconds: 2),
-                          ));
+                        try {
+                          await ApiService.updateProfile(name: newName, phone: newPhone);
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(ApiService.errorMessage(e, fallback: '회원정보 저장에 실패했어요')),
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: AppColors.orange,
+                              duration: const Duration(seconds: 2),
+                            ));
+                          }
                           return;
                         }
+                        if (!context.mounted) return;
                         setState(() {
                           UserSession.instance.name  = newName;
                           UserSession.instance.phone = newPhone;
@@ -2146,12 +2208,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
 
   // ── 비밀번호 변경 ───────────────────────────────
   Widget _buildChangePwPage(BuildContext context) {
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    bool obscureCurrent = true;
-    bool obscureNew = true;
-    bool obscureConfirm = true;
+    final currentCtrl = _pwCurrent;
+    final newCtrl = _pwNew;
+    final confirmCtrl = _pwConfirm;
 
     return StatefulBuilder(
       builder: (context, setPageState) => Scaffold(
@@ -2170,16 +2229,16 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                     padding: const EdgeInsets.all(18),
                     children: [
                       const SizedBox(height: 8),
-                      _buildPwField('현재 비밀번호', currentCtrl, obscureCurrent,
-                        onToggle: () => setPageState(() => obscureCurrent = !obscureCurrent),
+                      _buildPwField('현재 비밀번호', currentCtrl, _obscureCurrent,
+                        onToggle: () => setPageState(() => _obscureCurrent = !_obscureCurrent),
                         onChanged: () => setPageState(() {})),
                       const SizedBox(height: 4),
-                      _buildPwField('새 비밀번호', newCtrl, obscureNew,
-                        onToggle: () => setPageState(() => obscureNew = !obscureNew),
+                      _buildPwField('새 비밀번호', newCtrl, _obscureNew,
+                        onToggle: () => setPageState(() => _obscureNew = !_obscureNew),
                         onChanged: () => setPageState(() {})),
                       const SizedBox(height: 4),
-                      _buildPwField('새 비밀번호 확인', confirmCtrl, obscureConfirm,
-                        onToggle: () => setPageState(() => obscureConfirm = !obscureConfirm),
+                      _buildPwField('새 비밀번호 확인', confirmCtrl, _obscureConfirm,
+                        onToggle: () => setPageState(() => _obscureConfirm = !_obscureConfirm),
                         onChanged: () => setPageState(() {}), last: true),
                       // 불일치 메시지
                       if (confirmCtrl.text.isNotEmpty && newCtrl.text != confirmCtrl.text)
@@ -2213,14 +2272,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                 opacity: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text ? 1.0 : 0.45,
                 duration: const Duration(milliseconds: 200),
                 child: ElevatedButton(
-                onPressed: currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text
+                onPressed: !_changingPw && currentCtrl.text.isNotEmpty && newCtrl.text.length >= 8 && newCtrl.text == confirmCtrl.text
                     ? () async {
+                        // 두 번 누르면 두 번째가 바뀌기 전 비밀번호로 가서, 성공 안내 뒤에 "비밀번호 불일치"가 떴다
+                        setPageState(() => _changingPw = true);
                         try {
                           await ApiService.changePassword(
                             currentPassword: currentCtrl.text,
                             newPassword: newCtrl.text,
                           );
                         } catch (e) {
+                          if (mounted) setState(() => _changingPw = false);
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                               content: Text(ApiService.errorMessage(e, fallback: '비밀번호를 변경하지 못했어요')),
@@ -2231,6 +2293,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                           }
                           return;
                         }
+                        if (mounted) setState(() => _changingPw = false);
                         if (!context.mounted) return;
                         setState(() => _subPage = null);
                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -2247,7 +2310,9 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                   disabledBackgroundColor: AppColors.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                child: const Text('변경하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                child: _changingPw
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                    : const Text('변경하기', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
               ), // ElevatedButton
               ), // AnimatedOpacity
               ),

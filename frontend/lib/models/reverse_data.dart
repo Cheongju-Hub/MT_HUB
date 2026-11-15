@@ -22,6 +22,16 @@ final myRejectedHostIds = <int>{};
 /// 아직 제안을 받는 요청 — 서버는 이용일이 지나도 "모집 중"으로 두므로 날짜도 본다 (카드에는 이미 "마감"으로 보인다)
 bool acceptsBids(PostData p) => p.isOpen && (daysLeftOf(p) ?? 0) >= 0;
 
+/// 최신 글부터 — 서버(/posts, /posts/me)는 정렬 없이 오래된 글(작은 번호)부터 준다. 실서버에서 요청 보드 "최신순"·마이 "내 요청"이
+/// 오래된 글부터 보였고, 방금 올린 요청이 다음 새로고침에 맨 아래로 갔다. 번호가 아닌 ID(Mock)는 받은 순서 그대로
+List<PostData> newestFirst(Iterable<PostData> posts) {
+  final list = posts.toList();
+  final ids = list.map((p) => int.tryParse(p.id)).toList();
+  if (ids.any((id) => id == null)) return list;
+  final order = List<int>.generate(list.length, (i) => i)..sort((a, b) => ids[b]!.compareTo(ids[a]!));
+  return [for (final i in order) list[i]];
+}
+
 /// 사장님에게 맞는 요청 — 내 서비스와 같은 카테고리의 모집 중인 남의 요청 중 아직 견적을 안 보낸 것 (거절당한 글도 제외)
 bool matchesMyService(PostData p, Set<String> categories) {
   final me = UserSession.instance.userId;

@@ -177,7 +177,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget build(BuildContext context) {
     final receipt = _receipt;
     return PopScope(
-      canPop: _step == null,
+      canPop: _step == null && receipt == null, // 완료 화면은 직접 닫아 영수증을 넘긴다 — 전엔 뒤로가기면 "결제 안 함"으로 처리됐다
       onPopInvokedWithResult: (didPop, _) {
         // 완료 화면에서 뒤로가기를 눌러도 결제 결과는 전달
         if (!didPop && receipt != null) Navigator.of(context).pop(receipt);

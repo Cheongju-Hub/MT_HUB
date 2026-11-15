@@ -338,7 +338,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
 
   List<PostData> get _visible {
     final categories = ApiService.myServiceCategories();
-    final list = kPosts
+    final list = newestFirst(kPosts)
         .where((p) => !_matchOn || _mine || _matchesMyService(p, categories))
         .where((p) => (_mine ? isMyPost(p) : !isMyPost(p)) && (_cat == '전체' || p.cat == _cat) && _matchesQuery(p))
         .toList();

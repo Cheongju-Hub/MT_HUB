@@ -27,6 +27,7 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   final _kwCtrl = TextEditingController();
   List<KeywordAlertItem> _keywords = [];
   bool _kwLoading = true;
+  bool _kwFailed = false; // 못 불러옴 — "등록된 키워드가 없어요"와 구분한다
   bool _kwAdding = false;
 
   @override
@@ -56,9 +57,9 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
   Future<void> _loadKeywords() async {
     try {
       final list = await ApiService.fetchKeywordAlerts();
-      if (mounted) setState(() { _keywords = list; _kwLoading = false; });
+      if (mounted) setState(() { _keywords = list; _kwLoading = false; _kwFailed = false; });
     } catch (_) {
-      if (mounted) setState(() => _kwLoading = false);
+      if (mounted) setState(() { _kwLoading = false; _kwFailed = true; });
     }
   }
 
@@ -290,6 +291,17 @@ class AlarmSettingsPageState extends State<AlarmSettingsPage> {
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
         child: _kwLoading
             ? const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)))
+            : _kwFailed && _keywords.isEmpty
+                ? Row(children: [
+                    const Expanded(child: Text('키워드를 불러오지 못했어요', style: TextStyle(fontSize: 11, color: AppColors.orange, fontWeight: FontWeight.w700))),
+                    TextButton(
+                      onPressed: () {
+                        setState(() { _kwLoading = true; _kwFailed = false; });
+                        _loadKeywords();
+                      },
+                      child: const Text('다시 시도', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                  ])
             : _keywords.isEmpty
                 ? const Text('등록된 키워드가 없어요', style: TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600))
                 : Wrap(
