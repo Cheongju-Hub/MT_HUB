@@ -253,7 +253,7 @@ void main() {
     expect(find.text('20명'), findsOneWidget);
     await settle(tester, const Duration(seconds: 4));
     await shot(tester, '02_example_result');
-    expect(find.textContaining('서비스를 찾았어요'), findsOneWidget);
+    expect(find.textContaining('개의 서비스를'), findsOneWidget); // "찾았어요!"엔 줄바꿈 방지 문자가 들어 있다
     writeQaReport();
   });
 

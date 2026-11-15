@@ -91,6 +91,7 @@ void main() {
       await scrollToTop(tester);
       await switchMode(tester, toHost: true);
       await tab(tester, '마이');
+      await scrollToTop(tester); // 큰 글씨에선 앞에서 내려 둔 마이 화면 아래에서 시작해 위쪽 메뉴를 못 찾았다
       if (await tapText(tester, '새 요청 알림 키워드')) {
         await settle(tester);
         await look(tester, 'v40_keywords');

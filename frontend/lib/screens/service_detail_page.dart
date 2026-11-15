@@ -1184,7 +1184,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   const SizedBox(height: 2),
                   Text(
                     [if (o.baseCapacity != null) '기준 ${o.baseCapacity}명', '최대 ${o.capacity}명', ...o.amenities.take(2)].join(' · '),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    // 큰 글씨에서 한 줄이면 "최대 40…"처럼 인원이 잘린다 — 두 줄까지
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 11, color: AppColors.mid, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),

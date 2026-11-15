@@ -818,7 +818,8 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
                           Flexible(
                             child: Text(
                               _budgetField.perPerson ? '1인 ${_v['budget']}만원 · 총 $_budgetTotalMan만원 이하' : '$_budgetTotalMan만원 이하',
-                              maxLines: 1, overflow: TextOverflow.ellipsis,
+                              maxLines: 2, overflow: TextOverflow.ellipsis, // 큰 글씨에서 "총 90만원 …"으로 총액이 잘렸다
+
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: AppColors.dark),
                             ),
                           ),

@@ -171,7 +171,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
           ),
           if (summary.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
+            Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis, /* 큰 글씨에서 인원·지역이 잘렸다 */ style: const TextStyle(fontSize: 12, color: AppColors.mid, fontWeight: FontWeight.w600)),
           ],
           const SizedBox(height: 10),
           Text('₩${formatWon(q['price'] as int? ?? 0)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.primary)),

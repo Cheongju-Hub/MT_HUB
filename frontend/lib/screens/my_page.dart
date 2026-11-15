@@ -1513,7 +1513,10 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                                 Text(p['title'] as String, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark), maxLines: 1, overflow: TextOverflow.ellipsis),
                                 const SizedBox(height: 3),
                                 // 어느 사장님 예약인지 — 리뷰 대상
-                                Text(p['hostName'] == null ? p['date'] as String : '${p['hostName']} · ${p['date']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                // 사장님 이름과 날짜를 나눠 — 큰 글씨에서 한 덩어리면 끝 날짜가 "20…"로 잘렸다
+                                if (p['hostName'] != null)
+                                  Text(p['hostName'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
+                                Text(p['date'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.light, fontWeight: FontWeight.w600)),
                               ],
                             ),
                           ),

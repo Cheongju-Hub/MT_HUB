@@ -838,13 +838,13 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                     Text.rich(
                       TextSpan(children: [
                         TextSpan(text: '${_matches.length}개의 서비스', style: const TextStyle(color: _Ai.yellow)),
-                        const TextSpan(text: '를 찾았어요!'),
+                        TextSpan(text: '를 ${keepWords('찾았어요!')}'), // 큰 글씨에서 "찾았어/요!"로 갈렸다
                       ]),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: _Ai.text, letterSpacing: -0.4),
                     ),
                     const SizedBox(height: 3),
-                    const Text('마음에 드는 사장님에게 알림을 보내보세요',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.sub)),
+                    Text(keepWords('마음에 드는 사장님에게 알림을 보내보세요'),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.sub)),
                   ],
                 ),
               ),
@@ -1054,8 +1054,9 @@ class _AiMatchPageState extends State<_AiMatchPage> {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: _Ai.text)),
                   const SizedBox(height: 4),
                   // 리뷰 없는 서비스는 다른 화면처럼 ★0.0(0) 대신 "신규"
-                  Text('${m.region} · ${m.priceLabel} · ${m.reviewCount == 0 ? '신규' : '★${m.rating.toStringAsFixed(1)}(${m.reviewCount})'}',
-                      maxLines: 2,
+                  // keepWords·단위 뒤 줄 안 바뀌는 공백 — 큰 글씨에서 "1박 / 38만원~", "38만 / 원~"처럼 금액이 갈렸다
+                  Text(keepWords('${m.region} · ${m.priceLabel.replaceFirst(' ', String.fromCharCode(0xA0))} · ${m.reviewCount == 0 ? '신규' : '★${m.rating.toStringAsFixed(1)}(${m.reviewCount})'}'),
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: _Ai.sub, height: 1.4)),
                   if (m.matchPercent != null) ...[
@@ -1330,11 +1331,14 @@ class _YellowButton extends StatelessWidget {
                 Icon(leading, size: 18, color: fg),
                 const SizedBox(width: 8),
               ],
+              // 큰 글씨에서 "알림 보내기(3)"의 고른 수가 "…"로 잘렸다 — 넘칠 때만 글자를 줄여 한 줄에 다 보이게
               Flexible(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: fg)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: fg)),
+                ),
               ),
               if (trailing != null) ...[
                 const SizedBox(width: 8),
