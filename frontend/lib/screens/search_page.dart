@@ -372,6 +372,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true, // 빈 곳 눌러 키보드 닫기 — 화면 읽기에서는 화면 전체가 이름 없는 버튼 하나로 잡혔다
       child: Container(
         color: AppColors.surface,
         child: RefreshIndicator(onRefresh: _refreshAll, child: ListView(

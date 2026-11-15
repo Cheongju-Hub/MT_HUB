@@ -1765,7 +1765,11 @@ class _HomeSearchBarState extends State<_HomeSearchBar> {
             ),
           ),
           // 검색 버튼 — 브랜드 그라디언트 원형, 입력이 있으면 살짝 커지며 "누를 수 있다"는 신호
-          _Pressable(
+          // 화면 읽기에서 이름 없는 "버튼"으로만 읽혔다 → "검색"
+          Semantics(
+            button: true,
+            label: '검색',
+            child: _Pressable(
             onTap: _submit,
             child: AnimatedScale(
               scale: _ctrl.text.isNotEmpty ? 1.0 : 0.9,
@@ -1786,6 +1790,7 @@ class _HomeSearchBarState extends State<_HomeSearchBar> {
                 child: const Icon(Icons.arrow_forward_rounded, size: 21, color: Colors.white),
               ),
             ),
+          ),
           ),
         ],
       ),

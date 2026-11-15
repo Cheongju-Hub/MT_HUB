@@ -2070,6 +2070,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             Expanded(
               child: GestureDetector(
                 onTap: () => FocusScope.of(context).unfocus(),
+                excludeFromSemantics: true, // 키보드 닫기용 — 화면 읽기에서 이름 없는 큰 버튼으로 잡히지 않게
                 behavior: HitTestBehavior.translucent,
                 child: ListView(
                   physics: const BouncingScrollPhysics(),
@@ -2223,6 +2224,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
               Expanded(
                 child: GestureDetector(
                   onTap: () => FocusScope.of(context).unfocus(),
+                  excludeFromSemantics: true, // 키보드 닫기용 — 화면 읽기에서 이름 없는 큰 버튼으로 잡히지 않게
                   behavior: HitTestBehavior.translucent,
                   child: ListView(
                     physics: const BouncingScrollPhysics(),

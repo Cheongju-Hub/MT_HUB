@@ -26,6 +26,8 @@ void main() {
     setUpQaView(tester, folder: 'semantics');
     await startLoggedIn(tester);
 
+    // 홈 검색창의 화살표 버튼도 이름이 있다 (전에는 이름 없는 "버튼")
+    expect(find.bySemanticsLabel('검색'), findsWidgets);
     expect(find.bySemanticsLabel(RegExp(r'^알림')), findsWidgets); // 안 읽은 알림이 있으면 개수까지
     expectTapArea48(tester, find.bySemanticsLabel(RegExp(r'^알림')), '홈 알림 종');
     expectTapArea48(tester, find.bySemanticsLabel('마이페이지'), '홈 프로필 동그라미');
@@ -47,6 +49,8 @@ void main() {
 
     await tab(tester, '탐색');
     expect(find.bySemanticsLabel('조건 올리기'), findsOneWidget);
+    // 빈 곳을 눌러 키보드를 닫는 영역이 화면 읽기에서 이름 없는 버튼으로 잡히지 않는다
+    expect(await labeledTapTargetGuideline.evaluate(tester), isA<Evaluation>().having((e) => e.passed, '이름 없는 누름 영역 없음', isTrue));
 
     await tab(tester, '마이');
     expect(find.bySemanticsLabel('설정'), findsWidgets);
