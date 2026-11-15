@@ -39,6 +39,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   void initState() {
     super.initState();
     openChatRoomId.value = widget.room.id;
+    // 이 방의 메시지 알림은 방을 열면 읽은 것 — 전에는 대화를 다 읽어도 종에 메시지 수만큼 안 읽음이 남았다
+    WidgetsBinding.instance.addPostFrameCallback((_) => ApiService.markNotifsRead((n) => n.targetType == 'CHAT_ROOM' && n.targetId == widget.room.id));
     _fetchMessages();
     if (_quoteStatus == 'ACCEPTED' && widget.room.isGuest) _loadPaymentStatus();
     _socket.onReconnected = () => _fetchMessages(silent: true); // 끊긴 사이 온 메시지를 채운다

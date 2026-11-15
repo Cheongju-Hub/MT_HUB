@@ -8,10 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../models/payment.dart';
-import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision, myRejectedQuotePosts, myRejectedHostIds;
+import '../models/reverse_data.dart' show PriceStats, statsFromServices, catMeta, postsRevision, myRejectedQuotePosts, myRejectedHostIds, payTarget, openChatRoomId;
 import 'demo_catalog.dart';
 import '../models/user_session.dart';
 import 'oauth/oauth_popup.dart';
+import '../widgets/nudge_hosts_sheet.dart' show nudgedServices;
 
 // ════════════════════════════════════════════════
 // API Service Layer — 백엔드 연동 포인트
@@ -174,6 +175,7 @@ class ApiService {
     if (_sessionExpiredHandled) return; // 동시 다발 요청이 전부 401 나도 한 번만 처리
     _sessionExpiredHandled = true;
     UserSession.instance.clear();
+    resetAccountData();
     onSessionExpired?.call();
   }
 
@@ -184,6 +186,7 @@ class ApiService {
 
   /// 로그인/가입이 실패한 이유(서버 메시지) — 잠금(너무 많은 시도) 같은 안내를 화면에 보여줄 때 쓴다
   static String? lastAuthError;
+  static const signUpDoneLoginFailed = '가입은 끝났어요. 로그인 화면에서 같은 이메일로 로그인해주세요';
 
   // 같은 순간에 여러 요청이 만료돼도 갱신은 한 번만 하고 결과를 함께 쓴다 (리프레시 토큰은 한 번 쓰면 교체되기 때문)
   static Future<_RefreshResult>? _refreshing;
@@ -262,8 +265,24 @@ class ApiService {
       } catch (_) {}
     }
     UserSession.instance.clear();
+    resetAccountData();
+  }
+
+  /// 앞 계정이 본 화면 데이터를 모두 비운다 — 로그아웃·세션 만료 때.
+  /// 전에는 세션만 지워, 전시 노트북에서 다음 관람객이 로그인하면 불러오는 동안(불러오기가 실패하면 계속)
+  /// 앞 사람의 알림·채팅방·요청·종 배지 숫자가 보였다
+  static void resetAccountData() {
     myRejectedQuotePosts.clear(); // 다음 계정에 앞 계정의 거절 기록이 남지 않게
     myRejectedHostIds.clear();
+    kPosts.clear();
+    kServices.clear();
+    kNotifs.clear();
+    kChatRooms.clear();
+    kMyQuotes.clear();
+    mutedNotiTypes.clear();
+    nudgedServices.value = const {};
+    payTarget.value = null;
+    openChatRoomId.value = null;
   }
 
   static const _kNetworkError = '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해주세요';
@@ -328,7 +347,7 @@ class ApiService {
       throw ApiException('서버 응답을 처리하지 못했어요');
     }
     if (decoded['success'] == true) return decoded['data'];
-    throw ApiException(decoded['message'] as String? ?? '요청에 실패했어요');
+    throw ApiException(serverMessage(decoded['message'] as String?, '요청에 실패했어요'));
   }
 
   // ── 공통 포맷 헬퍼 ────────────────────────────
@@ -507,7 +526,10 @@ class ApiService {
       final normalizedEmail = email.trim().toLowerCase();
       final prefs = await SharedPreferences.getInstance();
       final existingPassword = prefs.getString('mock_password_$normalizedEmail');
-      if (_mockUsers.containsKey(normalizedEmail) || existingPassword != null) return false;
+      if (_mockUsers.containsKey(normalizedEmail) || existingPassword != null) {
+        lastAuthError = '이미 사용 중인 이메일입니다.';
+        return false;
+      }
       _mockUsers[normalizedEmail] = password;
       _mockNames[normalizedEmail] = name.trim();
       await prefs.setString('mock_password_$normalizedEmail', password);
@@ -525,7 +547,10 @@ class ApiService {
       lastAuthError = null;
       await _request('POST', '/users/signup', body: {'name': name, 'email': email, 'password': password});
       // 회원가입 API는 토큰을 내려주지 않으므로 가입 직후 로그인해서 토큰 발급
-      return await login(email, password);
+      final ok = await login(email, password);
+      // 가입은 됐는데 자동 로그인만 실패 — 다시 가입하면 "이미 사용 중"이 떠서 무엇을 해야 할지 몰랐다
+      if (!ok) lastAuthError = signUpDoneLoginFailed;
+      return ok;
     } catch (e) {
       lastAuthError = e is ApiException ? e.message : null;
       return false;
@@ -726,6 +751,20 @@ class ApiService {
     return v;
   }
 
+  /// 알림을 읽음으로 — 앱 전체가 보는 kNotifs를 바꾸고(홈 종 배지가 줄어든다) 안 읽었던 것만 서버에 알린다.
+  /// 전에는 알림 화면만 따로 읽음을 들고 있어, 다 읽고 나와도 홈 배지 숫자가 앱을 다시 켤 때까지 그대로였다
+  static void markNotifsRead(bool Function(NotifItem n) test) {
+    var changed = false;
+    for (var i = 0; i < kNotifs.length; i++) {
+      final n = kNotifs[i];
+      if (n.isRead || !test(n)) continue;
+      kNotifs[i] = n.asRead();
+      changed = true;
+      markNotifRead(n.id);
+    }
+    if (changed) notifsRevision.value++;
+  }
+
   static Future<void> markNotifRead(String id) async {
     final notifId = int.tryParse(id);
     if (notifId == null) return; // 로컬에서만 생성된 알림(견적 등록 등)은 서버 반영 대상 아님
@@ -830,6 +869,15 @@ class ApiService {
   }
 
   /// 예외를 사용자에게 보여줄 문장으로 바꾼다 (서버가 준 message 우선, 네트워크 오류 등은 기본 문구)
+  /// 서버 오류 문구를 사람 말로 — 입력 검증 오류는 "headcount: 인원수는 1명 이상이어야 합니다."처럼 영어 필드명이 앞에 붙어 와서
+  /// 요청서·견적·옵션 폼에 그대로 보였다. 앞의 "필드명: "만 뗀다
+  static String serverMessage(String? raw, String fallback) {
+    final m = raw?.trim() ?? '';
+    if (m.isEmpty) return fallback;
+    final stripped = m.replaceFirst(RegExp(r'^[A-Za-z][A-Za-z0-9_.\[\]]*:\s*'), '');
+    return stripped.isEmpty ? fallback : stripped;
+  }
+
   static String errorMessage(Object e, {String fallback = '요청을 처리하지 못했어요. 잠시 후 다시 시도해주세요.'}) =>
       e is ApiException ? e.message : fallback;
 
@@ -1292,7 +1340,7 @@ class ApiService {
   );
 
   /// 서비스 등록 — 성공 시 새 serviceId 반환
-  static Future<String?> createService({
+  static Future<String> createService({ // 실패하면 ApiException
     required String title,
     required String description,
     required String region,
@@ -1309,17 +1357,13 @@ class ApiService {
       ));
       return id;
     }
-    try {
-      final data = await _request('POST', '/services', body: {
-        'title': title,
-        'description': description,
-        'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
-      }) as Map<String, dynamic>;
-      return data['serviceId'].toString();
-    } catch (_) {
-      return null;
-    }
+    final data = await _request('POST', '/services', body: {
+      'title': title,
+      'description': description,
+      'region': region,
+      'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
+    }) as Map<String, dynamic>;
+    return data['serviceId'].toString();
   }
 
   static Future<bool> updateService({
@@ -1333,17 +1377,13 @@ class ApiService {
       _mockPut(_mockService(serviceId).copyWith(title: title, description: description, location: region, category: categoryLabel));
       return true;
     }
-    try {
-      await _request('PATCH', '/services/$serviceId', body: {
-        'title': title,
-        'description': description,
-        'region': region,
-        'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
-      });
-      return true;
-    } catch (_) {
-      return false;
-    }
+    await _request('PATCH', '/services/$serviceId', body: {
+      'title': title,
+      'description': description,
+      'region': region,
+      'category': _categoryToBackend[categoryLabel] ?? 'PARTY_ROOM',
+    });
+    return true;
   }
 
   static Future<bool> deleteService(String serviceId) async {
@@ -1351,12 +1391,8 @@ class ApiService {
       _mockServices.removeWhere((s) => s.id == serviceId);
       return true;
     }
-    try {
-      await _request('DELETE', '/services/$serviceId');
-      return true;
-    } catch (_) {
-      return false;
-    }
+    await _request('DELETE', '/services/$serviceId');
+    return true;
   }
 
   /// 옵션 추가 — 새 optionId 반환. 실패하면 ApiException (서버 메시지를 그대로 보여주면 된다)
@@ -1421,12 +1457,8 @@ class ApiService {
       _mockPut(s.copyWith(options: options, price: _priceLabel(options)));
       return true;
     }
-    try {
-      await _request('DELETE', '/services/$serviceId/options/$optionId');
-      return true;
-    } catch (_) {
-      return false;
-    }
+    await _request('DELETE', '/services/$serviceId/options/$optionId');
+    return true;
   }
 
   /// 사진 여러 장 업로드 공통 — 파트 이름은 images. 응답(서비스 또는 옵션 전체)을 돌려준다.
@@ -1462,7 +1494,7 @@ class ApiService {
       throw ApiException('사진 업로드에 실패했어요. 잠시 후 다시 시도해주세요.');
     }
     if (decoded['success'] != true) {
-      throw ApiException(decoded['message'] as String? ?? '사진 업로드에 실패했어요');
+      throw ApiException(serverMessage(decoded['message'] as String?, '사진 업로드에 실패했어요'));
     }
     return decoded['data'] as Map<String, dynamic>;
   }
@@ -1948,12 +1980,8 @@ class ApiService {
       _mockHostReservations.firstWhere((r) => r['reservationId'] == reservationId)['reservationStatus'] = 'CONFIRMED';
       return true;
     }
-    try {
-      await _request('PATCH', '/reservations/$reservationId/confirm');
-      return true;
-    } catch (_) {
-      return false;
-    }
+    await _request('PATCH', '/reservations/$reservationId/confirm');
+    return true;
   }
 
   // ── 리뷰 ──────────────────────────────────────
@@ -1968,16 +1996,12 @@ class ApiService {
       _mockReviews.insert(0, {'reservationId': reservationId, 'hostName': r['hostName'] ?? '사장님', 'serviceTitle': r['serviceTitle'], 'rating': rating, 'content': content, 'createdAt': DateTime.now().toIso8601String()});
       return true;
     }
-    try {
-      await _request('POST', '/reviews', body: {
-        'reservationId': int.parse(reservationId),
-        'rating': rating,
-        'content': content,
-      });
-      return true;
-    } catch (_) {
-      return false;
-    }
+    await _request('POST', '/reviews', body: {
+      'reservationId': int.parse(reservationId),
+      'rating': rating,
+      'content': content,
+    });
+    return true;
   }
 
   static final List<Map<String, dynamic>> _mockReviews = []; // Mock 모드에서 쓴 리뷰

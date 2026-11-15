@@ -223,3 +223,34 @@
 > 2) 11/14~15에 시연 데이터 재시드 같이 확인(요청 날짜가 지나면 마감으로 보여요). 리뷰·평점까지 넣으려면 그때만 `PAYMENT_PROVIDER=mock`.
 > 3) 발표 당일 아침 서버 켜 두기. 꺼지면 Mock 빌드로 시연합니다.
 > (후속) 홈 목록 응답에 제안 수·최저가·평점을 같이 주면 홈이 2.6초 → 1초 안으로 줄어요.
+
+## 8. 11/16 새벽 자율 블록 (~11:00) — 공학적 완성도
+
+**규칙(사용자 11/16)**: 묻지 말고 판단, 멈추지 말 것. 하지 않을 것: push·운영 쓰기·git stash·백엔드 파일·새 기능(새 API/필드 필요 → "백엔드 필요", 정책 → "팀 결정", 할 수 있는 일이 늘면 X). 이미 있는 일을 끝까지·실패해도·어떤 기기에서도 되게 → 적극. 고친 덩어리마다 analyze + 관련 테스트 → 프론트 파일만 로컬 커밋 + 아래 Q 행. CI 전체 04:30·06:30·08:30·마감. 10:30 새 작업 멈춤, 11:00 전 보고.
+
+**운영 읽기(02:22)**: 숫자 그대로 — 요청 50(e2e 33)·서비스 41(e2e 14), 손님 알림 2·채팅 2·예약 1 / 사장님 알림 2·채팅 1·받은 예약 4 → 팀 정리 아직.
+
+**문제 목록 (첫 훑기 02:20~02:40, 코드 점검 3갈래 + 스크린샷. ✅=고침)** — 기둥: ①손님 ②사장님 ③가게정보 ④AI픽 ⑤연결부
+- ✅ P1 ⑤ 로그아웃·세션 만료 뒤 이전 계정의 kPosts·kServices·kNotifs·kChatRooms·kMyQuotes·nudgedServices가 남음 → 전시 노트북에서 다음 관람객이 앞 사람 알림·채팅을 봄(불러오기 실패 시 계속)
+- ✅ P1 ⑤ 알림을 읽어도 홈 종 배지 숫자가 안 줄어듦(NotifItem.isRead final, 알림 화면 지역 상태만)
+- ✅ P1 ⑤ 채팅 메시지마다 MESSAGE_RECEIVED 알림이 안 읽음으로 쌓이고, 방을 열어도 안 읽음 그대로
+- ✅ P1 ② 실서버에서 첫 서비스 등록 직후 견적 버튼·사장님 홈이 안 나옴(kServices가 홈·탐색에서만 갱신, Mock은 됨)
+- ✅ P2 ①② 취소·리뷰·예약 확정/거절 뒤 홈 "진행 중"·"확정 대기 N건"이 30초 동안 옛 상태(postsRevision 안 올림)
+- P2 ①②⑤ 서버 이유를 버리는 곳: 리뷰 등록(409 이미 작성 → 계속 "실패"), 서비스 생성/수정/삭제·옵션 삭제(오프라인인데 "예약이 있는 서비스는…"), 예약 확정, 찜(실패해도 하트 그대로)
+- ✅ P2 전체 서버 검증 오류가 "headcount: 인원수는…"처럼 영어 필드명째 보임 → errorMessage에서 앞 "필드: " 제거
+- P2 ①② 저장 중 시트·대화상자를 닫으면 결과가 버려짐(견적 시트·서비스/옵션 폼·취소/거절 대화상자·예약 시트·리뷰 시트) + 닫힌 시트에 setState
+- ✅ P2 ④ AI 픽 "0곳의 사장님에게 알림을 보냈어요!" 가짜 성공(서버 sentCount 0)
+- ✅ P2 ⑤ 가입 실패를 모두 "이미 가입된 이메일인지 확인"으로 보여 줌(오프라인·5xx·가입 후 자동 로그인 실패 포함)
+- P2 ① 지난 날짜 임시저장 복원 → 서버 400 + 날짜 고르기 assert / 시작일 지난 모집 중 요청은 제목만 고쳐도 저장 안 됨
+- P2 ② 요청 보드 불러오기 실패가 "요청이 없어요"로 보임(재시도 없음)
+- P2 ①② 견적 보내기 연타 시 시트 2개, 거절 연타, 수락 뒤 진행 표시 없음·새로고침 실패 삼킴
+- P3 ①② 글마다 견적 조회 하나가 실패하면 "제안 0개"(_toPostData가 bids=[])
+- P3 ③ 서비스 제목 200·지역 100·옵션명 100자 제한이 입력칸에 없음 → 500 / ✅ 금액·인원 숫자만·자릿수 제한(NumberInputFormatter)
+- P3 ⑤ 채팅 전송 실패해도 목록 미리보기에 보낸 글이 남음, 재조회가 보내는 중 말풍선을 지움, NotificationService start/stop 경쟁(타이머 2개), 로그아웃 뒤 배너 탭 setState
+- P3 ⑤ 홈 Future.wait 하나(찜 목록 등) 실패에 홈 전체가 비어 보임
+- P3 ① 웹 Safari에서 await 뒤 window.open → 토스 팝업 차단 가능(브라우저 확인 못 함)
+- P3 ③ 사진 원본 해상도로 디코드(cacheWidth 없음), 사진 고르기 예외 미처리
+- 백엔드 필요: 목록 N+1(요청마다 /quotes, 서비스마다 /reviews, 채팅방마다 post+quotes+messages = 20방이면 GET 61개) → 목록 응답에 견적 수·최저가·평점·마지막 메시지 / AI 픽 알림 반복 제한(서버에 중복 방지 없음) / 채팅 안 읽음 수 서버 저장
+- 팀 결정: 없음(새로 생긴 것)
+
+**Q338 (11/16 02:40, P1 + P2 일부)**: ① 계정 데이터: `ApiService.resetAccountData()` — 로그아웃·세션 만료 때 kPosts·kServices·kNotifs·kChatRooms·kMyQuotes·mutedNotiTypes·nudgedServices·payTarget·openChatRoomId·거절 기록 비움(`test/account_reset_test.dart`) ② 알림 읽음 한 곳으로: `NotifItem.asRead()`, `ApiService.markNotifsRead(test)`(kNotifs 바꾸고 안 읽은 것만 PATCH, `notifsRevision` 신호), 알림 화면 탭·모두 읽음·배너 탭이 이걸 씀, 홈이 `notifsRevision`을 들어 종 배지 다시 셈, 채팅방을 열면 그 방 메시지 알림 읽음(다음 프레임), 열어 둔 방에 온 메시지 알림은 바로 읽음(`test/notif_read_test.dart`) ③ 사장님: 내 서비스 목록을 받을 때 공개 목록(kServices) 속 내 서비스 바꿔 끼우고 바뀌면 postsRevision(실서버 첫 서비스 등록 직후 견적 버튼·사장님 홈), 서비스 삭제 뒤도 ④ 갱신: 취소/거절 대화상자 성공·예약 확정·리뷰 등록 뒤 postsRevision, 취소 대화상자는 보내는 중 닫기 막음(PopScope), 서비스/옵션 저장 중 시트를 닫아도 목록 다시 받음 ⑤ 서버 이유: createService·updateService·deleteService·deleteServiceOption·confirmReservation·createReview가 false/null 대신 ApiException → 화면이 서버 문구(리뷰 409 "이미 리뷰"면 등록된 것으로 닫음), `ApiService.serverMessage`가 "headcount: …"의 영어 필드명을 뗌(`test/server_message_test.dart`) ⑥ 입력: `NumberInputFormatter`(widgets/common.dart) — 견적·옵션 금액 9자리+콤마, 인원 4자리, 요청 수정 예산 만원 5자리, 읽기는 `digitsOf`(`test/number_input_test.dart`, qa 기대값 '1,140,000'·'700,000') ⑦ AI 픽 보낸 수 0이면 "지금은 알림을 받는 사장님이 없었어요" ⑧ 가입 실패: 이메일 중복이면 서버 문구+이메일 칸, 네트워크면 그 자리에서 "다시 시도", 가입은 됐는데 자동 로그인만 실패면 로그인 화면으로(`qa_real_flow_test` 새 케이스). 테스트 도구(backend_e2e·cleanup_e2e_api)도 새 예외 동작에 맞춤. 검증: analyze(info 4)·실서버 경로 45+1·관련 Mock QA 52 통과. **다음**: 목록 P2 남은 것(저장 중 시트 닫힘 — 견적·예약·리뷰 시트, 지난 날짜 임시저장/수정, 요청 보드 오류 상태, 견적 버튼 연타·거절 연타·수락 진행 표시, 찜 실패 되돌림)

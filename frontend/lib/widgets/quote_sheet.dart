@@ -32,7 +32,7 @@ class _QuoteSheet extends StatefulWidget {
 }
 
 class _QuoteSheetState extends State<_QuoteSheet> {
-  late final _price = TextEditingController(text: widget.price?.toString() ?? '');
+  late final _price = TextEditingController(text: widget.price == null ? '' : formatWon(widget.price!));
   late final _description = TextEditingController(text: widget.description ?? '');
   // 금액 칸에서 키보드 "다음"을 누르면 사이의 예산 칩을 건너뛰고 설명 칸으로 간다
   final _descriptionFocus = FocusNode();
@@ -55,7 +55,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
     ];
   }
   int get _people => _post == null ? 0 : int.tryParse(_post.count.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
-  int? get _priceValue => int.tryParse(_price.text.replaceAll(RegExp(r'[^\d]'), ''));
+  int? get _priceValue => digitsOf(_price.text);
 
   @override
   void initState() {
@@ -112,7 +112,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
   void _setPrice(int v) {
     // 만원 단위로 맞춰 손님이 읽기 쉽게
     final rounded = (v / 10000).round() * 10000;
-    _price.text = '$rounded';
+    _price.text = formatWon(rounded);
     _price.selection = TextSelection.collapsed(offset: _price.text.length);
   }
 
@@ -272,7 +272,7 @@ class _QuoteSheetState extends State<_QuoteSheet> {
               const SizedBox(height: 18),
               const Text('견적 금액', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.dark)),
               const SizedBox(height: 8),
-              TextField(controller: _price, keyboardType: TextInputType.number, textInputAction: TextInputAction.next, onSubmitted: (_) => _descriptionFocus.requestFocus(), decoration: _deco(_budget > 0 ? '예: $_budget' : '예: 350000', suffix: '원')),
+              TextField(controller: _price, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.won], textInputAction: TextInputAction.next, onSubmitted: (_) => _descriptionFocus.requestFocus(), decoration: _deco(_budget > 0 ? '예: ${formatWon(_budget)}' : '예: 350,000', suffix: '원')),
               if (hint != null) ...[
                 const SizedBox(height: 6),
                 hint,

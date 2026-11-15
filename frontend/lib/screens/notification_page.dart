@@ -93,6 +93,7 @@ class _NotificationPageState extends State<NotificationPage> {
           ..addAll(fetched);
         _readState = kNotifs.map((n) => n.isRead).toList();
       });
+      notifsRevision.value++; // 홈 종 배지도 서버 기준으로
     } catch (_) {
       // 조회 실패 시 기존 목록 유지 — 목록이 없으면 "알림 없음" 대신 실패를 알린다
       if (mounted) setState(() => _loadFailed = true);
@@ -123,10 +124,8 @@ void _markAllRead() {
       widget.onUnreadChanged?.call(0);
     });
     
-    // 🔄 미읽음 알림 전체 읽음 처리 — 배치 API 호출
-    for (final notif in kNotifs.where((n) => !n.isRead)) { // 👈 중괄호 추가
-      ApiService.markNotifRead(notif.id);
-    }
+    // 🔄 미읽음 알림 전체 읽음 처리 — kNotifs도 바꿔 홈 종 배지가 0이 된다
+    ApiService.markNotifsRead((_) => true);
   }
 
   // ✅ 필터 적용
@@ -305,7 +304,7 @@ void _markAllRead() {
           final remaining = _readState.where((r) => !r).length;
           widget.onUnreadChanged?.call(remaining);
         });
-        ApiService.markNotifRead(notif.id); // 🔄 PATCH /notifications/:id/read
+        ApiService.markNotifsRead((n) => n.id == notif.id); // 🔄 PATCH /notifications/:id/read — 홈 종 배지도 함께 줄어든다
         if (notif.canOpen) widget.onOpenTarget?.call(notif);
       },
       behavior: HitTestBehavior.opaque,

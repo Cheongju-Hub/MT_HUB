@@ -495,6 +495,36 @@ void main() {
     }, () => server.client);
   }, skip: skip);
 
+  testWidgets('회원가입: 이미 가입된 이메일이면 서버 이유와 함께 이메일 칸으로 돌아간다', (tester) async {
+    setUpQaView(tester, folder: 'real_flow_more');
+    final server = FakeBackend();
+    await http.runWithClient(() async {
+      SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
+      await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
+      await settle(tester);
+      await skipOnboarding(tester);
+      await tapText(tester, '이메일로 가입');
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, '새 사용자');
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, 'dup@test.com');
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).at(0), 'password123');
+      await tester.enterText(find.byType(TextField).at(1), 'password123');
+      await tapText(tester, '다음', contains: false, last: true);
+      await settle(tester);
+      await tapText(tester, '전체 동의하기');
+      await tapText(tester, '가입하고 시작하기');
+      await settle(tester, const Duration(seconds: 3));
+      await shot(tester, '05_signup_dup');
+      expect(findTextLoose('이미 가입된 이메일입니다. 다른 이메일로 가입하거나 로그인해주세요'), findsOneWidget);
+      expect(server.requests, isNot(contains('POST /users/login')));
+      await _finish(tester);
+    }, () => server.client);
+  }, skip: skip);
+
   testWidgets('찜 → 찜 목록, 키워드 알림 추가', (tester) async {
     setUpQaView(tester, folder: 'real_flow_more');
     final server = FakeBackend();

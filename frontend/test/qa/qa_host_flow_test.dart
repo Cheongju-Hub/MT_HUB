@@ -88,7 +88,7 @@ void main() {
     await settle(tester);
     await shot(tester, '02b_edit_sheet');
     final edit = find.descendant(of: find.byType(BottomSheet), matching: find.byType(TextField));
-    expect(tester.widget<TextField>(edit.first).controller!.text, '700000');
+    expect(tester.widget<TextField>(edit.first).controller!.text, '700,000');
     await tester.enterText(edit.first, '650000');
     await tapText(tester, '수정하기', contains: false);
     await settle(tester, const Duration(seconds: 3));

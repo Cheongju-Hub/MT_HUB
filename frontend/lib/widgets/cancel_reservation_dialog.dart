@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
 import 'common.dart';
+import '../models/reverse_data.dart' show postsRevision;
 
 /// 예약 취소 확인 — 환불 예상 금액을 먼저 보여주고 취소한다 (게스트·호스트 공용).
 /// 취소했으면 true를 돌려준다.
@@ -86,6 +87,7 @@ class _CancelDialogState extends State<_CancelDialog> with WidgetsBindingObserve
     setState(() { _submitting = true; _submitError = null; });
     try {
       await ApiService.cancelReservation(widget.reservationId, reason: _reasonCtrl.text);
+      postsRevision.value++; // 홈 진행 중·사장님 확정 대기 수도 바로 (전에는 30초 동안 취소된 예약에 "결제하기"가 남았다)
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
@@ -139,7 +141,10 @@ class _CancelDialogState extends State<_CancelDialog> with WidgetsBindingObserve
   Widget build(BuildContext context) {
     final p = _preview;
     final canCancel = p != null && p.cancellable;
-    return AlertDialog(
+    // 보내는 중에는 닫히지 않게 — 바깥을 눌러 닫으면 서버에선 취소됐는데 목록은 그대로였다
+    return PopScope(
+      canPop: !_submitting,
+      child: AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w900)),
       content: SingleChildScrollView(
@@ -195,6 +200,7 @@ class _CancelDialogState extends State<_CancelDialog> with WidgetsBindingObserve
                 : Text(widget.actionLabel, style: const TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
           ),
       ],
+    ),
     );
   }
 }

@@ -92,7 +92,7 @@ void main() {
         }
         if (who == 'guest') cancelled += await _cancelMine(email);
         for (final s in await ApiService.fetchMyServices()) {
-          if (await ApiService.deleteService(s.id)) {
+          if (await ApiService.deleteService(s.id).catchError((_) => false)) {
             deleted++;
             // ignore: avoid_print
             print('서비스 삭제: ${s.title} ($email)');

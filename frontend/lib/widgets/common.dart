@@ -14,6 +14,40 @@ String formatWon(int v) {
   return buf.toString();
 }
 
+/// 숫자만 받는 입력칸 — 웹 키보드는 문자도 받아 "1.5만"이 15원으로 읽히거나, 서버 Integer(약 21억)를 넘는
+/// 자릿수가 그대로 가서 알 수 없는 오류가 났다. [maxDigits]로 자릿수를 막고, [grouping]이면 1,430,000처럼 콤마를 넣는다.
+/// 읽을 때는 [digitsOf]로 콤마를 뺀다.
+class NumberInputFormatter extends TextInputFormatter {
+  final int maxDigits;
+  final bool grouping;
+  const NumberInputFormatter({required this.maxDigits, this.grouping = false});
+
+  /// 원 단위 금액 (10억 미만)
+  static const won = NumberInputFormatter(maxDigits: 9, grouping: true);
+  /// 인원
+  static const people = NumberInputFormatter(maxDigits: 4);
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length > maxDigits) return oldValue;
+    // 앞자리 0 제거 (0012 → 12), 0 하나는 그대로
+    final trimmed = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+    final text = grouping && trimmed.isNotEmpty ? formatWon(int.parse(trimmed)) : trimmed;
+    // 커서는 뒤에서 몇 번째 숫자였는지를 지킨다 (콤마가 늘거나 줄어도 입력 위치가 튀지 않게)
+    final end = newValue.selection.end.clamp(0, newValue.text.length);
+    final digitsAfter = newValue.text.substring(end).replaceAll(RegExp(r'[^0-9]'), '').length;
+    var offset = text.length;
+    for (var seen = 0; offset > 0 && seen < digitsAfter; offset--) {
+      if (RegExp(r'[0-9]').hasMatch(text[offset - 1])) seen++;
+    }
+    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: offset));
+  }
+}
+
+/// 입력칸 글에서 숫자만 읽는다 ("1,430,000" → 1430000). 숫자가 없으면 null
+int? digitsOf(String text) => int.tryParse(text.replaceAll(RegExp(r'[^0-9]'), ''));
+
 /// 사진 주소 → 이미지. Mock 모드의 사진은 data URI라 네트워크를 타지 않는다
 ImageProvider appImageProvider(String url) => url.startsWith('data:')
     ? MemoryImage(UriData.parse(url).contentAsBytes())

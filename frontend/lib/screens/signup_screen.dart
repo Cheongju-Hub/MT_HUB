@@ -116,11 +116,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
     final ok = await ApiService.signUp(_name, _emailCtrl.text.trim(), _pwCtrl.text);
     if (!mounted) return;
     if (!ok) {
-      setState(() {
-        _loading = false;
-        _emailError = '가입하지 못했어요. 이미 가입된 이메일인지 확인해주세요';
-      });
-      _go(1);
+      // 실패 이유별로 다음 할 일을 — 전에는 오프라인·서버 오류·가입 뒤 자동 로그인 실패까지 모두 "이미 가입된 이메일인지 확인"이었다
+      final why = ApiService.lastAuthError;
+      setState(() => _loading = false);
+      if (why == ApiService.signUpDoneLoginFailed) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why!), behavior: SnackBarBehavior.floating));
+        Navigator.of(context).pop(); // 로그인 화면으로
+        return;
+      }
+      if (why == null || why.contains('이메일')) {
+        setState(() => _emailError = why == null ? '가입하지 못했어요. 이미 가입된 이메일인지 확인해주세요' : '$why 다른 이메일로 가입하거나 로그인해주세요');
+        _go(1);
+        return;
+      }
+      // 네트워크·서버 문제 — 입력은 그대로 두고 다시 누르면 된다
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(why),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.orange,
+        action: SnackBarAction(label: '다시 시도', textColor: Colors.white, onPressed: _signUp),
+      ));
       return;
     }
     // ✅ ApiService.signUp이 가입 후 자동 로그인까지 처리해 UserSession에 JWT를 세팅함

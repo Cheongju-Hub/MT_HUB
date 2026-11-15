@@ -532,6 +532,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!kNotifs.any((e) => e.id == n.id)) {
       setState(() => kNotifs.insert(0, n));
     }
+    // 열어 둔 채팅방에 온 메시지는 이미 본 것 — 안 읽은 알림으로 쌓이면 대화 한 번에 종 배지가 10이 됐다
+    if (n.kind == 'MESSAGE_RECEIVED' && n.targetId != null && n.targetId == openChatRoomId.value) {
+      ApiService.markNotifsRead((e) => e.id == n.id);
+    } else {
+      notifsRevision.value++;
+    }
     // 제안 도착·수락·거절·새 요청·예약 결제·취소는 화면의 데이터도 바뀐 것 — 배너만 띄우면 홈의 "제안 N개"·"확정 대기 예약"이 그대로 남는다
     const dataChanging = {'QUOTE_RECEIVED', 'QUOTE_ACCEPTED', 'QUOTE_REJECTED', 'KEYWORD_POST_MATCHED', 'AI_PICK_REQUEST', 'RESERVATION_CONFIRMED', 'RESERVATION_CANCELLED'};
     if (dataChanging.contains(n.kind)) {

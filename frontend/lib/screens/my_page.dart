@@ -1723,15 +1723,22 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                     onPressed: (rating > 0 && !isSubmitting)
                         ? () async {
                             setModalState(() => isSubmitting = true);
-                            final ok = await ApiService.createReview(
-                              reservationId: reservationId,
-                              rating: rating,
-                              content: reviewCtrl.text.trim(),
-                            );
-                            if (!ok) {
-                              setModalState(() { isSubmitting = false; reviewError = '리뷰 등록에 실패했어요. 잠시 후 다시 시도해주세요'; });
-                              return;
+                            try {
+                              await ApiService.createReview(
+                                reservationId: reservationId,
+                                rating: rating,
+                                content: reviewCtrl.text.trim(),
+                              );
+                            } catch (e) {
+                              // 첫 등록이 시간 초과로 실패한 것처럼 보였어도 서버엔 저장됐을 수 있다 — 다시 누르면 "이미 리뷰를 작성했습니다"(409)라
+                              // 전에는 계속 "실패"만 보이고 창이 닫히지 않았다 → 이미 쓴 리뷰면 등록된 것으로 보고 닫는다
+                              final already = e is ApiException && e.message.contains('이미 리뷰');
+                              if (!already) {
+                                if (ctx.mounted) setModalState(() { isSubmitting = false; reviewError = ApiService.errorMessage(e, fallback: '리뷰 등록에 실패했어요. 잠시 후 다시 시도해주세요'); });
+                                return;
+                              }
                             }
+                            postsRevision.value++; // 홈 "리뷰 쓰기" 카드도 바로 빠진다
                             if (ctx.mounted) Navigator.pop(ctx);
                             await _fetchReviews();
                             // 리뷰 관리에서 썼으면 방금 쓴 리뷰가 보이게 '작성한 리뷰' 쪽으로 넘긴다

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/api_service.dart';
+import 'common.dart';
 
 /// 내 요청글 수정 — 서버의 원본 값을 받아 채우고, 전부 다시 보낸다. 저장했으면 true
 Future<bool> showPostEditSheet(BuildContext context, PostData post) async {
@@ -209,7 +210,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _label('인원'),
-                          TextField(controller: _headcount, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _deco('예: 20', suffix: '명')),
+                          TextField(controller: _headcount, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.people], decoration: _deco('예: 20', suffix: '명')),
                         ],
                       ),
                     ),
@@ -219,7 +220,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _label('예산'),
-                          TextField(controller: _budget, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _deco('예: 100', suffix: '만원')),
+                          TextField(controller: _budget, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter(maxDigits: 5)], decoration: _deco('예: 100', suffix: '만원')),
                         ],
                       ),
                     ),

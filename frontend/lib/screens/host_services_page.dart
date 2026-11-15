@@ -4,7 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../core/korean_text.dart';
 import '../models/models.dart';
-import '../models/reverse_data.dart' show openMySubPage;
+import '../models/reverse_data.dart' show openMySubPage, postsRevision;
+import '../models/user_session.dart';
 import '../services/api_service.dart';
 import '../services/app_mode.dart' show savedHostMode, setHostMode;
 import '../widgets/common.dart';
@@ -39,12 +40,27 @@ class _HostServicesPageState extends State<HostServicesPage> {
     setState(() { _loading = true; _loadError = false; });
     try {
       final services = await ApiService.fetchMyServices();
+      _syncPublicServices(services);
       if (!mounted) return;
       setState(() { _services = services; _loading = false; });
     } catch (_) {
       if (!mounted) return;
       setState(() { _loadError = true; _loading = false; });
     }
+  }
+
+  /// 실서버에서 "사장님인지·맞는 요청·견적 버튼"은 공개 서비스 목록(kServices) 속 내 서비스로 정해진다.
+  /// 그 목록은 홈·탐색에서만 받아, 첫 서비스를 등록해도 앱을 다시 켜기 전까지 견적을 보낼 수 없었다(종류 수정·삭제도 같은 문제)
+  /// → 내 서비스 목록을 받을 때마다 공개 목록 속 내 것을 바꿔 끼우고, 바뀌었으면 홈·요청 보드에 알린다
+  static void _syncPublicServices(List<ServiceItem> mine) {
+    final me = UserSession.instance.userId;
+    if (ApiService.isMockMode || me == null) return; // Mock은 myServiceCategories가 Mock 목록을 바로 읽는다
+    String sig(Iterable<ServiceItem> list) => (list.map((s) => '${s.id}:${s.category}:${s.title}:${s.location}:${s.price}').toList()..sort()).join('|');
+    if (sig(kServices.where((s) => s.hostId == me)) == sig(mine)) return;
+    kServices
+      ..removeWhere((s) => s.hostId == me)
+      ..insertAll(0, mine);
+    postsRevision.value++;
   }
 
   void _openDetail(ServiceItem s) {
@@ -355,18 +371,16 @@ class _HostServicesPageState extends State<HostServicesPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final ok = await ApiService.deleteService(s.id);
-              if (!mounted) return;
-              if (!ok) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('삭제에 실패했어요. 예약이 있는 서비스는 삭제할 수 없어요'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.orange,
-                  duration: Duration(seconds: 2),
-                ));
+              // 실패 이유는 서버 말 그대로 (전에는 오프라인이어도 "예약이 있는 서비스는 삭제할 수 없어요"라고 했다)
+              try {
+                await ApiService.deleteService(s.id);
+              } catch (e) {
+                _snack(_messageOf(e, '삭제하지 못했어요. 네트워크를 확인하고 다시 시도해주세요'));
                 return;
               }
+              if (!mounted) return;
               setState(() => _services.removeWhere((e) => e.id == s.id));
+              _syncPublicServices(_services);
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                 content: Text('서비스를 삭제했어요'),
                 behavior: SnackBarBehavior.floating,
@@ -425,18 +439,13 @@ class _HostServicesPageState extends State<HostServicesPage> {
           TextButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final ok = await ApiService.deleteServiceOption(serviceId: s.id, optionId: o.id);
-              if (!mounted) return;
-              if (!ok) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('옵션 삭제에 실패했어요. 예약 기록이 있는 옵션은 삭제할 수 없어요'),
-                  behavior: SnackBarBehavior.floating,
-                  backgroundColor: AppColors.orange,
-                  duration: Duration(seconds: 2),
-                ));
+              try {
+                await ApiService.deleteServiceOption(serviceId: s.id, optionId: o.id);
+              } catch (e) {
+                _snack(_messageOf(e, '옵션을 삭제하지 못했어요. 네트워크를 확인하고 다시 시도해주세요'));
                 return;
               }
-              await _load();
+              if (mounted) await _load();
             },
             child: const Text('삭제하기', style: TextStyle(color: AppColors.orange, fontWeight: FontWeight.w900)),
           ),
@@ -562,15 +571,17 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             return;
                           }
                           setSheetState(() { submitting = true; error = null; });
-                          String? serviceId;
-                          if (existing == null) {
-                            serviceId = await ApiService.createService(title: titleCtrl.text.trim(), description: descCtrl.text.trim(), region: regionCtrl.text.trim(), categoryLabel: category);
-                          } else {
-                            final ok = await ApiService.updateService(serviceId: existing.id, title: titleCtrl.text.trim(), description: descCtrl.text.trim(), region: regionCtrl.text.trim(), categoryLabel: category);
-                            serviceId = ok ? existing.id : null;
-                          }
-                          if (serviceId == null) {
-                            setSheetState(() { submitting = false; error = '저장에 실패했어요. 다시 시도해주세요'; });
+                          final String serviceId;
+                          try {
+                            if (existing == null) {
+                              serviceId = await ApiService.createService(title: titleCtrl.text.trim(), description: descCtrl.text.trim(), region: regionCtrl.text.trim(), categoryLabel: category);
+                            } else {
+                              await ApiService.updateService(serviceId: existing.id, title: titleCtrl.text.trim(), description: descCtrl.text.trim(), region: regionCtrl.text.trim(), categoryLabel: category);
+                              serviceId = existing.id;
+                            }
+                          } catch (e) {
+                            // 서버가 준 이유(글자 수 등)를 그대로 — 전에는 무엇이든 "다시 시도해주세요"라 다시 해도 같았다
+                            if (sheetCtx.mounted) setSheetState(() { submitting = false; error = _messageOf(e, '저장에 실패했어요. 네트워크를 확인하고 다시 시도해주세요'); });
                             return;
                           }
                           // "서비스 등록하고 사장님 시작하기" — 모드를 직접 고른 적 없으면 첫 등록에서 사장님 모드로. 전에는 마이만 사장님 화면이 되고
@@ -585,8 +596,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
                               photoError = _messageOf(e, '사진을 올리지 못했어요');
                             }
                           }
-                          if (!sheetCtx.mounted) return;
-                          Navigator.pop(sheetCtx);
+                          // 저장 중에 시트를 내려 닫았어도 저장은 됐다 — 목록은 늘 다시 받는다 (전에는 새 서비스·옵션이 안 보였다)
+                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                          if (!mounted) return;
                           await _load();
                           if (photoError != null) {
                             _snack('서비스는 등록했지만 사진은 올리지 못했어요. $photoError');
@@ -739,7 +751,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
   void _showOptionForm(ServiceItem s, {ServiceOptionData? existing}) {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
-    final priceCtrl = TextEditingController(text: existing?.price.toString() ?? '');
+    final priceCtrl = TextEditingController(text: existing == null ? '' : formatWon(existing.price));
     final capacityCtrl = TextEditingController(text: existing?.capacity.toString() ?? '');
     final baseCtrl = TextEditingController(text: existing?.baseCapacity?.toString() ?? '');
     final amenityCtrl = TextEditingController();
@@ -821,7 +833,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                 TextField(controller: nameCtrl, textInputAction: TextInputAction.next, decoration: _fieldDecoration('예: 큰방 (복층)')),
                 const SizedBox(height: 14),
                 _fieldLabel('가격 (${priceUnitOf(s.category).isEmpty ? '기본' : priceUnitOf(s.category)} 기준)'),
-                TextField(controller: priceCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 300000', suffix: '원')),
+                TextField(controller: priceCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.won], decoration: _fieldDecoration('예: 300,000', suffix: '원')),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -830,7 +842,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _fieldLabel('기준 인원 (선택)'),
-                          TextField(controller: baseCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 12', suffix: '명')),
+                          TextField(controller: baseCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.people], decoration: _fieldDecoration('예: 12', suffix: '명')),
                         ],
                       ),
                     ),
@@ -840,7 +852,7 @@ class _HostServicesPageState extends State<HostServicesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _fieldLabel('최대 인원'),
-                          TextField(controller: capacityCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, decoration: _fieldDecoration('예: 20', suffix: '명')),
+                          TextField(controller: capacityCtrl, textInputAction: TextInputAction.next, keyboardType: TextInputType.number, inputFormatters: const [NumberInputFormatter.people], decoration: _fieldDecoration('예: 20', suffix: '명')),
                         ],
                       ),
                     ),
@@ -960,11 +972,12 @@ class _HostServicesPageState extends State<HostServicesPage> {
                             }
                           } catch (e) {
                             // 예약이 있는 옵션의 가격 변경처럼, 서버가 준 이유를 폼에 그대로 보여준다
-                            setSheetState(() { submitting = false; error = _messageOf(e, '저장에 실패했어요. 다시 시도해주세요'); });
+                            if (sheetCtx.mounted) setSheetState(() { submitting = false; error = _messageOf(e, '저장에 실패했어요. 다시 시도해주세요'); });
                             return;
                           }
-                          if (!sheetCtx.mounted) return;
-                          Navigator.pop(sheetCtx);
+                          // 저장 중에 시트를 내려 닫았어도 저장은 됐다 — 목록은 늘 다시 받는다 (전에는 새 서비스·옵션이 안 보였다)
+                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                          if (!mounted) return;
                           await _load();
                           if (photoError != null) {
                             _snack('옵션은 추가했지만 사진은 올리지 못했어요. $photoError');

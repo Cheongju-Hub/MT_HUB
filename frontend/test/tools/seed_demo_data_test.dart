@@ -48,7 +48,7 @@ void main() {
       } else {
         final id = await ApiService.createService(title: s.title, description: s.description, region: s.region, categoryLabel: s.category);
         expect(id, isNotNull, reason: '${s.title} 등록 실패');
-        serviceId = id!;
+        serviceId = id;
         for (final o in s.options) {
           final oid = await ApiService.addServiceOption(
             serviceId: serviceId, name: o.name, description: o.description, price: o.price,

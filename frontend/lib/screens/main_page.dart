@@ -139,6 +139,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
     super.initState();
     postsRevision.addListener(_onRevision);
     savedHostMode.addListener(_onModeChanged);
+    notifsRevision.addListener(_onModeChanged); // 알림을 읽으면 종 배지 숫자를 다시 센다
     _scroll.addListener(_onScroll);
     _fetchHomeData();
   }
@@ -147,6 +148,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
   void dispose() {
     postsRevision.removeListener(_onRevision);
     savedHostMode.removeListener(_onModeChanged);
+    notifsRevision.removeListener(_onModeChanged);
     _scroll.dispose();
     super.dispose();
   }

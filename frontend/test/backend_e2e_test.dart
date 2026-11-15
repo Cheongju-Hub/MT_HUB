@@ -90,7 +90,7 @@ void main() {
         final id = await ApiService.createService(
             title: 'e2e $label', description: '설명', region: '충북 청주', categoryLabel: label);
         expect(id, isNotNull, reason: '$label 서비스 등록');
-        ids[label] = id!;
+        ids[label] = id;
         final opt = await ApiService.addServiceOption(
             serviceId: id, name: '$label 옵션', description: '설명', price: 300000, capacity: 20);
         expect(opt, isNotNull, reason: '$label 옵션 등록');
@@ -436,7 +436,7 @@ void main() {
       expect((await ApiService.fetchMyServices()).map((s) => s.id), isNot(contains(restaurantId)));
 
       // 예약이 있는 펜션은 삭제할 수 없다
-      expect(await ApiService.deleteService(serviceId), isFalse);
+      await expectLater(ApiService.deleteService(serviceId), throwsA(isA<ApiException>()));
     });
 
     test('서비스 이미지를 올리면 주소가 내려오고 실제로 내려받을 수 있다', () async {

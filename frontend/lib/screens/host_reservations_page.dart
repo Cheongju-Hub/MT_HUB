@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../models/models.dart';
 import '../widgets/cancel_reservation_dialog.dart';
 import '../widgets/common.dart';
+import '../models/reverse_data.dart' show postsRevision;
 
 const _kStatusLabel = {
   'PENDING': '대기중', 'CONFIRMED': '확정됨', 'CANCELLED': '취소됨',
@@ -48,13 +49,19 @@ class _HostReservationsPageState extends State<HostReservationsPage> {
   Future<void> _confirm(Map<String, dynamic> r) async {
     final id = '${r['reservationId']}';
     if (!_confirming.add(id)) return;
-    final ok = await ApiService.confirmReservation(id);
+    Object? failure;
+    try {
+      await ApiService.confirmReservation(id);
+      postsRevision.value++; // 홈 "확정 대기 N건"도 바로 줄어든다
+    } catch (e) {
+      failure = e;
+    }
     _confirming.remove(id);
     if (!mounted) return;
-    if (!ok) {
-      // 그사이 손님이 결제(자동 확정)·취소했을 수 있다 — 카드를 최신 상태로
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('예약 확정에 실패했어요. 예약 상태를 다시 불러왔어요'),
+    if (failure != null) {
+      // 그사이 손님이 결제(자동 확정)·취소했을 수 있다 — 서버가 준 이유와 함께 카드를 최신 상태로
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(failure is ApiException ? '${failure.message} · 예약 상태를 다시 불러왔어요' : '예약 확정에 실패했어요. 예약 상태를 다시 불러왔어요'),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
         duration: Duration(seconds: 2),

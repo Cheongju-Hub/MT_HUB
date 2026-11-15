@@ -51,6 +51,9 @@ class NotifItem {
   final String? targetId;
   const NotifItem({required this.id, required this.type, required this.title, required this.body, required this.time, required this.isRead, this.kind = '', this.targetType, this.targetId});
 
+  /// 읽은 상태로 바꾼 사본 (isRead는 final)
+  NotifItem asRead() => NotifItem(id: id, type: type, title: title, body: body, time: time, isRead: true, kind: kind, targetType: targetType, targetId: targetId);
+
   /// 누르면 이동할 곳이 있는지 — AI 픽·관심 알림은 대상이 없어도 요청 보드로 보낸다(main_navigation)
   bool get canOpen => targetId != null || kind == 'AI_PICK_REQUEST' || kind == 'HOST_INTEREST_RECEIVED';
 
@@ -542,6 +545,8 @@ bool quoteClosedForGuest(ChatRoom room) {
 
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchNotifications() 결과로 채워짐)
 final kNotifs = <NotifItem>[];
+/// kNotifs의 읽음·추가가 바뀌면 올라간다 — 홈 종 배지처럼 kNotifs를 세는 화면이 다시 그린다
+final notifsRevision = ValueNotifier<int>(0);
 // ✅ 알림 설정에서 꺼둔 알림 종류 ('quote' | 'chat' | 'review' | 'system') — 목록/벨 표시에서 제외
 final mutedNotiTypes = <String>{};
 

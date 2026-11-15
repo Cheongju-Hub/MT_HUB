@@ -368,7 +368,7 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('최저보다 5% 낮게'));
       await settle(tester);
-      expect(tester.widget<TextField>(price).controller!.text, '1140000');
+      expect(tester.widget<TextField>(price).controller!.text, '1,140,000');
       expect(findTextLoose('가장 싼 견적이 돼요'), findsOneWidget);
       await back(tester);
     }
