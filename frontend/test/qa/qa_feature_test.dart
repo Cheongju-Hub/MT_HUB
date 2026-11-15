@@ -47,8 +47,18 @@ void main() {
     await tab(tester, '마이');
     await tapText(tester, '내 서비스 관리');
     // "독채 전체 (복층)" 옵션 줄의 X — 받은 예약 2건 (화면 밖 다른 탭에도 X 아이콘이 있어 줄 안에서 찾는다)
-    final optionRow = find.ancestor(of: find.text('독채 전체 (복층)'), matching: find.byType(Row)).last;
-    await tester.tap(find.descendant(of: optionRow, matching: find.byIcon(Icons.close_rounded)));
+    // 웹 넓은 화면은 소개 패널과 앱을 감싼 바깥 Row가 더 있어 맨 바깥 줄엔 X가 여러 개다 — X가 하나뿐인 가장 가까운 줄
+    final rows = find.ancestor(of: find.text('독채 전체 (복층)'), matching: find.byType(Row));
+    Finder? closeX;
+    for (var i = 0; i < rows.evaluate().length; i++) {
+      final x = find.descendant(of: rows.at(i), matching: find.byIcon(Icons.close_rounded));
+      if (x.evaluate().length == 1) {
+        closeX = x;
+        break;
+      }
+    }
+    expect(closeX, isNotNull, reason: '옵션 줄의 X를 찾지 못했어요');
+    await tester.tap(closeX!);
     await settle(tester);
     await shot(tester, '01_option_delete_blocked');
     expect(find.text('삭제할 수 없는 옵션이에요'), findsOneWidget);
@@ -86,7 +96,7 @@ void main() {
   testWidgets('사장님 받은 리뷰 · 카테고리 시세', (tester) async {
     setUpQaView(tester, folder: 'feature_misc');
     await startLoggedIn(tester);
-    await tapText(tester, '식당');
+    await tapText(tester, '식당', contains: false); // 웹에선 소개 패널 "펜션·식당·…" 글을 먼저 잡았다
     await shot(tester, '01_category');
     await back(tester);
     await tab(tester, '마이');
