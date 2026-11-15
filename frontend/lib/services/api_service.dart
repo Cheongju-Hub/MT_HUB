@@ -82,7 +82,7 @@ class ApiService {
       price: '₩150,000~', score: '4.7', reviewCount: '3',
       tag: '인기', tagColor: catMeta('펜션').color, cardColor: catMeta('펜션').tint,
       icon: Icons.cabin_rounded, category: '펜션', chips: const ['독채', '바비큐', '단체'],
-      hostName: '숲속스테이', hostBadge: '인증 사장님',
+      hostName: '숲속스테이', hostBadge: '사장님',
       description: '단체 모임에 적합한 넓은 독채 숙소입니다.',
       highlights: const ['최대 20명', '바비큐 시설', '주차 가능'],
       reviews: const [
@@ -107,7 +107,7 @@ class ApiService {
       price: '₩350,000~', score: '0.0', reviewCount: '0',
       tag: '단체 추천', tagColor: AppColors.blue, cardColor: AppColors.blue3,
       icon: Icons.directions_bus_rounded, category: '전세버스', chips: const ['45인승', '왕복', '기사 포함'],
-      hostName: '청주관광버스', hostBadge: '인증 사장님',
+      hostName: '청주관광버스', hostBadge: '사장님',
       description: '단체 모임과 워크숍 이동을 위한 전세버스입니다.',
       highlights: const ['45인승', '보험 가입', '일정 협의 가능'],
       reviews: const [], options: const [
@@ -437,7 +437,7 @@ class ApiService {
         imageUrl: photo, images: [ImageItem(id: 'demo-img-$n', url: photo)],
         id: 'demo-svc-$n', title: d.title, location: d.region, price: '₩${_formatWon(minPrice)}~',
         score: avg.toStringAsFixed(1), reviewCount: '${reviews.length}', tag: '', tagColor: style.$1, cardColor: style.$2,
-        icon: style.$3, category: d.category, chips: d.highlights, hostName: d.host, hostBadge: '인증 사장님',
+        icon: style.$3, category: d.category, chips: d.highlights, hostName: d.host, hostBadge: '사장님',
         description: d.description, highlights: d.highlights, reviews: reviews, options: options,
       );
     }).toList();
@@ -989,7 +989,7 @@ class ApiService {
           time: '방금',
           color: bid.color,
           icon: Icons.storefront_rounded,
-          isOnline: true,
+          isOnline: false, // 접속 상태는 서버에 없다 — Mock만 초록 점이 떠 실서버와 달랐다
           quotePrice: bid.price,
           quotePeriod: start == end ? start.replaceAll('-', '.') : '${start.replaceAll('-', '.')} — ${end.replaceAll('-', '.')}',
           quotePeople: post.count,
