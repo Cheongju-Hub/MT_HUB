@@ -58,6 +58,11 @@ void main() {
 
   testWidgets('운영 데이터 재생: $_account', (tester) async {
     setUpQaView(tester, folder: 'prod_replay_$_account');
+    // 앞 실행(응답을 덜 받은 상태)의 스크린샷이 남으면 "제안 0" 같은 옛 화면을 지금 것으로 착각한다 — 지우고 시작
+    final out = Directory('build/qa/prod_replay_$_account');
+    for (final f in out.listSync().whereType<File>()) {
+      if (f.path.endsWith('.png') || f.path.endsWith('suspicious.txt')) f.deleteSync();
+    }
     await http.runWithClient(() async {
       SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
       await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
@@ -73,6 +78,17 @@ void main() {
       await settle(tester, const Duration(seconds: 3));
 
       await shot(tester, '01_home');
+      // ignore: avoid_print
+      print('kPosts ${kPosts.length}개, 내 글: ${kPosts.where((p) => p.userId == UserSession.instance.userId).map((p) => '${p.id}(제안 ${p.bids.length})').join(', ')}');
+      // 손님 홈의 핵심 버튼 — 진행 중 내 요청의 "제안 N개 비교하고 고르기"
+      if (await tapText(tester, '비교하고 고르기')) {
+        await settle(tester, const Duration(seconds: 2));
+        await shot(tester, '01b_compare');
+        // ignore: avoid_print
+        print('비교 화면 뒤 내 글: ${kPosts.where((p) => p.userId == UserSession.instance.userId).map((p) => '${p.id}(제안 ${p.bids.length})').join(', ')}');
+        await back(tester);
+        await settle(tester);
+      }
       await scrollShot(tester, '02_home_scrolled');
       await scrollShot(tester, '03_home_bottom', by: 1400);
       await tab(tester, '탐색');
