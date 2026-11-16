@@ -566,7 +566,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             ),
                           ],
                         )
-                      : _isOwner && !post.isOpen
+                      : _isOwner && !acceptsBids(post) // 이용일이 지난 모집 중 요청도 — 서버가 수락을 막으니 "최저가 수락" 대신 새 날짜로 다시 요청
                       // ── 끝난 내 요청: 같은 조건으로 새 요청서를 연다 (정기 모임) ──────
                       ? OutlinedButton.icon(
                           onPressed: () {
