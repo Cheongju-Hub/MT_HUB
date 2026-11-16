@@ -1108,7 +1108,15 @@ class ApiService {
   static Future<List<Map<String, dynamic>>> fetchMyQuotes() async {
     if (isMockMode) return _mockSentQuotes.map((q) => Map<String, dynamic>.from(q)).toList();
     final list = await _request('GET', '/quotes/me') as List<dynamic>;
-    return list.cast<Map<String, dynamic>>();
+    return newestById(list.cast<Map<String, dynamic>>(), 'quoteId');
+  }
+
+  /// 서버 목록(정렬 없음 = 오래된 것부터)을 번호가 큰 것(최신)부터. 번호가 아니면 받은 순서 그대로
+  static List<Map<String, dynamic>> newestById(List<Map<String, dynamic>> list, String key) {
+    final ids = list.map((m) => int.tryParse('${m[key]}')).toList();
+    if (ids.any((id) => id == null)) return list;
+    final order = List<int>.generate(list.length, (i) => i)..sort((a, b) => ids[b]!.compareTo(ids[a]!));
+    return [for (final i in order) list[i]];
   }
 
   /// 화면의 카테고리 이름 → 서버 코드
@@ -1698,7 +1706,8 @@ class ApiService {
       return List<ChatRoom>.unmodifiable(_mockChatRooms);
     }
     final list = await _request('GET', '/chatrooms') as List<dynamic>;
-    return await Future.wait(list.map((c) => _toChatRoom(c as Map<String, dynamic>)));
+    // 서버는 오래된 방부터 준다 — 새로 생긴 방(새 제안)이 목록 맨 아래에 붙어 "안 왔다"처럼 보였다 → 새 방부터
+    return await Future.wait(newestById(list.cast<Map<String, dynamic>>(), 'chatroomId').map(_toChatRoom));
   }
 
   static Future<ChatRoom> _toChatRoom(Map<String, dynamic> m) async {
@@ -1932,7 +1941,16 @@ class ApiService {
   static Future<List<Map<String, dynamic>>> fetchMyReservations() async {
     if (isMockMode) return _mockReservations.map((r) => Map<String, dynamic>.from(r)).toList();
     final list = await _request('GET', '/reservations/me') as List<dynamic>;
-    return list.cast<Map<String, dynamic>>();
+    return newestById(list.cast<Map<String, dynamic>>(), 'reservationId').map((r) {
+      // 바로 예약은 서버 optionName이 옵션 이름뿐("독채 전체")이라 어느 가게인지 안 보였다 — 서비스 이름을 앞에 붙인다(Mock과 같게).
+      // 견적 수락 예약은 서버가 둘 다 요청 제목으로 주므로 그대로
+      final service = r['serviceTitle'] as String?;
+      final option = r['optionName'] as String?;
+      if (r['quoteId'] == null && service != null && service.isNotEmpty && option != null && !option.startsWith(service)) {
+        return {...r, 'optionName': ' · '};
+      }
+      return r;
+    }).toList();
   }
 
   /// 게스트가 취소할 때의 환불 규정 — 백엔드 기본 규정과 같다 (Mock 모드 전용)
@@ -2035,7 +2053,7 @@ class ApiService {
   static Future<List<Map<String, dynamic>>> fetchMyReviews() async {
     if (isMockMode) return List.of(_mockReviews);
     final list = await _request('GET', '/reviews/me') as List<dynamic>;
-    return list.cast<Map<String, dynamic>>();
+    return newestById(list.cast<Map<String, dynamic>>(), 'reviewId');
   }
 
   /// 호스트인 내가 받은 리뷰 전체 — (리뷰, 서비스 이름). 견적 수락 예약의 리뷰는 서비스 이름이 없다

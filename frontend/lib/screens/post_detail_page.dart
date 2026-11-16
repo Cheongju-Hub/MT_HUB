@@ -1161,7 +1161,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           ),
                           child: Text('채팅하기', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: bid.color)),
                         ),
-                      if (_post.isOpen) ...[
+                      if (acceptsBids(_post)) ...[ // 이용일이 지난 요청은 서버가 수락을 막는다("일정이 이미 지난 요청") — 버튼을 보이지 않는다
                       // 견적 거절 — 전에는 ✕ 아이콘(이름 "닫기")만 있어 카드를 닫는 버튼처럼 보였다
                       TextButton(
                         onPressed: () => _confirmRejectBid(bid),
