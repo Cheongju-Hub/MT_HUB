@@ -138,7 +138,7 @@ class _HostQuotesPageState extends State<HostQuotesPage> {
   Widget _buildCard(Map<String, dynamic> q) {
     final status = q['status'] as String? ?? 'PENDING';
     final post = _postOf(q);
-    // 손님이 다른 제안을 수락하거나 요청을 마감해도 서버는 이 견적을 PENDING으로 둔다 —
+    // 손님이 요청을 직접 마감하면 서버는 이 견적을 PENDING으로 둔다(다른 제안을 수락한 경우는 서버가 REJECTED로 바꿈) —
     // "답변 대기"로 두면 오지 않을 답을 기다리게 되니, 글 상태로 실제 결과를 보여 준다
     final closedForMe = status == 'PENDING' && post != null && !post.isOpen;
     final statusLabel = closedForMe

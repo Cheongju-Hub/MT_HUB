@@ -284,3 +284,5 @@
 **마감 검증 (11:24)**: Q344 뒤 analyze(info 4)·실서버 경로 40(+찜·견적 대체)·Mock(core_flow·visitor_tour·reject_mock·e2e_title_filter) 7 통과. CI 전체(Mock 전체·xl·small_large)는 이 PC가 느려 11:59 전에 못 끝나 돌리지 않음 → 다음 대화 첫 일
 
 **Q345 (11/16 11:35)**: Q344 남은 것 — 내 요청 상세 아래 버튼 체인의 "끝난 내 요청" 조건을 `!post.isOpen` → `!acceptsBids(post)`로: 이용일이 지난 모집 중 요청은 "최저가 수락 ₩…"(서버가 막음) 대신 "같은 조건으로 다시 요청". 검증: analyze(info 4)·Mock core_flow·host_flow·visitor_tour 8·실서버 경로 real_flow·error_states 30 통과
+
+**Q346 (11/16 11:56)**: `host_quotes_page.dart` 141행 낡은 주석 바로잡음(수락 때 다른 견적은 서버가 REJECTED, 직접 마감만 PENDING으로 남음). 주석만 — 동작 변경 없음
