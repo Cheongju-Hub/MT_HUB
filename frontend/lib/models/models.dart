@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import 'reverse_data.dart' show acceptsBids;
 
 // ── RefundPreview — 예약을 취소하면 얼마를 돌려받는지 (GET /reservations/{id}/refund-preview)
 class RefundPreview {
@@ -540,7 +541,16 @@ bool quoteClosedForGuest(ChatRoom room) {
   if (room.quoteStatus != null && room.quoteStatus != 'PENDING') return false;
   if (siblingAccepted) return true;
   final post = kPosts.where((p) => p.id == room.postId).firstOrNull;
-  return post != null && !post.isOpen;
+  // 이용일이 지난 "모집 중" 요청도 — 서버가 수락을 막는다("일정이 이미 지난 요청"). 요청 상세(Q345)와 같은 기준
+  return post != null && !acceptsBids(post);
+}
+
+/// 마감(CLOSED)된 제안의 이유 — 다른 제안 수락 / 이용일 지남 / 손님이 마감
+String quoteClosedReason(ChatRoom room) {
+  if (kChatRooms.any((r) => r.id != room.id && r.postId == room.postId && r.quoteStatus == 'ACCEPTED')) return '다른 제안을 수락해 마감된 요청이에요';
+  final post = kPosts.where((p) => p.id == room.postId).firstOrNull;
+  if (post != null && post.isOpen) return '이용일이 지나 수락할 수 없는 요청이에요';
+  return '마감된 요청이에요';
 }
 
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchNotifications() 결과로 채워짐)

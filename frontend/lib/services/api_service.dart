@@ -1947,7 +1947,7 @@ class ApiService {
       final service = r['serviceTitle'] as String?;
       final option = r['optionName'] as String?;
       if (r['quoteId'] == null && service != null && service.isNotEmpty && option != null && !option.startsWith(service)) {
-        return {...r, 'optionName': ' · '};
+        return {...r, 'optionName': '$service · $option'};
       }
       return r;
     }).toList();

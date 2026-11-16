@@ -57,6 +57,8 @@ final aiPickDraft = ValueNotifier<String?>(null);
 /// 이번 매칭에서 알림을 보낸 서비스 — "요청도 올려서 제안 더 받기"로 올린 요청에 '이미 보냄'으로 이어 붙인다
 /// (안 그러면 요청이 올라간 직후 같은 사장님께 또 보내라고 권했다)
 List<String> _lastAiPickSent = const [];
+/// 그중 서버가 실제로 알린 곳 수(sentCount) — 알림을 끈 사장님은 빠진다. 요청 완료 창 "N곳엔 이미 알렸어요"는 이 숫자로
+int _lastAiPickCount = 0;
 
 class AiPickPage extends StatefulWidget {
   final void Function(String category, Map<String, dynamic> prefill) onOpenNeeds;
@@ -113,6 +115,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     Map<String, dynamic> prefillFor(String cat) => parsed.cat == cat ? parsed.prefill : _parse(text, cat).prefill;
 
     _lastAiPickSent = const [];
+    _lastAiPickCount = 0;
     // 매칭 화면은 "견적 게시글도 등록할까요?"를 누르면 그 카테고리를 돌려준다
     final postCat = await Navigator.of(context).push<String>(
       PageRouteBuilder(
@@ -123,7 +126,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
       ),
     );
     if (postCat == null || !mounted) return;
-    widget.onOpenNeeds(postCat, {...prefillFor(postCat), '_note': text, '_aiPickSent': _lastAiPickSent}); // 원문은 요청서 "추가로 전할 말"로
+    widget.onOpenNeeds(postCat, {...prefillFor(postCat), '_note': text, '_aiPickSent': _lastAiPickSent, '_aiPickCount': _lastAiPickCount}); // 원문은 요청서 "추가로 전할 말"로
   }
 
   // ── 규칙 기반 파서 ───────────────────────────
@@ -622,7 +625,10 @@ class _AiMatchPageState extends State<_AiMatchPage> {
         conditions: widget.prefillFor(cat),
         serviceIds: ids,
       );
-      _lastAiPickSent = ids;
+      // 0곳이면(모두 알림 꺼 둠) "이미 알렸어요"·"이미 보냄"이 거짓이 된다 → 비워 둔다.
+      // 일부만 갔을 때 어느 곳이 빠졌는지는 서버가 주지 않는다 — 빠진 곳은 알림을 꺼 둔 곳이라 다시 보내도 안 가므로 목록은 그대로 둔다
+      _lastAiPickSent = count > 0 ? ids : const [];
+      _lastAiPickCount = count;
       if (!mounted) return;
       setState(() {
         _sending = false;

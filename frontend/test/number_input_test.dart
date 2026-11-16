@@ -37,6 +37,23 @@ void main() {
     expect(v.selection.baseOffset, 0);
   });
 
+  test('금액 입력: 콤마 앞에서 Delete 키 → 그 뒤 숫자가 지워진다(앞 숫자 아님)', () {
+    final v = NumberInputFormatter.won.formatEditUpdate(
+      const TextEditingValue(text: '1,234,000', selection: TextSelection.collapsed(offset: 1)),
+      const TextEditingValue(text: '1234,000', selection: TextSelection.collapsed(offset: 1)),
+    );
+    expect(v.text, '134,000');
+    expect(v.selection.baseOffset, 1);
+  });
+
+  test('금액 입력: 전체 선택 뒤 같은 숫자를 콤마 없이 붙여넣어도 그대로', () {
+    final v = NumberInputFormatter.won.formatEditUpdate(
+      const TextEditingValue(text: '1,000', selection: TextSelection(baseOffset: 0, extentOffset: 5)),
+      const TextEditingValue(text: '1000', selection: TextSelection.collapsed(offset: 4)),
+    );
+    expect(v.text, '1,000');
+  });
+
   test('인원 입력: 숫자 4자리까지', () {
     expect(_type(NumberInputFormatter.people, '', '20명').text, '20');
     expect(_type(NumberInputFormatter.people, '1000', '10000').text, '1000');

@@ -246,6 +246,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final cat = category ?? await showCategoryPickerSheet(context);
     if (cat == null || !mounted) return;
     _aiPickSentForForm = ((prefill?['_aiPickSent'] as List?) ?? const []).whereType<String>().toList();
+    _aiPickCountForForm = (prefill?['_aiPickCount'] as int?) ?? _aiPickSentForForm.length;
     Navigator.of(context).push(
       SlideRoute(
         page: NeedsFormPage(
@@ -261,6 +262,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   /// AI 픽에서 알림을 보낸 뒤 "요청도 올려서" 연 요청서면, 그때 알린 서비스 — 올라간 요청에 '이미 보냄'으로 붙인다
   List<String> _aiPickSentForForm = const [];
+  /// 그중 서버가 실제로 알린 곳 수 — 알림을 끈 사장님은 빠져서 위 목록보다 작을 수 있다
+  int _aiPickCountForForm = 0;
 
   // ✅ 요청이 올라간 직후 — 게시글/내 견적/알림에 반영하고 탐색 > 내 요청으로 이동
   void _onRequestCreated(Map<String, String> q) {
@@ -294,8 +297,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (_aiPickSentForForm.isNotEmpty) {
       nudgedServices.value = {...nudgedServices.value, post.id: {...nudgedFor(post.id), ..._aiPickSentForForm}};
     }
-    final aiPickAlerted = _aiPickSentForForm.length;
+    final aiPickAlerted = _aiPickCountForForm;
     _aiPickSentForForm = const [];
+    _aiPickCountForForm = 0;
     kMyQuotes.insert(0, {
       'postId': post.id,
       'title': post.title,

@@ -32,17 +32,26 @@ class NumberInputFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     var digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
     final end = newValue.selection.end.clamp(0, newValue.text.length);
-    // 콤마 바로 뒤에서 지우기 — 콤마만 빠지고 숫자는 그대로라 다시 같은 글이 돼, 아무리 눌러도 안 지워졌다 → 그 앞 숫자를 지운다
+    // 커서는 뒤에서 몇 번째 숫자였는지를 지킨다 (콤마가 늘거나 줄어도 입력 위치가 튀지 않게)
+    var digitsAfter = newValue.text.substring(end).replaceAll(RegExp(r'[^0-9]'), '').length;
+    // 콤마 하나만 지운 경우 — 콤마만 빠지고 숫자는 그대로라 다시 같은 글이 돼, 아무리 눌러도 안 지워졌다.
+    // 백스페이스(커서가 한 칸 앞으로)면 콤마 앞 숫자, Delete 키(웹·노트북, 커서 그대로)면 콤마 뒤 숫자를 지운다.
+    // 같은 숫자를 붙여넣기("1,000" 전체 선택 → "1000")처럼 콤마 하나만 지운 게 아니면 건드리지 않는다
+    final old = oldValue.text;
+    final oldEnd = oldValue.selection.end;
+    final oneCommaRemoved = grouping && oldValue.selection.isCollapsed && newValue.text.length == old.length - 1 &&
+        digits == old.replaceAll(RegExp(r'[^0-9]'), '');
     final before = newValue.text.substring(0, end).replaceAll(RegExp(r'[^0-9]'), '').length;
-    if (grouping && newValue.text.length < oldValue.text.length && before > 0 && digits == oldValue.text.replaceAll(RegExp(r'[^0-9]'), '')) {
+    if (oneCommaRemoved && end == oldEnd - 1 && oldEnd - 1 >= 0 && old[oldEnd - 1] == ',' && before > 0) {
       digits = digits.substring(0, before - 1) + digits.substring(before);
+    } else if (oneCommaRemoved && end == oldEnd && oldEnd < old.length && old[oldEnd] == ',' && before < digits.length) {
+      digits = digits.substring(0, before) + digits.substring(before + 1);
+      digitsAfter--;
     }
     if (digits.length > maxDigits) return oldValue;
     // 앞자리 0 제거 (0012 → 12), 0 하나는 그대로
     final trimmed = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
     final text = grouping && trimmed.isNotEmpty ? formatWon(int.parse(trimmed)) : trimmed;
-    // 커서는 뒤에서 몇 번째 숫자였는지를 지킨다 (콤마가 늘거나 줄어도 입력 위치가 튀지 않게)
-    final digitsAfter = newValue.text.substring(end).replaceAll(RegExp(r'[^0-9]'), '').length;
     var offset = text.length;
     for (var seen = 0; offset > 0 && seen < digitsAfter; offset--) {
       if (RegExp(r'[0-9]').hasMatch(text[offset - 1])) seen++;

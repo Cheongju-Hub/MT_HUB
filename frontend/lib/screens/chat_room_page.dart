@@ -249,7 +249,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final sent = <String, dynamic>{'isMe': true, 'text': text, 'time': _nowTimeStr()};
-    _sendBaseline[sent] = _messages.where((m) => m['isMe'] == true && m['text'] == text && !_sending.contains(m)).length;
+    // 기록을 받기 전이면 같은 글이 몇 개였는지 모른다 — 기준을 0으로 두면 예전 "네"를 이 말로 착각해 말풍선이 사라졌다 → 보내기가 끝날 때까지 남긴다
+    _sendBaseline[sent] = _isLoading ? 1 << 30 : _messages.where((m) => m['isMe'] == true && m['text'] == text && !_sending.contains(m)).length;
     _sending.add(sent);
     setState(() {
       _messages.add(sent);
@@ -374,7 +375,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                   switch (_quoteStatus) {
                     'ACCEPTED' => widget.room.isGuest ? '제안을 수락했어요 ✓' : '손님이 견적을 수락했어요 ✓',
                     'REJECTED' => widget.room.isGuest ? '거절한 제안이에요' : keepWords('이번에는 선택되지 않은 견적이에요'),
-                    'CLOSED' => keepWords('다른 제안을 수락해 마감된 요청이에요'),
+                    'CLOSED' => keepWords(quoteClosedReason(widget.room)),
                     _ => widget.room.isGuest ? '제안서가 도착했어요! 확인해보세요' : '보낸 견적서를 확인해보세요',
                   },
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primary),

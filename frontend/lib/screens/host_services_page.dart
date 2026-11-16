@@ -56,6 +56,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
   static void _syncPublicServices(List<ServiceItem> mine) {
     final me = UserSession.instance.userId;
     if (ApiService.isMockMode || me == null) return; // Mock은 myServiceCategories가 Mock 목록을 바로 읽는다
+    // 공개 목록을 아직 못 받았으면(로그아웃 직후 홈 불러오기 실패 등) 끼우지 않는다 — 내 서비스만 들어가면 목록이 "받은 것"으로 보여
+    // 탐색이 다시 불러오지 않고, 내 서비스는 탐색에서 빠지므로 빈 화면만 남았다. 다음 홈·탐색 불러오기에 내 것도 함께 온다
+    if (kServices.isEmpty) return;
     String sig(Iterable<ServiceItem> list) => (list.map((s) => '${s.id}:${s.category}:${s.title}:${s.location}:${s.price}').toList()..sort()).join('|');
     if (sig(kServices.where((s) => s.hostId == me)) == sig(mine)) return;
     kServices

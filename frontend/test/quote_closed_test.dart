@@ -34,4 +34,41 @@ void main() {
     kChatRooms.addAll([_room('a', 'ACCEPTED'), b]);
     expect(quoteClosedForGuest(b), isFalse);
   });
+
+  PostData post(String deadline, {String status = 'RECRUITING'}) => PostData(
+        id: 'p1', title: '20명 펜션', cat: '펜션', catEmoji: '', loc: '', count: '20명', budget: '', bidCount: 1,
+        authorName: '손님', authorBadge: '손님', detail: '', deadline: deadline, tags: const [], bids: const [], status: status,
+      );
+  String day(int offset) {
+    final d = DateTime.now().add(Duration(days: offset));
+    return '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
+  }
+
+  test('이용일이 지난 모집 중 요청의 제안은 마감 — 서버가 수락을 막는다', () {
+    final b = _room('b', 'PENDING');
+    kChatRooms.add(b);
+    kPosts.add(post(day(-1)));
+    expect(quoteClosedForGuest(b), isTrue);
+    expect(quoteClosedReason(b), '이용일이 지나 수락할 수 없는 요청이에요');
+    kPosts.clear();
+  });
+
+  test('오늘이 이용일이면 아직 수락할 수 있다', () {
+    final b = _room('b', 'PENDING');
+    kChatRooms.add(b);
+    kPosts.add(post(day(0)));
+    expect(quoteClosedForGuest(b), isFalse);
+    kPosts.clear();
+  });
+
+  test('마감 이유: 다른 제안 수락 / 손님이 마감', () {
+    final b = _room('b', 'PENDING');
+    kChatRooms.addAll([_room('a', 'ACCEPTED'), b]);
+    expect(quoteClosedReason(b), '다른 제안을 수락해 마감된 요청이에요');
+    kChatRooms.removeWhere((r) => r.id == 'a');
+    kPosts.add(post(day(3), status: 'CLOSED'));
+    expect(quoteClosedForGuest(b), isTrue);
+    expect(quoteClosedReason(b), '마감된 요청이에요');
+    kPosts.clear();
+  });
 }
