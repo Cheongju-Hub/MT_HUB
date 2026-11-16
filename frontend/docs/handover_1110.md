@@ -297,7 +297,9 @@
 
 **검증 (11/16 오후)**: Mock 109·실서버 경로 40·xl 69·새 단위 테스트 35 통과, small_large는 한 번에 돌리면 이 PC 메모리 부족으로 66개 뒤 멈춤 → 6파일씩 나눠 34파일 전부 통과(`for` 묶음 실행, 묶음마다 새 프로세스). 운영 재생: 손님·사장님, phone·xl, 전시 설정(DEMO_ACCOUNTS) — 이상한 글자 0, 화면 정상.
 
-**다음 대화 시작점 (Q350 뒤)**: 로컬 develop은 origin보다 67개 앞(Q338~Q350), push 보류(11/18 계획, "push·배포 순서" 절). 백엔드 미커밋 L-05~L-09 그대로(stash 금지). CI 명령은 `.github/workflows/frontend-ci.yml`과 같게(로컬은 `-j 1`, small_large는 6파일 묶음). 남은 Claude 일: ① 팀 정리(cleanup_e2e.sql, "조한서;ㅣㅏㅣ" 글) 뒤 `prod_snapshot.ps1` → `prod_replay_test`로 운영 화면 한 번 더 ② 11/18 push 전 CI 전체 + 웹 빌드 ③ 그 외엔 버그·첫인상만. 서버 몫은 backend_todo "11/16 공학 점검에서 나온 서버 몫" 절.
+**다음 대화 시작점 (Q351 뒤 — 맨 아래 Q351 행도 볼 것)**: 로컬 develop은 origin보다 70개 앞(Q338~Q351), push 보류(11/18 계획, "push·배포 순서" 절). 백엔드 미커밋 L-05~L-09 그대로(stash 금지). CI 명령은 `.github/workflows/frontend-ci.yml`과 같게(로컬은 `-j 1`, small_large는 6파일 묶음). 남은 Claude 일: ① 팀 정리(cleanup_e2e.sql, "조한서;ㅣㅏㅣ" 글) 뒤 `prod_snapshot.ps1` → `prod_replay_test`로 운영 화면 한 번 더 ② 11/18 push 전 CI 전체 + 웹 빌드 ③ 그 외엔 버그·첫인상만. 서버 몫은 backend_todo "11/16 공학 점검에서 나온 서버 몫" 절.
 추가(15:40): 웹 릴리스 빌드(`--dart-define-from-file=config/exhibition.json`) 성공. 운영 첫 화면 GET 묶음(목록 8 + 견적·리뷰 91) 실제 시간을 재려 했으나 15:35쯤 운영 서버가 응답 없음(시간 초과 — 꺼 둔 시간대로 보임) → 서버 켜지면 다시 재기. (Dart `http`로 붙은 시도도 같은 때 "세마포 제한 시간 만료"로 실패 — 서버가 꺼져서인지 Dart 쪽 문제인지는 확인 못 함. 운영 읽기는 검증된 PowerShell 도구로.)
 
 **Q351 (15:50, 오후 변경 독립 검토)**: 서브에이전트가 Q347~Q350 앱 코드를 다시 읽음 — 큰 버그 없음, 3건: ① Q347의 "공개 목록이 비어 있으면 내 서비스 끼우지 않기"가 서비스 0개인 새 DB에선 원래 문제(첫 서비스 등록 뒤 견적 버튼 없음)를 되살림 → `kServicesLoaded`(models.dart, 홈·탐색이 서버 목록을 받으면 true, `resetAccountData`에서 false)로 "못 받음"과 "0개"를 가름, 탐색 `_ensureServices`도 같은 표시 ② 기록 받기 전 보낸 말풍선이 그 사이 받은 기록과 겹쳐 둘로 보일 수 있음 → 보내기가 끝나면 조용히 한 번 더 받기 ③ (한계, 그대로) 손님이 A를 직접 거절한 뒤 B를 수락하면 앱은 A를 L-05 자동 거절과 구별 못 해 다음 추천에 A가 다시 나옴 — 서버가 거절 주체를 주지 않음(필요하면 Quote 응답에 `rejectedBy`). 금액 입력·마감 판정·AI 픽 수·가입 단계는 문제없음 확인.
+
+**마감 검증 (16:12, Q351 뒤)**: CI 전체 — Mock 138(단위 테스트 13개 파일 + test/qa)·실서버 경로 42·xl 69 통과, suspicious 0. 웹 릴리스 빌드(전시 설정) 15:30 성공.
