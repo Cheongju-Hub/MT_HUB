@@ -419,6 +419,8 @@ void main() {
       await tapText(tester, '예약 내역');
       await settle(tester);
       await shot(tester, '05_reservation');
+      // 바로 예약 카드 제목은 "서비스 · 옵션" — Q344에서 보간이 빠져 " · "만 보였는데 아무 테스트도 몰랐다 (Q347)
+      expect(find.textContaining('청주 숲속 펜션 · 단체동 1박'), findsWidgets);
       await tapText(tester, '예약 취소');
       await settle(tester, const Duration(seconds: 2));
       await shot(tester, '06_refund_preview');
