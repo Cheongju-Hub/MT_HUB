@@ -102,7 +102,8 @@ void main() {
         await scrollShot(tester, '07_service_scrolled', by: 900);
         await _pop(tester);
       }
-      await scrollToTop(tester);
+      // 상세에서 나온 뒤 목록이 아래로 내려가 있어 맨 위의 "요청 보드" 탭이 안 보였다 — 목록을 맨 위로
+      await _top(tester);
       await tapText(tester, '요청 보드');
       await settle(tester);
       await shot(tester, '08_board');
@@ -153,5 +154,14 @@ void main() {
 /// 맨 위 화면 닫기 — 스크롤한 상세 화면은 뒤로 아이콘이 화면 밖이라 harness `back()`의 아이콘 탭이 빗나갔다
 Future<void> _pop(WidgetTester tester) async {
   await Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop();
+  await settle(tester);
+}
+
+/// 보이는 세로 목록을 모두 맨 위로 — 탭을 다시 누르거나 끌어 올리는 것으로는 탐색 목록이 맨 위로 오지 않았다
+Future<void> _top(WidgetTester tester) async {
+  for (final e in find.byType(Scrollable).hitTestable().evaluate()) {
+    final s = (e as StatefulElement).state as ScrollableState;
+    if (s.position.axis == Axis.vertical && s.position.pixels > 0) s.position.jumpTo(0);
+  }
   await settle(tester);
 }
