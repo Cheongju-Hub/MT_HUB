@@ -140,6 +140,7 @@ Future<void> shot(WidgetTester tester, String name) async {
     File('${_outDir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
   _recordEllipsis(boundary, name);
+  _recordSuspicious(boundary, name);
 }
 
 /// 화면 안에서 "…"로 잘린 글자를 `ellipsis.txt`에 모은다 — 작은 폰·큰 글씨에서 숫자·핵심 정보가 잘리는 곳을 찾으려고(오류는 아님)
@@ -343,4 +344,38 @@ Future<void> switchMode(WidgetTester tester, {required bool toHost}) async {
     await tapText(tester, other, contains: false);
   }
   await settle(tester);
+}
+
+/// 화면에 보이면 안 되는 글자 — 값이 비어 구분자만 남은 " · ", 보간 실패("null", "Instance of", "NaN"), 빈 금액("₩0"은 제외)
+/// `suspicious.txt`에 모은다(테스트 파일마다 따로 돌아 지우지 않고 이어 붙인다 — 실행 전에 `rm build/qa/*/suspicious.txt`). Q344에서 바로 예약 제목이 " · "만 남았는데 아무 테스트도 몰랐다(Q347) → 같은 종류를 화면 전체에서 찾는다
+final _suspiciousSeen = <String>{};
+final _suspiciousPatterns = <RegExp>[
+  RegExp(r'\bnull\b'),
+  RegExp(r'Instance of'),
+  RegExp(r'\bNaN\b|\bInfinity\b'),
+  // 앞뒤 값이 다 빠져 구분자만 남은 글(" · "). "35명 · ", " · 대청호스테이"처럼 Row·Wrap에 나눠 그린 조각은 정상이라 잡지 않는다
+  RegExp(r'^\s*[·|,/]\s*$'),
+  RegExp(r'\s·\s+·\s'), // 가운데 값이 빠진 구분자
+  RegExp(r'₩\s*($|[^\d])'), // 금액이 빠진 ₩
+  RegExp(r'\$\{|\$[a-zA-Z_]'), // 보간되지 않은 코드 조각
+  RegExp(r'\(\s*\)|\[\s*\]|\{\s*\}'), // 빈 괄호
+];
+/// 일부러 따로 그린 조각 — 줄 사이 꾸밈 점("  ·  ", 앞뒤 공백 두 칸), 두 Text로 나눈 Wrap 앞부분
+bool _intendedPiece(String text) => text == '  ·  ';
+void _recordSuspicious(RenderObject root, String shotName) {
+  final screen = root.paintBounds;
+  final found = <String>[];
+  void visit(RenderObject o) {
+    if (o is RenderParagraph && o.attached && o.hasSize) {
+      final topLeft = MatrixUtils.transformPoint(o.getTransformTo(root), Offset.zero);
+      final text = o.text.toPlainText().replaceAll('⁠', '').replaceAll('\n', ' ');
+      if (screen.overlaps(topLeft & o.size) && !_intendedPiece(text) && _suspiciousPatterns.any((p) => p.hasMatch(text))) {
+        if (_suspiciousSeen.add('${_outDir.path}|$text')) found.add('[$shotName] «$text»');
+      }
+    }
+    o.visitChildren(visit);
+  }
+  root.visitChildren(visit);
+  if (found.isEmpty) return;
+  File('${_outDir.path}/suspicious.txt').writeAsStringSync('${found.join('\n')}\n', mode: FileMode.append);
 }
