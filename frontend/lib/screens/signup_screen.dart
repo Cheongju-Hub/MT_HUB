@@ -129,12 +129,15 @@ class _SignUpScreenState extends State<SignUpScreen> {
         _go(1);
         return;
       }
-      // 네트워크·서버 문제 — 입력은 그대로 두고 다시 누르면 된다
+      // 서버가 이름·비밀번호 규칙으로 거절했으면 다시 눌러도 같은 오류 — "다시 시도" 대신 그 칸으로 돌려보낸다
+      final fieldStep = why.contains('비밀번호') ? 2 : why.contains('이름') ? 0 : null;
+      if (fieldStep != null) _go(fieldStep);
+      // 네트워크·서버 문제면 입력은 그대로 두고 다시 누르면 된다
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(why),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.orange,
-        action: SnackBarAction(label: '다시 시도', textColor: Colors.white, onPressed: _signUp),
+        action: fieldStep != null ? null : SnackBarAction(label: '다시 시도', textColor: Colors.white, onPressed: _signUp),
       ));
       return;
     }
