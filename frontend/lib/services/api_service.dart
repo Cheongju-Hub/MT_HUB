@@ -807,14 +807,16 @@ class ApiService {
     }
     const bidColors = [AppColors.primary, AppColors.green, AppColors.orange, AppColors.blue];
     final bids = <BidItem>[...?previous?.bids];
+    // 백엔드 L-05: 손님이 하나를 수락하면 서버가 나머지 견적을 REJECTED로 바꾼다 — 손님이 거절한 게 아니다
+    final someoneAccepted = quotes.any((q) => (q as Map<String, dynamic>)['status'] == 'ACCEPTED');
     for (var i = 0; i < quotes.length; i++) {
       final qm = quotes[i] as Map<String, dynamic>;
       if (qm['status'] == 'REJECTED') {
         // 거절한 견적은 다시 수락할 수 없어 목록에서 뺀다. 다만 내가 보낸 견적이 거절됐다면 기억해 둔다 —
         // 안 그러면 사장님 화면에 "견적 보내기"가 다시 나오는데 서버는 같은 글에 두 번째 견적을 받지 않는다
         if (qm['hostId'] != null && qm['hostId'] == UserSession.instance.userId) myRejectedQuotePosts.add('$postId');
-        // 내 요청에서 내가 거절한 사장님
-        if (qm['hostId'] is int && m['userId'] != null && m['userId'] == UserSession.instance.userId) myRejectedHostIds.add(qm['hostId'] as int);
+        // 내 요청에서 내가 거절한 사장님 — 다른 제안을 수락해 자동으로 거절된 곳(L-05)은 빼야 다음 요청 추천에서 사라지지 않는다
+        if (!someoneAccepted && qm['hostId'] is int && m['userId'] != null && m['userId'] == UserSession.instance.userId) myRejectedHostIds.add(qm['hostId'] as int);
         continue;
       }
       bids.add(BidItem(

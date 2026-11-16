@@ -86,7 +86,7 @@ void main() {
         await shot(tester, '01b_compare');
         // ignore: avoid_print
         print('비교 화면 뒤 내 글: ${kPosts.where((p) => p.userId == UserSession.instance.userId).map((p) => '${p.id}(제안 ${p.bids.length})').join(', ')}');
-        await back(tester);
+        await _pop(tester);
         await settle(tester);
       }
       await scrollShot(tester, '02_home_scrolled');
@@ -100,7 +100,7 @@ void main() {
         await settle(tester);
         await shot(tester, '06_service');
         await scrollShot(tester, '07_service_scrolled', by: 900);
-        await back(tester);
+        await _pop(tester);
       }
       await scrollToTop(tester);
       await tapText(tester, '요청 보드');
@@ -112,7 +112,7 @@ void main() {
         await settle(tester);
         await shot(tester, '10_post');
         await scrollShot(tester, '11_post_scrolled', by: 900);
-        await back(tester);
+        await _pop(tester);
       }
       await tab(tester, '채팅');
       await settle(tester);
@@ -121,7 +121,7 @@ void main() {
       if (room != null && await tapText(tester, room.hostName)) {
         await settle(tester, const Duration(seconds: 2));
         await shot(tester, '13_chat_room');
-        await back(tester);
+        await _pop(tester);
       }
       await tab(tester, '마이');
       await settle(tester);
@@ -130,7 +130,7 @@ void main() {
         if (await tapText(tester, label, contains: false)) {
           await settle(tester, const Duration(seconds: 2));
           await shot(tester, name);
-          await back(tester);
+          await _pop(tester);
           await settle(tester);
         }
       }
@@ -148,4 +148,10 @@ void main() {
     // ignore: avoid_print
     print('재생 끝 — 저장 안 된 요청 ${missing.length}개 (${dir.path}/missing.txt)');
   });
+}
+
+/// 맨 위 화면 닫기 — 스크롤한 상세 화면은 뒤로 아이콘이 화면 밖이라 harness `back()`의 아이콘 탭이 빗나갔다
+Future<void> _pop(WidgetTester tester) async {
+  await Navigator.of(tester.element(find.byType(Scaffold).last)).maybePop();
+  await settle(tester);
 }

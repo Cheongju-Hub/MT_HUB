@@ -27,7 +27,7 @@ jobs:
       - name: 연동 형식 + 화면 흐름 (Mock)
         run: flutter test test/api_contract_test.dart test/toss_result_test.dart test/search_keywords_test.dart test/booking_profile_rules_test.dart test/group_price_test.dart test/e2e_title_filter_test.dart test/number_input_test.dart test/server_message_test.dart test/account_reset_test.dart test/notif_read_test.dart test/quote_closed_test.dart test/run_with_progress_test.dart test/web_scroll_test.dart test/qa --dart-define=MOCK_MODE=true --timeout 90s
       - name: 서버 실패 처리 (실서버 모드)
-        run: flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/wish_toggle_test.dart test/quotes_fallback_test.dart test/reservation_title_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 90s
+        run: flutter test test/api_failure_test.dart test/chat_socket_reconnect_test.dart test/wish_toggle_test.dart test/quotes_fallback_test.dart test/reservation_title_test.dart test/rejected_hosts_test.dart test/qa/qa_error_states_test.dart test/qa/qa_real_flow_test.dart --timeout 90s
       # 작은 폰(360×640)에서 글자가 크면 넘침·키보드 가림이 잘 생긴다(11/9~10 실제 버그 다수) — 가장 큰 글자(앱 상한 1.4배)로 한 번 더
       - name: 작은 폰 + 가장 큰 글씨 (Mock·실서버 경로)
         run: |
