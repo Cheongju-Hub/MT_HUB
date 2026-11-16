@@ -135,11 +135,12 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
 
   /// 홈을 거치지 않고 들어온 경우를 대비해 서비스 목록이 비어 있으면 불러온다
   Future<void> _ensureServices() async {
-    if (kServices.isNotEmpty || _loadingServices) return;
+    if (kServicesLoaded || kServices.isNotEmpty || _loadingServices) return;
     setState(() { _loadingServices = true; _servicesFailed = false; });
     try {
       final list = await ApiService.fetchServices();
       if (mounted && kServices.isEmpty) kServices.addAll(list);
+      kServicesLoaded = true;
     } catch (_) {
       _servicesFailed = true; // "서비스가 없다"가 아니라 "못 불러왔다"고 알린다
     }
@@ -217,6 +218,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       final services = await ApiService.fetchServices();
       kPosts..clear()..addAll(posts);
       kServices..clear()..addAll(services);
+      kServicesLoaded = true;
       postsRevision.value++;
       if (mounted) setState(() => _servicesFailed = false);
     } catch (e) {

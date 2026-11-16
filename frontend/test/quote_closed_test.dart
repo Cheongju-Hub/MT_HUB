@@ -9,7 +9,10 @@ ChatRoom _room(String id, String? status, {bool guest = true}) => ChatRoom(
     );
 
 void main() {
-  tearDown(kChatRooms.clear);
+  tearDown(() {
+    kChatRooms.clear();
+    kPosts.clear(); // 테스트 본문이 중간에 실패해도 다음 테스트에 남지 않게
+  });
 
   test('다른 제안을 수락하면 고르지 않은 PENDING 견적은 마감 (L-05 배포 전)', () {
     final b = _room('b', 'PENDING');

@@ -57,8 +57,9 @@ class _HostServicesPageState extends State<HostServicesPage> {
     final me = UserSession.instance.userId;
     if (ApiService.isMockMode || me == null) return; // Mock은 myServiceCategories가 Mock 목록을 바로 읽는다
     // 공개 목록을 아직 못 받았으면(로그아웃 직후 홈 불러오기 실패 등) 끼우지 않는다 — 내 서비스만 들어가면 목록이 "받은 것"으로 보여
-    // 탐색이 다시 불러오지 않고, 내 서비스는 탐색에서 빠지므로 빈 화면만 남았다. 다음 홈·탐색 불러오기에 내 것도 함께 온다
-    if (kServices.isEmpty) return;
+    // 탐색이 다시 불러오지 않고, 내 서비스는 탐색에서 빠지므로 빈 화면만 남았다. 다음 홈·탐색 불러오기에 내 것도 함께 온다.
+    // "비어 있음"이 아니라 "받았는지"로 본다 — 서비스가 0개인 새 DB에서 첫 서비스를 등록하면 바로 끼워야 견적 버튼이 나온다
+    if (!kServicesLoaded) return;
     String sig(Iterable<ServiceItem> list) => (list.map((s) => '${s.id}:${s.category}:${s.title}:${s.location}:${s.price}').toList()..sort()).join('|');
     if (sig(kServices.where((s) => s.hostId == me)) == sig(mine)) return;
     kServices

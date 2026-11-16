@@ -250,7 +250,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     if (text.isEmpty) return;
     final sent = <String, dynamic>{'isMe': true, 'text': text, 'time': _nowTimeStr()};
     // 기록을 받기 전이면 같은 글이 몇 개였는지 모른다 — 기준을 0으로 두면 예전 "네"를 이 말로 착각해 말풍선이 사라졌다 → 보내기가 끝날 때까지 남긴다
-    _sendBaseline[sent] = _isLoading ? 1 << 30 : _messages.where((m) => m['isMe'] == true && m['text'] == text && !_sending.contains(m)).length;
+    final unknownBaseline = _isLoading;
+    _sendBaseline[sent] = unknownBaseline ? 1 << 30 : _messages.where((m) => m['isMe'] == true && m['text'] == text && !_sending.contains(m)).length;
     _sending.add(sent);
     setState(() {
       _messages.add(sent);
@@ -266,7 +267,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       );
     }
     // 전송은 REST로 한다 — 성공·실패를 확실히 알 수 있고, 서버가 상대에게 실시간으로 전달한다
-    ApiService.sendMessage(widget.room.id, text).then<void>((_) { _sending.remove(sent); _sendBaseline.remove(sent); }).catchError((e) {
+    ApiService.sendMessage(widget.room.id, text).then<void>((_) {
+      _sending.remove(sent);
+      _sendBaseline.remove(sent);
+      // 기준을 모르고 남겨 둔 말풍선은, 그 사이 받은 기록에 이미 같은 글이 있으면 둘로 보인다 → 한 번 더 받아 정리
+      if (unknownBaseline && mounted) _fetchMessages(silent: true);
+    }).catchError((e) {
       _sending.remove(sent);
       _sendBaseline.remove(sent);
       // 목록 미리보기도 보내기 전으로 — 전에는 못 보낸 글이 "방금"으로 남았다

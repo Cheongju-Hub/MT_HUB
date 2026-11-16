@@ -412,6 +412,8 @@ class ServiceItem {
 
 // ✅ 뮤터블 — 전역 공유 (🔄 ApiService.fetchServices() 결과로 채워짐)
 final kServices = <ServiceItem>[];
+/// 공개 서비스 목록을 서버에서 받은 적이 있는지 — "0개"(빈 DB)와 "아직 못 받음"(불러오기 실패)을 가른다 (11/16 Q351)
+bool kServicesLoaded = false;
 
 // ── AiMatchItem — AI 픽 매칭 결과 한 건 (POST /ai-pick/matches 응답)
 class AiMatchItem {

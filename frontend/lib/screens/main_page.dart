@@ -190,6 +190,7 @@ class _MainPageState extends State<MainPage> implements TabBackHandler {
         kServices
           ..clear()
           ..addAll(results[1] as List<ServiceItem>);
+        kServicesLoaded = true;
         wishedServiceIds.value = results[2] as Set<String>;
         wishedPostIds.value = results[3] as Set<String>;
         kNotifs

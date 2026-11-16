@@ -276,6 +276,7 @@ class ApiService {
     myRejectedHostIds.clear();
     kPosts.clear();
     kServices.clear();
+    kServicesLoaded = false;
     kNotifs.clear();
     kChatRooms.clear();
     kMyQuotes.clear();
