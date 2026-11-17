@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -70,7 +71,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
   }
 
   Future<void> _pickDates() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
     final current = _range;
     final range = await showDateRangePicker(
@@ -100,7 +101,7 @@ class _PostEditSheetState extends State<_PostEditSheet> {
       return;
     }
     // 시작일이 지난 모집 중 요청은 제목만 고쳐도 서버가 "시작 날짜는 오늘 이후"로 막았다 — 무엇을 할지 먼저 알린다
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(clock.now());
     if (_range != null && DateUtils.dateOnly(_range!.start).isBefore(today)) {
       setState(() => _error = '시작일이 지났어요. 일정을 다시 골라 주세요');
       return;

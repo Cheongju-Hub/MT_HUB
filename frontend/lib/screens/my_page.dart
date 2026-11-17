@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -168,6 +169,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     }
     if (_subPage == null) return false;
     if (_subPage == 'hostServices') _fetchServiceCount(); // 서비스를 등록·삭제했을 수 있다
+    if (_subPage == 'hostReservations') _fetchHostPending(); // 확정·거절했을 수 있다
     _closeSubPage();
     return true;
   }
@@ -213,6 +215,18 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     try {
       final n = await ApiService.fetchMyServiceCount();
       if (mounted) setState(() { _myServiceCount = n; _serviceCountLoaded = true; });
+      if (n > 0) await _fetchHostPending();
+    } catch (_) {}
+  }
+
+  /// 사장님이 확정할 예약 수 — 홈 "확정할 예약 N건"과 같은 기준(이용일이 지난 대기 예약은 뺌).
+  /// 전에는 "내 서비스 관리" 옆에만 숫자(서비스 개수)가 있고 할 일이 있는 "받은 예약 요청"엔 없었다 (Q352)
+  int _hostPending = 0;
+  Future<void> _fetchHostPending() async {
+    try {
+      final list = await ApiService.fetchHostReservations();
+      final n = list.where((r) => r['reservationStatus'] == 'PENDING' && !reservationStarted(r['startDate'] as String?)).length;
+      if (mounted) setState(() => _hostPending = n);
     } catch (_) {}
   }
 
@@ -278,6 +292,17 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     'PENDING': '대기중', 'CONFIRMED': '확정', 'CANCELLED': '취소됨',
   };
 
+  /// 예약 카드 오른쪽 위 상태 — (글자, 배경, 글자색). 그리는 때의 날짜로 정한다(받아 둔 목록을 며칠 뒤에 봐도 맞게).
+  /// 결제까지 끝나고 이용 마지막 날이 된 예약은 "확정"보다 "이용 완료", 결제 없이 이용일이 지난 예약은 "결제 대기"보다 "기간 지남" — 사장님 받은 예약(Q320)과 같은 말
+  static (String, Color, Color) _reservationBadge(Map<String, dynamic> r) {
+    final status = r['reservationStatus'];
+    if (status == 'CONFIRMED' && r['paymentStatus'] == 'PAID' && _lastUseDay(r) != null && _usageEnded(r)) return ('이용 완료', AppColors.bg, AppColors.light); // 날짜를 모르면 "확정" 그대로
+    if (r['status'] == '결제 대기' && reservationStarted(r['startDate'] as String?)) return ('기간 지남', AppColors.bg, AppColors.light);
+    if (r['status'] == '결제 대기') return ('결제 대기', AppColors.orangeBg, AppColors.orange);
+    final label = r['status']?.toString() ?? '대기중';
+    return status == 'CONFIRMED' ? (label, AppColors.green3, AppColors.green) : (label, AppColors.primary3, AppColors.primary);
+  }
+
   Future<void> _fetchReservations() async {
     if (!mounted) return;
     // 당겨서 새로고침할 때는 목록을 유지한 채 바꾼다
@@ -341,6 +366,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
       if (!mounted || UserSession.instance.token == null) return;
       _fetchMyPosts();
       _fetchReservations();
+      if (_myServiceCount > 0) _fetchHostPending();
     });
   }
 
@@ -507,7 +533,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
   static bool _usageEnded(Map<String, dynamic> r) {
     final last = _lastUseDay(r);
     if (last == null) return true;
-    final now = DateTime.now();
+    final now = clock.now();
     return !DateTime(last.year, last.month, last.day).isAfter(DateTime(now.year, now.month, now.day));
   }
 
@@ -661,7 +687,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
     if (_subPage == 'alarmSettings') return _buildAlarmSettingsPage(context);
     if (_subPage == 'keywordSettings') return AlarmSettingsPage(onBack: _closeSubPage, focusKeywords: true);
     if (_subPage == 'hostServices') return HostServicesPage(onBack: () { _fetchServiceCount(); _closeSubPage(); });
-    if (_subPage == 'hostReservations') return HostReservationsPage(onBack: _closeSubPage, onNavigateToChat: widget.onNavigateToChat);
+    if (_subPage == 'hostReservations') return HostReservationsPage(onBack: () { _fetchHostPending(); _closeSubPage(); }, onNavigateToChat: widget.onNavigateToChat);
     if (_subPage == 'hostQuotes') return HostQuotesPage(onBack: _closeSubPage, onNavigateToChat: widget.onNavigateToChat);
     if (_subPage == 'hostReviews') return HostReviewsPage(onBack: _closeSubPage);
 
@@ -981,7 +1007,7 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
             ]
           : [
         _buildMenuItem(icon: Icons.store_mall_directory_outlined, iconBg: AppColors.primary3, iconColor: AppColors.primary, label: '내 서비스 관리', badge: _myServiceCount > 0 ? '$_myServiceCount' : null, onTap: () => setState(() => _subPage = 'hostServices')),
-        _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', onTap: () => setState(() => _subPage = 'hostReservations')),
+        _buildMenuItem(icon: Icons.event_available_outlined, iconBg: AppColors.green3, iconColor: AppColors.green, label: '받은 예약 요청', badge: _hostPending > 0 ? '확정 대기 $_hostPending' : null, badgeColor: AppColors.orange, onTap: () => setState(() => _subPage = 'hostReservations')),
         _buildMenuItem(icon: Icons.send_outlined, iconBg: AppColors.orangeBg, iconColor: AppColors.orange, label: '내가 보낸 견적', onTap: () => setState(() => _subPage = 'hostQuotes')),
         _buildMenuItem(icon: Icons.star_outline_rounded, iconBg: AppColors.yellowBg, iconColor: AppColors.yellow, label: '받은 리뷰', onTap: () => setState(() => _subPage = 'hostReviews')),
         // 서버는 새 요청을 키워드를 등록한 사장님에게만 알린다 — 알림 설정 깊은 곳에만 있어 사장님이 모르고 지나가기 쉬웠다
@@ -1953,14 +1979,14 @@ class _MyPageState extends State<MyPage> with AutomaticKeepAliveClientMixin impl
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: r['status'] == '결제 대기' ? AppColors.orangeBg : (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green3 : AppColors.primary3,
+                                  color: _reservationBadge(r).$2,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
-                                  r['status']?.toString() ?? '대기중',
+                                  _reservationBadge(r).$1,
                                   style: TextStyle(
                                     fontSize: 11, fontWeight: FontWeight.w800,
-                                    color: r['status'] == '결제 대기' ? AppColors.orange : (r['reservationStatus'] == 'CONFIRMED') ? AppColors.green : AppColors.primary,
+                                    color: _reservationBadge(r).$3,
                                   ),
                                 ),
                               ),

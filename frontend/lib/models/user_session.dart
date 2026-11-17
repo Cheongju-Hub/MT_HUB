@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,7 +37,7 @@ class UserSession {
     this.email = email;
     this.token = token;
     this.refreshToken = refreshToken;
-    accessExpiresAt = expiresInSeconds == null ? null : DateTime.now().add(Duration(seconds: expiresInSeconds));
+    accessExpiresAt = expiresInSeconds == null ? null : clock.now().add(Duration(seconds: expiresInSeconds));
     if (userId != null) this.userId = userId;
   }
 
@@ -44,7 +45,7 @@ class UserSession {
   void setTokens({required String token, String? refreshToken, int? expiresInSeconds}) {
     this.token = token;
     if (refreshToken != null) this.refreshToken = refreshToken;
-    accessExpiresAt = expiresInSeconds == null ? null : DateTime.now().add(Duration(seconds: expiresInSeconds));
+    accessExpiresAt = expiresInSeconds == null ? null : clock.now().add(Duration(seconds: expiresInSeconds));
   }
 
   // ✅ 새로고침/재실행해도 로그인이 유지되도록 브라우저(앱) 저장소에 보관

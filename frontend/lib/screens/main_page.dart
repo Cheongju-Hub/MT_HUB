@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
@@ -59,7 +60,7 @@ class MainPage extends StatefulWidget {
 bool _usageEndedOf(Map<String, dynamic> r) {
   final last = DateTime.tryParse('${r['endDate'] ?? r['startDate'] ?? ''}');
   if (last == null) return false;
-  final now = DateTime.now();
+  final now = clock.now();
   return !DateTime(last.year, last.month, last.day).isAfter(DateTime(now.year, now.month, now.day));
 }
 
@@ -1160,7 +1161,7 @@ class _TaskCard extends StatelessWidget {
   static String? _dday(String? iso) {
     final d = iso == null ? null : DateTime.tryParse(iso);
     if (d == null) return null;
-    final now = DateTime.now();
+    final now = clock.now();
     final left = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
     if (left < 0) return null;
     return left == 0 ? 'D-DAY' : 'D-$left';

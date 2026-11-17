@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -92,7 +93,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         method: method,
         methodDetail: _methodDetail,
         amount: (r['price'] as num?)?.toInt() ?? _amount,
-        approvedAt: DateTime.now(),
+        approvedAt: clock.now(),
       );
     } catch (_) {
       return null;

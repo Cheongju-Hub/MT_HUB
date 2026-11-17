@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -271,7 +272,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     final catName = q['catName'] ?? '펜션';
     final meta = catMeta(catName);
     final budgetWon = int.tryParse(q['budget'] ?? '') ?? 0;
-    final today = DateTime.now().toString().substring(0, 10).replaceAll('-', '.');
+    final today = clock.now().toString().substring(0, 10).replaceAll('-', '.');
     final post = PostData(
       id: q['postId'] ?? 'post_new_$stamp',
       title: q['title'] ?? '$catName 제안 요청',
@@ -286,7 +287,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       detail: q['detail'] ?? '',
       // 이용일 = 고른 일정의 첫날 (서버도 startDate로 채운다). 전에는 "오늘+7일"이라 상세 머리에 고른 날과 다른 이용일·D-day가 나왔다
       deadline: RegExp(r'\d{4}\.\d{2}\.\d{2}').firstMatch(q['schedule'] ?? '')?.group(0)
-          ?? DateTime.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
+          ?? clock.now().add(const Duration(days: 7)).toString().substring(0, 10).replaceAll('-', '.'),
       schedule: q['schedule'],
       tags: (q['tags'] ?? '').split(',').where((t) => t.isNotEmpty).toList(),
       bids: <BidItem>[],

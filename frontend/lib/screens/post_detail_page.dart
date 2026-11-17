@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -304,7 +305,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         final deadlineDate = parts.length == 3
                             ? DateTime.tryParse('${parts[0]}-${parts[1]}-${parts[2]}')
                             : null;
-                        final now = DateTime.now();
+                        final now = clock.now();
                         final diff = deadlineDate?.difference(DateTime(now.year, now.month, now.day)).inDays;
                         final isExpired = !post.isOpen || (diff != null && diff < 0); // 직접 마감·수락으로 닫힌 글도 마감
                         final dDay = isExpired ? '' : diff == null ? '' : diff == 0 ? ' · D-DAY' : ' · D-$diff';

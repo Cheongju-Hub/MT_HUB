@@ -5,11 +5,13 @@
 //    → 저장 안 된 GET은 build/prod_snapshot/<계정>/missing.txt 에 남고 빈 응답으로 넘어간다
 // 2) powershell -ExecutionPolicy Bypass -File test/tools/prod_snapshot.ps1 -Account demo-guest-1
 //    → login.json과 missing.txt의 GET을 운영에서 받아 저장 (로그인 + GET만, 쓰기 없음)
+// 3) (선택) 전시 날 화면 미리 보기: --dart-define=REPLAY_DATE=2026-11-24 → build/qa/prod_replay_<계정>_2026-11-24/ (앱 날짜 계산은 clock.now(), Q352)
 // 1)·2)를 missing.txt가 빌 때까지 반복한 뒤 build/qa/prod_replay_<계정>/suspicious.txt·ellipsis.txt·errors.txt와 스크린샷을 본다.
 // 쓰기(POST/PATCH/DELETE)는 운영에 보내지 않고 테스트 안에서 실패로 돌려준다.
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -24,6 +26,9 @@ import 'package:space_hub/services/notification_service.dart';
 import '../qa/qa_harness.dart';
 
 const _account = String.fromEnvironment('REPLAY_ACCOUNT', defaultValue: 'demo-guest-1');
+/// 그날로 보기 — 예: --dart-define=REPLAY_DATE=2026-11-24 (전시 날 관람객이 볼 화면: 지난 요청·D-day·이용 완료). 비우면 오늘
+const _replayDate = String.fromEnvironment('REPLAY_DATE');
+String get _out => _replayDate.isEmpty ? 'prod_replay_$_account' : 'prod_replay_${_account}_$_replayDate';
 
 /// 요청 하나 → 저장 파일 이름 (prod_snapshot.ps1과 같은 규칙: 영문·숫자 말고는 _)
 String snapshotName(String method, String pathAndQuery) => '${method}_$pathAndQuery'.replaceAll(RegExp(r'[^A-Za-z0-9]'), '_');
@@ -57,13 +62,17 @@ void main() {
   });
 
   testWidgets('운영 데이터 재생: $_account', (tester) async {
-    setUpQaView(tester, folder: 'prod_replay_$_account');
+    setUpQaView(tester, folder: _out);
     // 앞 실행(응답을 덜 받은 상태)의 스크린샷이 남으면 "제안 0" 같은 옛 화면을 지금 것으로 착각한다 — 지우고 시작
-    final out = Directory('build/qa/prod_replay_$_account');
+    final out = Directory('build/qa/$_out');
     for (final f in out.listSync().whereType<File>()) {
       if (f.path.endsWith('.png') || f.path.endsWith('suspicious.txt')) f.deleteSync();
     }
-    await http.runWithClient(() async {
+    // 앱 날짜 계산은 clock.now()를 쓴다 — 시계를 그날 10시로 옮기되 pump 시간만큼은 흐르게
+    final outer = clock; // withClock 안에서 clock은 새 시계 자신이라, 바깥(테스트 가짜 시간) 시계를 잡아 둔다
+    final base = outer.now();
+    final shift = _replayDate.isEmpty ? Duration.zero : DateTime.parse('${_replayDate}T10:00:00').difference(base);
+    await withClock(Clock(() => outer.now().add(shift)), () => http.runWithClient(() async {
       SharedPreferences.setMockInitialValues({'hasSeenOnboarding': true});
       await tester.pumpWidget(RepaintBoundary(key: qaRootKey, child: const SpaceHubApp()));
       await settle(tester);
@@ -139,7 +148,7 @@ void main() {
       NotificationService.instance.stop();
       await tester.pumpWidget(const SizedBox());
       await settle(tester, const Duration(seconds: 11));
-    }, () => client);
+    }, () => client));
     UserSession.instance.clear();
     kPosts.clear();
     kServices.clear();

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
@@ -229,7 +230,7 @@ class ApiService {
   static Future<void> _ensureFreshToken() async {
     final s = UserSession.instance;
     if (s.token == null || s.refreshToken == null || s.accessExpiresAt == null) return;
-    if (DateTime.now().isBefore(s.accessExpiresAt!.subtract(const Duration(seconds: 60)))) return;
+    if (clock.now().isBefore(s.accessExpiresAt!.subtract(const Duration(seconds: 60)))) return;
 
     final result = await _refreshSession();
     if (result == _RefreshResult.rejected) {
@@ -365,7 +366,7 @@ class ApiService {
   static String _relativeTime(String isoDateTime) {
     final dt = DateTime.tryParse(isoDateTime);
     if (dt == null) return '';
-    final diff = DateTime.now().difference(dt);
+    final diff = clock.now().difference(dt);
     if (diff.inMinutes < 1) return '방금';
     if (diff.inMinutes < 60) return '${diff.inMinutes}분 전';
     if (diff.inHours < 24) return '${diff.inHours}시간 전';
@@ -410,7 +411,7 @@ class ApiService {
 
   // ── 시연용 데모 데이터 (lib/services/demo_catalog.dart) → 화면 모델 ──
   static String _demoDay(int offsetDays) {
-    final d = DateTime.now().add(Duration(days: offsetDays));
+    final d = clock.now().add(Duration(days: offsetDays));
     return '${d.year}.${d.month.toString().padLeft(2, '0')}.${d.day.toString().padLeft(2, '0')}';
   }
 
@@ -733,7 +734,7 @@ class ApiService {
         'notificationId': 'mock-aipick-${DateTime.now().millisecondsSinceEpoch}',
         'type': 'AI_PICK_REQUEST',
         'message': '지금 확인하고 손님과 매칭을 시작해보세요',
-        'createdAt': DateTime.now().toIso8601String(),
+        'createdAt': clock.now().toIso8601String(),
         'isRead': false,
       }));
     });
@@ -901,8 +902,8 @@ class ApiService {
 
   /// 테스트용 — 시간이 흘러 Mock 손님 예약의 이용이 모두 끝났다 (리뷰는 이용이 끝나야 쓸 수 있다)
   static void debugEndMockStays() {
-    final today = _isoDate(DateTime.now());
-    final yesterday = _isoDate(DateTime.now().subtract(const Duration(days: 1)));
+    final today = _isoDate(clock.now());
+    final yesterday = _isoDate(clock.now().subtract(const Duration(days: 1)));
     for (final r in _mockReservations) {
       r['startDate'] = yesterday;
       r['endDate'] = today;
@@ -913,7 +914,7 @@ class ApiService {
 
   /// 호스트 화면 시연용 예약 — 확정 대기 2건, 결제까지 끝난 확정 1건, 견적 수락 후 손님 결제 대기 1건
   static final List<Map<String, dynamic>> _mockHostReservations = () {
-    String day(int after) => DateTime.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
+    String day(int after) => clock.now().add(Duration(days: after)).toIso8601String().substring(0, 10);
     // 데모 계정 본인 서비스(svc-1 청주 숲속 독채 펜션)의 옵션으로 — 전에는 없는 서비스·옵션 이름이라 "내 서비스"와 어긋났다.
     // 견적 수락 예약은 실서버처럼 서비스 없이 요청 제목이 옵션 자리에 온다
     Map<String, dynamic> item(String id, String guest, String option, int after, int people, int price, String status, String payment, {String? service = '청주 숲속 독채 펜션'}) => {
@@ -953,7 +954,7 @@ class ApiService {
         if (bid.id != quoteId) continue;
         if (_mockReservations.any((r) => r['quoteId'] == quoteId)) return;
         final dates = RegExp(r'\d{4}\.\d{2}\.\d{2}').allMatches(post.schedule ?? '').map((m) => m.group(0)!.replaceAll('.', '-')).toList();
-        final today = DateTime.now().add(const Duration(days: 14)).toIso8601String().substring(0, 10);
+        final today = clock.now().add(const Duration(days: 14)).toIso8601String().substring(0, 10);
         final start = dates.isNotEmpty ? dates.first : today;
         final end = dates.length > 1 ? dates[1] : start;
         final price = _digits(bid.price);
@@ -1918,7 +1919,7 @@ class ApiService {
         method: method,
         methodDetail: methodDetail,
         amount: prepare.amount,
-        approvedAt: DateTime.now(),
+        approvedAt: clock.now(),
       );
     }
     try {
@@ -1933,7 +1934,7 @@ class ApiService {
         method: PayMethod.fromCode(d['method'] as String?) ?? method,
         methodDetail: d['methodDetail'] as String? ?? methodDetail,
         amount: (d['amount'] as num?)?.toInt() ?? prepare.amount,
-        approvedAt: DateTime.tryParse(d['approvedAt'] as String? ?? '') ?? DateTime.now(),
+        approvedAt: DateTime.tryParse(d['approvedAt'] as String? ?? '') ?? clock.now(),
         receiptUrl: d['receiptUrl'] as String?,
       );
     } on ApiException catch (e) {
@@ -1964,7 +1965,7 @@ class ApiService {
     if (isMockMode) {
       final r = [..._mockReservations, ..._mockHostReservations].firstWhere((e) => e['reservationId'] == reservationId, orElse: () => throw ApiException('예약을 찾을 수 없어요'));
       if (r['reservationStatus'] == 'CANCELLED') return const RefundPreview(cancellable: false, reason: '이미 취소된 예약이에요.');
-      final now = DateTime.now();
+      final now = clock.now();
       final days = DateTime.parse(r['startDate'] as String).difference(DateTime(now.year, now.month, now.day)).inDays;
       if (days < 0) return const RefundPreview(cancellable: false, reason: '이용이 시작된 예약은 취소할 수 없어요.');
       if (r['paymentStatus'] != 'PAID') return RefundPreview(cancellable: true, daysBeforeStart: days);

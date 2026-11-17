@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
@@ -229,7 +230,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
     // 날짜
     final dm = RegExp(r'(\d{1,2})월\s*(\d{1,2})일').firstMatch(t);
     if (dm != null && fieldOf('date') != null) {
-      final now = DateTime.now();
+      final now = clock.now();
       final month = int.parse(dm.group(1)!);
       final day = int.parse(dm.group(2)!);
       if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
@@ -452,7 +453,7 @@ class _AiPickPageState extends State<AiPickPage> with AutomaticKeepAliveClientMi
 // ════════════════════════════════════════════════
 /// 입력 예시 — 날짜가 지나 보이지 않게 일주일 뒤 첫 토요일로, 지역은 데모 서비스가 있는 청주로
 String _exampleHint() {
-  var d = DateTime.now().add(const Duration(days: 7));
+  var d = clock.now().add(const Duration(days: 7));
   while (d.weekday != DateTime.saturday) {
     d = d.add(const Duration(days: 1));
   }
@@ -465,7 +466,7 @@ String _exampleHint() {
 /// "예시 문장으로 해보기"가 차례로 채우는 문장 — 첫 번째는 입력칸 안내 글과 같은 펜션 예시,
 /// 다음부터는 회식·파티룸(펜션만 되는 앱으로 보이지 않게). 지역은 데모 서비스가 있는 청주
 List<String> _exampleSentences() {
-  var d = DateTime.now().add(const Duration(days: 7));
+  var d = clock.now().add(const Duration(days: 7));
   while (d.weekday != DateTime.friday) {
     d = d.add(const Duration(days: 1));
   }

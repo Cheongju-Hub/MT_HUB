@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import '../core/korean_text.dart';
 import '../core/theme.dart';
@@ -58,7 +59,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   }
 
   String _nowTimeStr() {
-    final now = DateTime.now();
+    final now = clock.now();
     final hh = now.hour > 12 ? now.hour - 12 : (now.hour == 0 ? 12 : now.hour);
     final mm = now.minute.toString().padLeft(2, '0');
     final ampm = now.hour >= 12 ? '오후' : '오전';
@@ -767,12 +768,12 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     );
   }
 
-  String _todayIso() => DateTime.now().toIso8601String().substring(0, 10);
+  String _todayIso() => clock.now().toIso8601String().substring(0, 10);
 
   String _dateLabel(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return iso;
-    final now = DateTime.now();
+    final now = clock.now();
     final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
     if (days == 0) return '오늘';
     if (days == 1) return '어제';

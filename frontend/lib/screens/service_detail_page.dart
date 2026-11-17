@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
@@ -198,7 +199,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       detail = await ApiService.fetchOptionDetail(widget.item.id, option.id);
     } catch (_) {}
     if (!ctx.mounted) return null;
-    final now = DateTime.now();
+    final now = clock.now();
     final booked = detail;
     // 식당처럼 하루만 이용하는 곳은 날짜 하나만 고른다 (기간 달력이면 7박 8일도 골라졌다 — 팀 테스트 11/11)
     if (isSingleDayCategory(widget.item.category)) {

@@ -24,6 +24,7 @@ void main() {
     await settle(tester);
     await shot(tester, '02_reservations');
     expect(findTextLoose('리뷰 쓰기'), findsWidgets); // 예약 내역의 리뷰 쓰기 버튼
+    expect(find.text('이용 완료'), findsOneWidget); // 이용이 끝난 예약은 "확정"이 아니라 이용 완료 — 사장님 받은 예약(Q320)과 같은 말 (Q352)
 
     // 리뷰를 쓰고 홈을 다시 열면 진행 중에서 빠진다
     expect(await ApiService.createReview(reservationId: 'mock-res-used', rating: 5, content: '좋았어요'), isTrue);

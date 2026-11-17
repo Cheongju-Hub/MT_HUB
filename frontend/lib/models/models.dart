@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'reverse_data.dart' show acceptsBids;
@@ -27,7 +28,7 @@ String reservationPeriod(String? start, String? end) {
 bool reservationStarted(String? startDate, {DateTime? now}) {
   final s = DateTime.tryParse(startDate ?? '');
   if (s == null) return false;
-  final n = now ?? DateTime.now();
+  final n = now ?? clock.now();
   return DateTime(s.year, s.month, s.day).isBefore(DateTime(n.year, n.month, n.day));
 }
 

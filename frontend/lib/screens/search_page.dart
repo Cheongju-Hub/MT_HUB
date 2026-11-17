@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
@@ -189,7 +190,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   /// 홈·탐색 탭에 들어올 때 요청글을 조용히 다시 받는다 (30초에 한 번까지 — 글마다 견적 조회가 따라붙는다).
   /// 처음 받은 목록만 쓰면 앱을 켜 둔 사장님에게 새 손님 요청이 보이지 않았다
   Future<void> refreshOnVisit({bool force = false}) async {
-    final now = DateTime.now();
+    final now = clock.now();
     if (!force && _lastVisitRefresh != null && now.difference(_lastVisitRefresh!) < const Duration(seconds: 30)) return;
     _lastVisitRefresh = now;
     try {
@@ -550,7 +551,7 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
   //  · 다른 요청: 검색 · 카테고리 · 정렬로 둘러보기
   List<Widget> _buildRequests() {
     final mine = kPosts.where(isMyPost).toList();
-    final othersCount = kPosts.length - mine.length;
+    final othersCount = kPosts.where((p) => !isMyPost(p) && acceptsBids(p)).length; // 아래 머리 수와 같게 아직 받는 요청만 (Q352)
     final items = _visible;
     final showTools = !_mine || mine.length > 3;
     final categories = ApiService.myServiceCategories();
@@ -604,7 +605,9 @@ class SearchPageState extends State<SearchPage> with AutomaticKeepAliveClientMix
       ],
       _ResultBar(
         label: _mine ? '진행 중인 요청' : _matchOn ? '내 서비스에 맞는 요청' : (_cat == '전체' ? '지금 올라온 요청' : '$_cat 요청'),
-        count: items.length,
+        // 수는 아직 받는 요청만 — 마감(이용일 지남 포함)은 목록 맨 아래에 남지만 "지금 올라온 요청 50"에 섞이면
+        // 전시 날처럼 지난 글이 많을 때 열린 요청이 많아 보였다 (Q352, 11/24 운영 재생)
+        count: items.where(acceptsBids).length,
         sort: _sort,
         sorts: _sorts,
         onSort: (s) => setState(() => _sort = s),

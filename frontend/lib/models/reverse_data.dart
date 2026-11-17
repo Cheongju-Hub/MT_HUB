@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'models.dart';
 import 'user_session.dart';
@@ -255,7 +256,7 @@ int lowestBidOf(PostData p) {
 int? daysLeftOf(PostData p) {
   final d = DateTime.tryParse(p.deadline.replaceAll('.', '-'));
   if (d == null) return null;
-  final now = DateTime.now();
+  final now = clock.now();
   final today = DateTime(now.year, now.month, now.day);
   return d.difference(today).inDays;
 }

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
@@ -310,12 +311,12 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   }
 
   static bool _isPast(DateTime d) {
-    final now = DateTime.now();
+    final now = clock.now();
     return DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final current = _v['date'] as DateTime?;
     final picked = await showDatePicker(
       context: context,
@@ -741,7 +742,7 @@ class _NeedsFormPageState extends State<NeedsFormPage> {
   Widget build(BuildContext context) {
     final stats = _stats;
     // 펜션·전세버스는 인원이 많으면 객실·차량을 여러 개 써서 "옵션 1개 평균"과 단위가 다르다 → 이 인원·일정의 예상 총액
-    final start = (_v['date'] as DateTime?) ?? DateTime.now();
+    final start = (_v['date'] as DateTime?) ?? clock.now();
     final group = const {'펜션', '전세버스'}.contains(widget.category)
         ? groupPriceEstimate(widget.category, kServices, _people, start, _endOf(start))
         : null;
