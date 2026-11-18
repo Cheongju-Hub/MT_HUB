@@ -27,4 +27,5 @@ configMapGenerator:
       - OAUTH_KAKAO_REDIRECT_URI=https://capstone.minseok.page/api/oauth/kakao/callback
       - OAUTH_NAVER_REDIRECT_URI=https://capstone.minseok.page/api/oauth/naver/callback
       - OAUTH_GOOGLE_REDIRECT_URI=https://capstone.minseok.page/api/oauth/google/callback
+      - FRONTEND_ORIGINS=https://mthubtest.vercel.app # 소셜 로그인 결과(토큰)를 이 주소로만 전달. 여러 개면 쉼표로 구분
       - PAYMENT_PROVIDER=toss
