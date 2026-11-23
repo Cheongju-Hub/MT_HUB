@@ -134,7 +134,7 @@ public class ReservationService {
     }
 
     /**
-     * 예약 취소 — 게스트와 호스트 모두 대기(PENDING)/확정(CONFIRMED) 상태에서 이용 시작일 전까지 취소할 수 있다.
+     * 예약 취소 — 게스트와 호스트 모두 대기(PENDING)/확정(CONFIRMED) 상태에서 이용 시작일 당일까지 취소할 수 있다.
      * 결제한 예약이면 환불 규정(RefundPolicy)에 따라 환불 금액을 정해 같이 처리한다.
      */
     @Transactional
